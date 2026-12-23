@@ -19,13 +19,13 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | C0 | Port tes browser bisa diatur | Codex | | selesai |
 | C1 | Kegunaan uang narik: garasi, cat, dan kendaraan milik sendiri | Codex | C0 | selesai |
 | K1 | Fasad Tunjungan yang bisa dikenali, 5 sampai 8 gedung | Claude | Foto rujukan dari pemilik, atau izin memakai foto berlisensi bebas | selesai |
-| C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | diperiksa |
-| C3 | Pilihan jawaban saat menyapa warga | Codex | C1 | dikerjakan |
+| C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | selesai |
+| C3 | Pilihan jawaban saat menyapa warga | Codex | C1 | selesai |
 | K2 | Gerak orang: mulai, berhenti, berbalik, telapak kaki di kerb, kepala menoleh | Claude | K1 | selesai |
 | K3 | Warga punya kegiatan: duduk, menunggu, mengobrol, memotret | Claude | K2 | siap |
 | K4 | Halte bernama di data peta | Claude | K1 | siap |
 | C4 | Naik angkot dan Suroboyo Bus sebagai penumpang | Codex | K4 | menunggu K4 |
-| C5 | Tur sejarah 10 November | Codex | C3, dan sumber sejarah yang disebutkan | menunggu C3 |
+| C5 | Tur sejarah 10 November | Codex | C3, dan sumber sejarah yang disebutkan | menunggu sumber sejarah |
 | C6 | Pilih karakter dan pakaian pemain | Codex | K2 | siap |
 | K5 | Menyetel setir, rem, kamera, kepadatan, dan suara | Claude | Catatan pemilik setelah menyetir 10 menit | menunggu pemilik |
 | K6 | Perbaikan untuk ponsel | Claude | Hasil FPS dari ponsel pemilik | menunggu pemilik |
@@ -90,6 +90,7 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 23 Desember 2026, C2 dan C3, Codex. `cleanScreen` di pengaturan menyembunyikan minimap dan informasi rutin. `dialog.ts` memuat dua jawaban per sapaan. Untuk K3, warga yang sedang diajak bicara tetap berstatus `talk` selama menunggu jawaban (maksimal 8 detik), lalu saat membalas (4,6 detik). Jika warga keluar dari daftar atau berubah status, pilihan hilang. `Pedestrians.ts` dan seluruh berkas milik Claude tetap utuh.
 - 23 Desember 2026, K8, Claude: detail kota digabung ke `master` bersama K2 atas persetujuan pemilik. Cabang berikutnya dibuat dari `master` terbaru. Yang perlu diketahui Codex:
   - Versi peta naik ke `2026.12.23-4`, jadi rekor Kejar Waktu lama tidak terpakai. Wilayahnya tidak berubah.
   - `FURNITURE`, `FENCE`, `SURFACE`, dan `FACADE` di `world/layers.ts` bertambah di ujung; nomor lama tetap. Lapisan fasad harus di bawah 128.

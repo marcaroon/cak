@@ -1,7 +1,7 @@
 import type { WalkInput } from "../people/Walker";
 import type { DriverInput } from "../vehicle/driverInput";
 
-export type GameAction = "camera" | "reset" | "map" | "pause" | "enter" | "interact" | "work" | "horn";
+export type GameAction = "camera" | "reset" | "map" | "pause" | "enter" | "interact" | "reply1" | "reply2" | "work" | "horn";
 export type TouchControl = "left" | "right" | "gas" | "brake" | "handbrake" | "jump";
 
 type Held = "forward" | "backward" | "left" | "right" | "space" | "run";
@@ -14,7 +14,10 @@ const HOLD_KEYS: Record<string, Held> = {
   Space: "space",
   ShiftLeft: "run", ShiftRight: "run",
 };
-const ACTION_KEYS: Record<string, GameAction> = { KeyC: "camera", KeyR: "reset", KeyM: "map", Escape: "pause", KeyF: "enter", KeyE: "interact", KeyJ: "work", KeyH: "horn" };
+const ACTION_KEYS: Record<string, GameAction> = {
+  KeyC: "camera", KeyR: "reset", KeyM: "map", Escape: "pause", KeyF: "enter", KeyE: "interact", KeyJ: "work", KeyH: "horn",
+  Digit1: "reply1", Digit2: "reply2", Numpad1: "reply1", Numpad2: "reply2",
+};
 const TOUCH: Record<TouchControl, Held> = { left: "left", right: "right", gas: "forward", brake: "backward", handbrake: "space", jump: "space" };
 /** Radian per piksel. */
 const MOUSE_SPEED = 0.0023;

@@ -8,11 +8,22 @@ Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan K2 dan K8 ya
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 166 dari 166 lulus |
+| Tes unit (Vitest) | 168 dari 168 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 23 dari 23 lulus dengan K2 dan K8 |
+| Tes browser (Playwright, Chrome 159) | 28 dari 28 lulus dengan C2 dan C3 |
+
+## Layar bersih dan percakapan (C2 dan C3)
+
+Seluruh 28 tes lulus di build produksi pada port 3191 dengan `npm run test:e2e -- --workers=2`.
+
+- Lima tes browser tambahan memakai `openPlay` atau cuaca tiruan `steady` dan kualitas rendah. Pemeriksaan peta di tabel ringkasan berasal dari K8. Peta dan pipeline tidak diubah.
+- Layar bersih diuji dari halaman awal dan menu jeda, sesudah muat ulang, serta ketika dimatikan lagi. Minimap, kecepatan, jam, nama jalan, petunjuk dan FPS hilang. Peta besar, pesanan, hitung mundur dan waktu lomba tetap tersedia.
+- Dua tes unit memeriksa dua pilihan berbeda pada sembilan variasi sapaan, balasan, terjemahan dan penyebutan nama jalan.
+- Tes browser menempatkan pemain di dekat warga setelah turun. Jawaban pertama dicoba dengan keyboard. Membuka peta atau menjeda tidak menerima jawaban, menjauh menghapus pilihan, dan satu sapaan hanya menerima satu jawaban. Tes jalan kaki lama tetap menguji sapaan yang dibiarkan habis.
+- Pada emulasi ponsel 640 × 360, jawaban kedua dipilih dengan jari lain saat tongkat ditahan. Pemain juga membuka peta dan mengulang dari Tunjungan saat Layar bersih aktif.
+- Pemeriksaan visual tambahan pada kualitas sedang memakai Chrome 1280 × 720 dan emulasi layar sentuh 640 × 360. Kewajaran bahasa Suroboyoan belum dinilai penutur asli.
 
 ## Garasi
 
@@ -174,6 +185,20 @@ Tabel di atas diukur sebelum fasad khas ditambahkan. Sesudahnya, 32 pasang gamba
 Celah di antara gedung yang lebih sempit dari sekitar 4 piksel bisa luput.
 
 ## Performa
+
+### Sesudah C2 dan C3
+
+Jelajah Bebas siang cerah, Chrome 159 headless, Intel Iris Xe melalui Direct3D 11, 1920 × 1080. Pengukuran terpisah dari tes browser, masing-masing 65 detik. Pengemudi otomatis menempuh sekitar 1,26 km tanpa pemindahan posisi.
+
+| Ukuran | Tampilan biasa | Layar bersih |
+| --- | --- | --- |
+| FPS median | 59,88 | 59,88 |
+| Waktu frame P95 | 16,9 ms | 16,9 ms |
+| Frame di atas 33 ms | 13 | 9 |
+| Frame terburuk | 83,2 ms | 166,5 ms |
+| Siap dikendarai | 5,71 detik | 5,99 detik |
+
+Tampilan biasa diuji dengan `npm run perf -- --url http://localhost:3191 --quality medium --seconds 65`. Untuk pengukuran kedua, salinan skrip di memori mengatur `cleanScreen: true` dan memeriksa bahwa minimap tidak ada sebelum mulai mengukur. Berkas alat ukur tidak diubah. Satu percobaan per kondisi dengan lalu lintas acak belum cukup untuk menyimpulkan penyebab sendatan. Keduanya mengukur perjalanan, tanpa percakapan aktif.
 
 ### Sesudah detail kota (K8)
 

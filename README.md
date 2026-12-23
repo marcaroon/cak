@@ -40,6 +40,7 @@ npm run start
 | J | Mulai atau berhenti narik | |
 | H | Klakson | |
 | E | | Sapa warga atau baca keterangan gedung |
+| 1 atau 2 | | Pilih jawaban saat menyapa warga |
 | R | Kembali ke jalan. Di Kejar Waktu, mengulang percobaan | Datangkan mobil |
 | C, M, Esc | Jarak kamera, peta besar, jeda | Sama |
 
@@ -47,9 +48,11 @@ Petunjuk tombol tampil di layar pemuatan dan beberapa detik di awal, lalu hilang
 
 Di layar sentuh, tombol setir ada di kiri dan pedal di kanan. Saat jalan kaki, tongkat ada di kiri dan kamera diputar dengan menggeser layar. Ponsel harus dalam posisi mendatar.
 
+Saat berjalan kaki, dekati warga, hadap ke arahnya, lalu tekan **E** atau ketuk **Sapa**. Pilih jawaban dengan tombol **1** atau **2**. Di ponsel, ketuk jawaban di bawah takarir. Warga membalas dalam bahasa Suroboyoan disertai arti dalam bahasa Indonesia. Kamu juga bisa pergi atau menunggu delapan detik tanpa menjawab.
+
 ## Layar bersih
 
-Aktifkan **Layar bersih** di Pengaturan dari halaman awal atau menu jeda. Minimap, kecepatan, jam, cuaca, nama jalan, petunjuk keyboard, notifikasi biasa, dan FPS disembunyikan. Peta besar (M), kontrol sentuh, peringatan, percakapan, pesanan, dan waktu lomba tetap tersedia. Pengaturan ini tersimpan di browser. Panduan GPS di jalan bisa dimatikan terpisah.
+Aktifkan **Layar bersih** di Pengaturan dari halaman awal atau menu jeda. Minimap, kecepatan, jam, cuaca, nama jalan, petunjuk keyboard, notifikasi biasa, dan FPS disembunyikan. Peta besar (M), kontrol sentuh, peringatan batas peta, percakapan, pesanan, dan waktu lomba tetap tersedia. Pengaturan ini tersimpan di browser. Panduan GPS di jalan bisa dimatikan terpisah.
 
 ## Garasi
 

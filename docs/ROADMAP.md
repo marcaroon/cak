@@ -11,7 +11,7 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 ## Yang sudah ada
 
 - Turun dan naik mobil dengan pintu yang terbuka, jalan, lari, lompat, dan kamera bahu
-- Tujuh model warga yang berjalan di trotoar, menghindari mobil, dan bisa disapa dalam bahasa Suroboyoan
+- Tujuh model warga yang berjalan di trotoar dan menghindari mobil. Saat disapa, warga menanggapi jawaban pemain dalam bahasa Suroboyoan.
 - Keterangan sejarah di Siola dan Hotel Majapahit
 - Orang yang mulai, berhenti, dan berbalik dengan langkah yang wajar, telapak yang mengikuti trotoar, dan kepala yang menoleh
 - Bangunan dengan isi ruangan di balik kaca, noda hujan, AC, balkon, dan talang; halaman dengan pagar, tenda kaki lima, pot, spanduk, dan gapura
@@ -21,7 +21,7 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 - Jam dan cuaca Surabaya saat ini, dari BMKG
 - Narik: antar makanan dan penumpang dengan ongkos, tip, dan bintang
 - Suara kota yang berubah menurut jam, hujan, dan keramaian
-- HUD minimalis: minimap, kecepatan, dan dua baris kecil info misi
+- HUD minimalis dengan pengaturan Layar bersih untuk menyembunyikan minimap dan informasi rutin
 - Hanya yang terlihat kamera yang digambar, termasuk melewati gedung yang tertutup gedung lain. Ini modal utama untuk memperluas peta
 
 ## Menyempurnakan ide yang sudah dibuat
@@ -29,9 +29,7 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 | Perbaikan | Alasan | Ukuran |
 | --- | --- | --- |
 | Warga punya kegiatan: menunggu, mengobrol berdua, memotret | Penjual dan pembeli kaki lima sudah ada; sisanya masih hanya lewat | Sedang |
-| Pilihan jawaban saat menyapa | Pintu masuk untuk misi | Sedang |
 | Pilih karakter dan pakaian pemain | Tujuh model lain sudah siap dipakai | Kecil |
-| Pengaturan "layar bersih" yang juga menyembunyikan minimap | Untuk pemain yang hafal jalan dan untuk merekam video | Kecil |
 
 ## Urutan pengembangan sebelum peta diperluas
 

@@ -1,7 +1,7 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { formatRupiah, formatStars } from "@/lib/format";
-import { notify, notifyJob, useGame, type GameMode, type JobHud, type Prompt } from "@/stores/gameStore";
+import { notify, notifyJob, useGame, type GameMode, type JobHud, type Prompt, type Speech } from "@/stores/gameStore";
 import { useSettings, type CameraDistance } from "@/stores/settingsStore";
 import { GameAudio } from "../audio/GameAudio";
 import { Environment } from "../env/Environment";
@@ -21,7 +21,7 @@ import { TimeTrial, type TrialEvent } from "../modes/TimeTrial";
 import { pickLine, PLACES } from "../people/dialog";
 import { FootCamera } from "../people/FootCamera";
 import { OnFoot, REACH } from "../people/OnFoot";
-import { Pedestrians, type Citizen } from "../people/Pedestrians";
+import { Pedestrians, TALK_RANGE, type Citizen } from "../people/Pedestrians";
 import type { WalkInput } from "../people/Walker";
 import { roadside } from "../progress/roadside";
 import { isVehicle, PAINTS, purchase, readWallet, rememberDelivery, VEHICLES, type Item, type PurchaseKind } from "../progress/wallet";
@@ -48,6 +48,7 @@ const WRONG_WAY_SECONDS = 1.6;
 /** Lama kamera meluncur antara sudut mobil dan sudut bahu. */
 const CAMERA_BLEND = 1.1;
 const TALK_SECONDS = 4.6;
+const REPLY_SECONDS = 8;
 /** Lama tiap potongan keterangan gedung. */
 const PLACE_SECONDS = 5.2;
 /** Jarak dari dinding gedung terkenal agar keterangannya bisa dibaca. */
@@ -148,6 +149,7 @@ export class GameSession {
   private stepped = 0;
   private doorWasOpen = false;
   private talks = 0;
+  private speaker: Citizen | null = null;
   private speechId = 0;
   private speechLeft = 0;
   /** Potongan keterangan yang menunggu giliran. */
@@ -294,6 +296,7 @@ export class GameSession {
 
   /** Mulai dari titik awal: percobaan baru di Kejar Waktu, atau kembali ke Tunjungan. */
   restart(): void {
+    this.hush();
     this.jobs?.stopWork();
     this.dropGuest();
     this.garage.reset();
@@ -618,13 +621,12 @@ export class GameSession {
 
   /** Tombol E: menyapa warga atau membaca keterangan gedung. */
   private interact(): void {
-    if (this.player.mode !== "foot") return;
+    if (this.player.mode !== "foot" || this.speaker) return;
     const { x, z, yaw } = this.player.walker.current;
     const citizen = this.people.nearby(x, z, yaw);
     if (citizen) {
-      this.people.greet(citizen, { x, z }, TALK_SECONDS);
-      const line = pickLine(this.talks++, useGame.getState().hud.street);
-      this.say({ text: line.text, meaning: line.meaning }, TALK_SECONDS);
+      this.people.greet(citizen, { x, z }, REPLY_SECONDS);
+      this.say(pickLine(this.talks++, useGame.getState().hud.street), REPLY_SECONDS, citizen);
       this.greeting = Math.atan2(citizen.x - x, citizen.z - z);
       return;
     }
@@ -635,7 +637,23 @@ export class GameSession {
     this.pages = text.slice(1);
   }
 
-  private say(speech: { title?: string; text: string; meaning?: string }, seconds: number): void {
+  /** Tetap bicara dengan warga yang disapa, meski ada orang lain yang lebih dekat. */
+  private canTalkTo(citizen: Citizen): boolean {
+    const { x, z } = this.player.walker.current;
+    return this.player.mode === "foot" && citizen.state === "talk" && this.people.list.some((c) => c === citizen)
+      && Math.hypot(citizen.x - x, citizen.z - z) < TALK_RANGE + 0.6;
+  }
+
+  private reply(index: 0 | 1): void {
+    const { speaker } = this;
+    const answer = useGame.getState().speech?.replies?.[index];
+    if (!answer || !speaker || !this.canTalkTo(speaker)) return;
+    this.people.greet(speaker, this.player.walker.current, TALK_SECONDS);
+    this.say({ text: answer.text, meaning: answer.meaning }, TALK_SECONDS, speaker);
+  }
+
+  private say(speech: Omit<Speech, "id">, seconds: number, speaker: Citizen | null = null): void {
+    this.speaker = speaker;
     this.pages = [];
     this.speechLeft = seconds;
     useGame.setState({ speech: { ...speech, id: ++this.speechId } });
@@ -653,6 +671,7 @@ export class GameSession {
   }
 
   private hush(): void {
+    this.speaker = null;
     this.pages = [];
     this.speechLeft = 0;
     useGame.setState({ speech: null });
@@ -682,6 +701,10 @@ export class GameSession {
         break;
       case "interact":
         if (phase === "driving" && !mapOpen) this.interact();
+        break;
+      case "reply1":
+      case "reply2":
+        if (phase === "driving" && !mapOpen) this.reply(action === "reply1" ? 0 : 1);
         break;
       case "horn":
         if (phase === "driving" && !mapOpen) this.horn();
@@ -766,7 +789,8 @@ export class GameSession {
     const onFoot = !this.player.driving;
     this.options.streamer.update({ x: this.viewer.x, z: this.viewer.z, vx: onFoot ? 0 : v.x, vz: onFoot ? 0 : v.z }, performance.now());
     if (!running) return;
-    if (this.speechLeft > 0 && (this.speechLeft -= delta) <= 0) this.turnPage();
+    if (this.speaker && !this.canTalkTo(this.speaker)) this.hush();
+    else if (this.speechLeft > 0 && (this.speechLeft -= delta) <= 0) this.turnPage();
     this.hudWait -= delta;
     if (this.hudWait <= 0) {
       this.hudWait = HUD_INTERVAL;
@@ -1044,7 +1068,7 @@ export class GameSession {
     const previous = useGame.getState().prompts;
     if (player.mode !== "foot") return previous.length ? [] : previous;
     const next: Prompt[] = [];
-    if (this.people.nearby(x, z, player.walker.current.yaw)) next.push({ key: "E", text: "Sapa" });
+    if (!this.speaker && this.people.nearby(x, z, player.walker.current.yaw)) next.push({ key: "E", text: "Sapa" });
     else {
       const place = this.speechLeft > 0 ? null : this.placeNearby(x, z);
       if (place) next.push({ key: "E", text: `Tentang ${PLACES[place].title}` });

@@ -103,7 +103,7 @@ function Messages({ alertsOnly }: { alertsOnly: boolean }) {
 }
 
 /** Takarir kecil di tepi bawah layar, tanpa kotak: paling banyak dua baris pendek. */
-function Subtitle({ touch }: { touch: boolean }) {
+function Subtitle({ session, touch }: { session: GameSession; touch: boolean }) {
   const speech = useGame((s) => s.speech);
   return (
     <div className={`absolute left-1/2 -translate-x-1/2 text-center text-balance ${touch ? "bottom-8 w-[min(340px,40vw)]" : "bottom-5 w-[min(440px,38vw)]"}`} aria-live="polite">
@@ -111,6 +111,21 @@ function Subtitle({ touch }: { touch: boolean }) {
         <div key={speech.id} className="hud-text appear text-[13px] leading-[1.35] text-white/95" data-testid="speech">
           <p>{speech.title && <span className="font-semibold">{speech.title}. </span>}{speech.text}</p>
           {speech.meaning && <p className="text-[11px] text-white/80">{speech.meaning}</p>}
+          {speech.replies && (
+            <div className={`flex items-center justify-center text-xs font-semibold ${touch ? "gap-1" : "mt-2 gap-5"}`} role="group" aria-label="Pilih jawaban">
+              {speech.replies.map(({ label }, i) => (
+                <button
+                  type="button"
+                  key={label}
+                  className={`hud-text pointer-events-auto text-amber hover:text-white ${touch ? "min-h-11 flex-1 px-1" : ""}`}
+                  {...tapping(() => session.act(i === 0 ? "reply1" : "reply2"))}
+                >
+                  {!touch && <span className="mr-1.5 text-white" aria-hidden>{i + 1}.</span>}
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -205,7 +220,7 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
       )}
       <TrialPanel compact={clean} />
       <Messages alertsOnly={clean} />
-      <Subtitle touch={touch} />
+      <Subtitle session={session} touch={touch} />
       {(touch || !clean) && <Prompts session={session} touch={touch} />}
       {!touch && !clean && <Coach />}
       {phase === "countdown" && countdown > 0 && (

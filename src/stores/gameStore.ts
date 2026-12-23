@@ -1,3 +1,4 @@
+import type { Greeting } from "@/game/people/dialog";
 import type { VehicleKind } from "@/game/vehicle/config";
 import { create } from "zustand";
 
@@ -15,6 +16,7 @@ export interface Speech {
   title?: string;
   text: string;
   meaning?: string;
+  replies?: Greeting["replies"];
 }
 
 export interface Hud {

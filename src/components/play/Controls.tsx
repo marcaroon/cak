@@ -1,12 +1,12 @@
 /** Daftar tombol. Dipakai di layar pemuatan dan menu jeda. */
 const KEYBOARD: { title: string; keys: [string, string][] }[] = [
   { title: "Di mobil", keys: [["W S", "Gas, rem dan mundur"], ["A D", "Setir"], ["Spasi", "Rem tangan"], ["F", "Turun dari mobil"], ["J", "Narik: antar makanan dan orang"], ["H", "Klakson"], ["R", "Kembali ke jalan"]] },
-  { title: "Jalan kaki", keys: [["W A S D", "Jalan"], ["Mouse", "Lihat sekeliling"], ["Shift", "Lari"], ["Spasi", "Lompat"], ["E", "Sapa, baca info gedung"], ["F", "Naik atau pinjam kendaraan"], ["R", "Datangkan mobil"]] },
+  { title: "Jalan kaki", keys: [["W A S D", "Jalan"], ["Mouse", "Lihat sekeliling"], ["Shift", "Lari"], ["Spasi", "Lompat"], ["E", "Sapa, baca info gedung"], ["1 / 2", "Pilih jawaban"], ["F", "Naik atau pinjam kendaraan"], ["R", "Datangkan mobil"]] },
 ];
 const ALWAYS: [string, string][] = [["C", "Jarak kamera"], ["M", "Peta"], ["Esc", "Jeda"]];
 const TOUCH: { title: string; keys: [string, string][] }[] = [
   { title: "Di mobil", keys: [["Kiri", "Setir"], ["Kanan", "Gas dan rem"], ["Turun", "Keluar dari mobil"], ["Tas", "Mulai atau berhenti narik"]] },
-  { title: "Jalan kaki", keys: [["Tongkat", "Jalan, dorong penuh untuk lari"], ["Geser", "Lihat sekeliling"], ["Kanan", "Sapa atau naik mobil"]] },
+  { title: "Jalan kaki", keys: [["Tongkat", "Jalan, dorong penuh untuk lari"], ["Geser", "Lihat sekeliling"], ["Kanan", "Sapa atau naik mobil"], ["Ketuk", "Pilih jawaban di bawah"]] },
 ];
 
 export function Key({ children }: { children: string }) {

@@ -1,9 +1,9 @@
 # Serah terima
 
 **Tanggal:** 23 Desember 2026
-**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), serta detail kota (K8). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
+**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2) dan pilihan jawaban warga (C3). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Tulisan di layar harus kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
-**Git:** K1, C0, C1, K2, dan K8 sudah digabung ke `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Git:** K1, C0, C1, K2, dan K8 sudah digabung ke `master`. C2 dan C3 ada di `codex/c2-layar-c3-dialog`, belum digabung. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Rincian C0 dan C1 ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -35,6 +35,8 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Garasi dan saldo hasil narik | `src/game/progress/wallet.ts`, `roadside.ts`, `src/components/play/GarageMenu.tsx` |
 | Suara kota | `src/game/audio/CityAudio.ts`, `GameAudio.ts` |
 | Penyaring yang terlihat kamera | `src/game/world/Visibility.ts`, `cells.ts`, `Scatter.ts` |
+| Layar bersih | `src/stores/settingsStore.ts`, `src/components/ui/SettingsForm.tsx`, `src/components/play/Hud.tsx` |
+| Pilihan jawaban saat menyapa | `src/game/people/dialog.ts`, `src/game/core/GameSession.ts`, `InputManager.ts`, `src/components/play/Hud.tsx` |
 | Petunjuk tombol yang hilang sendiri | `src/components/play/Coach.tsx`, `Controls.tsx` |
 | Gedung khas: Siola, Majapahit, delapan fasad Tunjungan | `src/game/world/Landmarks.ts`, `tools/models/facades.py`, `facade_kit.py`, `landmarks.py` |
 | Pipeline peta | `tools/map/build_map.py`, `tools/map/sbymap` |
@@ -47,12 +49,12 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 166 lulus |
-| `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus |
-| `npm run map:validate` | 20 lulus |
+| `npm test` | 168 lulus |
+| `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat K8, tidak diulang untuk C2 dan C3 |
+| `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 23 lulus dengan K2 dan K8 |
-| `npm run perf` | 60 FPS median di tiga kualitas, juga malam hujan, 1080p, Iris Xe |
+| `npm run test:e2e -- --workers=2` | 28 lulus di port 3191 dengan C2 dan C3 |
+| `npm run perf` | C2 dan C3, sedang 1080p, Iris Xe, 59,88 FPS median dan 16,9 ms P95 pada kedua pengaturan layar |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
 
@@ -84,12 +86,15 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Warga bukan benda fisika.** Mereka bergerak di jalur trotoar, memakai sinar untuk tanah dan rintangan, serta selalu didorong keluar dari badan mobil. Tidak ada tabrakan dengan orang.
 - **Kunci kursor dimatikan di layar sentuh** karena mengacaukan penangkapan jari.
 - **Drei, GeoPandas, dan Osmium tidak dipakai** walaupun disebut di pedoman, karena belum ada bagian yang membutuhkannya.
+- **Layar bersih** mati secara bawaan. Minimap dilepas supaya interval gambarnya ikut berhenti. FPS dan petunjuk keyboard disembunyikan. Peta besar, kontrol sentuh, peringatan batas peta, pesanan dan dialog tetap bisa dipakai. Waktu lomba diringkas. Pilihan GPS tetap terpisah.
+- **Percakapan** tetap terikat pada satu warga. Pilih 1 atau 2, termasuk di papan angka, atau ketuk jawaban. Jeda dan peta besar menghentikan waktu jawab. Menjauh dari warga, naik kendaraan, mengulang permainan atau tidak menjawab selama 8 detik menutup pilihan. Takarir gedung dan penumpang tetap tanpa pilihan.
 - **Garasi hanya di Jelajah Bebas.** Saldo dihitung dari `surabaya-drive:narik` dikurangi harga yang dibayar di `surabaya-drive:garasi`. Ubah harga di `src/game/progress/wallet.ts`. Kunci lama tetap sama. Penyimpanan mengikuti origin browser, termasuk port.
 - **Pemain selalu mulai di hatchback.** Pilihan cat diterapkan langsung. Kendaraan terakhir yang dipanggil dicoba diparkir lagi saat model siap di Jelajah Bebas. Posisi persis tidak disimpan. Tombol Datangkan mencari tempat hingga 40 m dengan ruang maju 4 m dan tidak memindahkan pemain. `Ride.seed === null` menandai kendaraan milik sendiri.
 - **Rekor dikunci pada rute, versi peta, dan konfigurasi mobil.** Mengubah fisika di `config.ts` berarti versi konfigurasinya juga harus dinaikkan.
 
 ## Risiko dan kendala
 
+- Pengukuran 65 detik sesudah C2 dan C3 masih mencatat beberapa sendatan. Frame terburuk 83,2 ms dalam tampilan biasa dan 166,5 ms dengan Layar bersih. Penyebab belum dipastikan.
 - Harga Garasi adalah perkiraan awal. Belum ada uji keseimbangan dengan pemain.
 - Prakiraan BMKG berlaku per tiga jam untuk satu kelurahan, jadi hujan di game bisa berbeda dari yang sedang turun di jalan.
 - Rasa kemudi, suara, ponsel fisik, serta browser selain Chrome belum diuji.
@@ -120,7 +125,7 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 
 ## Langkah berikutnya
 
-1. **Codex:** C2 dalam pemeriksaan akhir. Lanjutkan C3 di `codex/c2-layar-c3-dialog`.
+1. **Codex:** tunggu tinjauan dan persetujuan pemilik untuk menggabungkan `codex/c2-layar-c3-dialog`. C6 tersedia bila diminta.
 2. **Claude:** meninjau C2 dan C3 terhadap syarat selesai, lalu K3 (warga punya kegiatan).
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
 
