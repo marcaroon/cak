@@ -1,0 +1,266 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Overpass Variable", "Overpass", "Arial Narrow", Arial, sans-serif;
+  --color-sign: #0b6b43;
+  --color-sign-deep: #07492e;
+  --color-night: #131c18;
+  --color-slate: #26352f;
+  --color-amber: #ffd021;
+  --color-warn: #f08a3c;
+  --color-paper: #f3f5f1;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--color-night);
+  color: #fff;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-amber);
+  outline-offset: 3px;
+}
+
+@layer components {
+  /* Pelat rambu penunjuk jurusan: hijau, garis tepi putih di dalam. */
+  .sign {
+    position: relative;
+    background: var(--color-sign);
+    border-radius: 10px;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 14px 34px rgb(0 0 0 / 0.34);
+  }
+  .sign::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 2.5px solid #fff;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  .sign-small {
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  }
+  .sign-small::before {
+    inset: 3px;
+    border-width: 1.5px;
+    border-radius: 4px;
+  }
+
+  .button-go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    padding: 4px 28px 0;
+    border-radius: 8px;
+    background: var(--color-amber);
+    color: var(--color-night);
+    font-size: 1.25rem;
+    font-weight: 800;
+    transition: background-color 0.15s, transform 0.1s;
+  }
+  .button-go:hover {
+    background: #ffe06b;
+  }
+  .button-go:active {
+    transform: translateY(1px);
+  }
+  .button-plain {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 3px 22px 0;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 0.1);
+    font-size: 1.05rem;
+    font-weight: 650;
+    transition: background-color 0.15s;
+  }
+  .button-plain:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+
+  .hud-button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    background: rgb(19 28 24 / 0.4);
+    color: rgb(255 255 255 / 0.85);
+  }
+  .hud-button:hover {
+    background: rgb(19 28 24 / 0.85);
+  }
+  .map-button {
+    min-width: 44px;
+    height: 44px;
+    padding-top: 2px;
+    border-radius: 8px;
+    background: var(--color-sign);
+    font-weight: 700;
+  }
+  .map-button:hover {
+    background: #0e8353;
+  }
+
+  .minimap {
+    border-radius: 10px;
+    opacity: 0.84;
+    box-shadow: 0 2px 14px rgb(0 0 0 / 0.3);
+  }
+
+  .key {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 1px 4px 0;
+    border: 1px solid rgb(255 255 255 / 0.5);
+    border-radius: 4px;
+    font: 500 0.6875rem/1 var(--font-sans);
+    white-space: nowrap;
+  }
+
+  .appear {
+    animation: appear 0.25s ease-out;
+  }
+  /* Muncul beberapa detik lalu hilang; elemennya tetap ada untuk pembaca layar. */
+  .glimpse {
+    animation: glimpse 6s ease-in-out forwards;
+  }
+
+  .hud-text {
+    /* Tepi rapat menjaga huruf kecil tetap terbaca di atas trotoar terang tanpa perlu kotak. */
+    text-shadow: 0 0 2px rgb(0 0 0 / 0.75), 0 1px 3px rgb(0 0 0 / 0.6), 0 0 12px rgb(0 0 0 / 0.4);
+  }
+
+  .touch-pad {
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: rgb(19 28 24 / 0.26);
+    border: 1.5px solid rgb(255 255 255 / 0.38);
+    color: #fff;
+    font-weight: 750;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .touch-pad[data-held="true"] {
+    background: rgb(255 208 33 / 0.75);
+    color: var(--color-night);
+  }
+
+  dialog.panel {
+    margin: auto;
+    width: min(600px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    border-radius: 12px;
+    background: var(--color-night);
+    color: #fff;
+    padding: 28px;
+    box-shadow: 0 24px 70px rgb(0 0 0 / 0.5);
+  }
+  dialog.panel::backdrop {
+    background: rgb(10 16 13 / 0.6);
+  }
+
+  .segmented {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 0.08);
+  }
+  .segmented label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 40px;
+    padding-top: 2px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .segmented label:has(:checked) {
+    background: var(--color-sign);
+  }
+  .segmented label:has(:focus-visible) {
+    outline: 3px solid var(--color-amber);
+    outline-offset: 2px;
+  }
+  .segmented input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .switch {
+    appearance: none;
+    width: 52px;
+    height: 30px;
+    flex: none;
+    border-radius: 15px;
+    background: rgb(255 255 255 / 0.2);
+    cursor: pointer;
+    position: relative;
+    transition: background-color 0.15s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s;
+  }
+  .switch:checked {
+    background: #12a067;
+  }
+  .switch:checked::after {
+    transform: translateX(22px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+  .glimpse {
+    animation-duration: 6s !important;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes glimpse {
+  0%,
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+  6%,
+  84% {
+    opacity: 1;
+    visibility: visible;
+  }
+}

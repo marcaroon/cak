@@ -1,0 +1,5 @@
+# Akhir baris selalu LF, apa pun setelan Git di komputer masing-masing.
+* text=auto eol=lf
+# Peta diperiksa dengan SHA-256 dari berkas sumbernya, jadi isinya harus sama persis.
+tools/map/raw/** -text
+public/** -text

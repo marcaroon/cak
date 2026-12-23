@@ -1,0 +1,93 @@
+# Pembagian tugas Claude dan Codex
+
+Ditulis 23 Desember 2026. Berkas ini juga menjadi papan tugas: siapa pun yang mulai atau selesai mengerjakan sesuatu memperbarui kolom Status.
+
+| Pihak | Bagian |
+| --- | --- |
+| **Codex** | Aturan main, uang dan misi, menu dan HUD, penyimpanan, tes browser |
+| **Claude** | Tampilan kota, model 3D, gerak orang, rasa berkendara, cahaya, suara, performa, data peta |
+| **Pemilik** | Mencoba rasa, menguji di ponsel, dan memutuskan hal yang ditandai "menunggu pemilik" |
+
+Pembagian ini mengikuti batas folder supaya keduanya jarang menyentuh berkas yang sama. Bagian Codex bisa dibuktikan dengan tes. Bagian Claude lebih banyak dinilai lewat gambar, Blender, dan pengukuran.
+
+## Papan tugas
+
+Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
+
+| ID | Tugas | Pemegang | Syarat | Status |
+| --- | --- | --- | --- | --- |
+| C0 | Port tes browser bisa diatur | Codex | | siap |
+| C1 | Kegunaan uang narik: garasi, cat, dan kendaraan milik sendiri | Codex | C0 | siap |
+| K1 | Fasad Tunjungan yang bisa dikenali, 5 sampai 8 gedung | Claude | Foto rujukan dari pemilik, atau izin memakai foto berlisensi bebas | siap |
+| C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | siap |
+| C3 | Pilihan jawaban saat menyapa warga | Codex | C1 | siap |
+| K2 | Gerak orang: mulai, berhenti, berbalik, telapak kaki di kerb, kepala menoleh | Claude | K1 | siap |
+| K3 | Warga punya kegiatan: duduk, menunggu, mengobrol, memotret | Claude | K2 | siap |
+| K4 | Halte bernama di data peta | Claude | K1 | siap |
+| C4 | Naik angkot dan Suroboyo Bus sebagai penumpang | Codex | K4 | menunggu K4 |
+| C5 | Tur sejarah 10 November | Codex | C3, dan sumber sejarah yang disebutkan | menunggu C3 |
+| C6 | Pilih karakter dan pakaian pemain | Codex | K2 | menunggu K2 |
+| K5 | Menyetel setir, rem, kamera, kepadatan, dan suara | Claude | Catatan pemilik setelah menyetir 10 menit | menunggu pemilik |
+| K6 | Perbaikan untuk ponsel | Claude | Hasil FPS dari ponsel pemilik | menunggu pemilik |
+| K7 | Rekaman suara asli berlisensi bebas | Claude | Izin mengunduh tiap berkas | menunggu pemilik |
+| C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
+
+Yang bisa berjalan bersamaan: C0 dan C1 dengan K1, lalu C2 dan C3 dengan K2. Memperluas peta belum boleh dikerjakan siapa pun; syaratnya ada di `docs/ROADMAP.md`.
+
+## Batas berkas
+
+| Pemegang | Lokasi |
+| --- | --- |
+| **Codex** | `src/app`, `src/components`, `src/stores`, `src/lib`, `src/game/jobs`, `src/game/modes`, `src/game/people/dialog.ts`, `tests/e2e`, `playwright.config.ts`, dan folder baru `src/game/progress` |
+| **Claude** | `src/game/world`, `src/game/view`, `src/game/vehicle`, `src/game/traffic`, `src/game/people` selain `dialog.ts`, `src/game/env`, `src/game/audio`, `src/game/geo`, `tools`, `public` |
+| **Bersama** | `src/game/core`, `package.json`, `package-lock.json`, `README.md`, `docs`, `AGENTS.md` |
+
+- Tes unit mengikuti pemegang kode yang diuji.
+- Di berkas bersama dan berkas milik pihak lain, ubah hanya baris yang benar-benar diperlukan tugasnya. Jangan merapikan atau memindahkan kode di sana.
+- Setiap perubahan di berkas milik pihak lain dicatat di bagian Catatan di bawah.
+- Bila perubahan yang diperlukan besar, tulis permintaannya di Catatan dan biarkan pemegangnya mengerjakan.
+- `src/game/core/GameSession.ts` paling rawan bentrok. Letakkan logika baru di berkas sendiri, lalu panggil dari sana.
+
+## Cara bekerja di komputer yang sama
+
+Proyek ini memakai repo Git lokal tanpa remote. Tiap pihak bekerja di worktree dan cabang sendiri, jadi Claude dan Codex boleh berjalan bersamaan. Folder utama tetap di cabang utama.
+
+Membuat tempat kerja Codex, dijalankan dari folder utama:
+
+```powershell
+git worktree add ../surabaya-drive-codex -b codex/c1-garasi
+```
+
+```powershell
+npm --prefix ../surabaya-drive-codex ci
+```
+
+- Nama cabang diawali nama agen dan ID tugas, misalnya `codex/c1-garasi` atau `claude/k1-fasad`.
+- Commit hanya di cabang sendiri. Penggabungan ke cabang utama dilakukan setelah pemilik setuju. Jangan push.
+- Jangan memakai `git reset --hard`, `git clean`, `git stash`, atau memindahkan cabang di tempat kerja pihak lain.
+- Bila keduanya terpaksa memakai folder yang sama, bekerjalah bergantian.
+- Worktree baru tidak memuat `tools/map/.venv` dan `tools/models/source`, karena keduanya tidak disimpan di Git. Pekerjaan peta dan model orang dilakukan di folder utama.
+
+Yang tetap harus bergiliran:
+
+| Sumber daya | Aturan |
+| --- | --- |
+| Port 3100 | Playwright memakai ulang server apa pun yang sudah ada di port ini. Server pihak lain berarti menguji kode pihak lain. C0 memperbaikinya |
+| Port 3000 | Dipakai server pengembangan. Bila sudah terisi, pakai port lain; jangan mematikan server yang bukan milikmu |
+| Folder `.next` | Di folder yang sama, jangan menjalankan `npm run build` saat pihak lain sedang menguji |
+| GPU | Ukur performa hanya saat tidak ada tes browser atau render lain, karena angkanya akan salah |
+
+## Syarat selesai
+
+1. Perilakunya sudah dicoba di browser, bukan hanya lolos tes.
+2. `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, dan `npm run test:e2e` lulus. Tes tidak dihapus atau dilonggarkan supaya lulus.
+3. Bila menyentuh yang digambar: `npm run perf` di kualitas sedang tetap 60 FPS median di komputer ini.
+4. Bila mengubah pipeline peta: tes dan validasi peta juga lulus.
+5. Status di papan, `docs/HANDOFF.md`, dan `docs/VALIDATION.md` sesuai keadaan terakhir, termasuk yang belum diuji.
+
+## Catatan
+
+Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
+
+- 23 Desember 2026, Claude: repo Git lokal dibuat atas permintaan pemilik.
+- 23 Desember 2026, Claude: pembagian dibuat. Belum ada tugas di papan yang dimulai.

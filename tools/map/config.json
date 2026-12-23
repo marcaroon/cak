@@ -1,0 +1,44 @@
+{
+  "mapId": "surabaya-pusat",
+  "version": "2026.12.23-2",
+  "title": "Surabaya Pusat: koridor Tunjungan",
+  "crs": "EPSG:32749",
+  "origin": { "lon": 112.7371, "lat": -7.256 },
+  "chunkSize": 256,
+  "backdropMargin": 170,
+  "source": {
+    "file": "raw/tunjungan.osm.json",
+    "query": "query.overpassql",
+    "provider": "Overpass API (lz4.overpass-api.de)",
+    "license": "ODbL 1.0",
+    "attribution": "© OpenStreetMap contributors",
+    "attributionUrl": "https://www.openstreetmap.org/copyright"
+  },
+  "playableBoundary": [
+    [112.7322, -7.2516], [112.7389, -7.2512], [112.7446, -7.2538], [112.7478, -7.2560],
+    [112.7482, -7.2655], [112.7462, -7.2690], [112.7388, -7.2694], [112.7345, -7.2632],
+    [112.7318, -7.2600]
+  ],
+  "laneWidth": { "trunk": 3.25, "primary": 3.25, "secondary": 3.25, "tertiary": 3.0, "unclassified": 3.0, "residential": 3.0, "living_street": 2.5, "service": 3.0 },
+  "maxLaneWidth": 3.5,
+  "defaultLanes": { "trunk": [3, 4], "primary": [3, 4], "secondary": [2, 2], "tertiary": [2, 2], "unclassified": [1, 2], "residential": [1, 2], "living_street": [1, 1], "service": [1, 1] },
+  "linkLanes": 1,
+  "sidewalk": { "trunk": 3.0, "primary": 3.2, "secondary": 2.6, "tertiary": 2.0, "unclassified": 1.4, "residential": 1.2 },
+  "sidewalkByName": { "Jalan Tunjungan": 4.8 },
+  "river": { "defaultWidth": 26, "waterLevel": -2.4 },
+  "levelHeight": 3.4,
+  "landmarks": {
+    "siola": { "osm": "w358689843", "height": 17.5 },
+    "majapahit": { "osm": "r6669143", "height": 10.5 }
+  },
+  "routes": [
+    {
+      "id": "hafal-surabaya-1",
+      "title": "Hafal Surabaya?",
+      "subtitle": "Siola, Majapahit, Grahadi, lalu pulang lewat Genteng Kali",
+      "waypoints": [[112.73745, -7.25665], [112.7395, -7.2603], [112.7437, -7.2636], [112.7430, -7.2575], [112.73745, -7.25665]],
+      "checkpointSpacing": 260
+    }
+  ],
+  "spawn": { "lon": 112.73745, "lat": -7.25665, "road": "Jalan Tunjungan" }
+}

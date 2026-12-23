@@ -1,0 +1,397 @@
+import type RAPIER from "@dimforge/rapier3d-compat";
+import { BLOCK_RAY_GROUPS, FEET_RAY_GROUPS } from "../core/collisionGroups";
+import type { RoadGraph } from "../geo/roadGraph";
+import { SidewalkNet, type Placed, type SidewalkSpot } from "./SidewalkNet";
+import { wrapAngle } from "./Walker";
+
+export type CitizenState = "walk" | "stand" | "talk" | "dodge" | "guest";
+
+export interface Citizen {
+  id: number;
+  /** Indeks ke CITIZENS. */
+  look: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  state: CitizenState;
+  /** Isyarat yang diminta; penampil menghapusnya setelah dimainkan. */
+  gesture: "wave" | "look" | "listen" | "shrug" | null;
+  /** Skala badan agar orang kembar tidak persis sama. */
+  size: number;
+}
+
+interface Mind extends Citizen {
+  spot: SidewalkSpot;
+  lateral: number;
+  shift: number;
+  pace: number;
+  timer: number;
+  check: number;
+  /** Tinggi tanah terakhir di bawah kaki. */
+  floor: number;
+  corner: { cut: number; next: SidewalkSpot };
+  away: { x: number; z: number };
+  face: number;
+  /** Titik yang didatangi penumpang; null bila menunggu di tempat. */
+  goal: { x: number; z: number } | null;
+}
+
+export interface CarThreat {
+  x: number;
+  z: number;
+  yaw: number;
+  vx: number;
+  vz: number;
+  /** Setengah lebar dan panjang badan kendaraan. */
+  half?: { x: number; z: number };
+}
+
+export interface CrowdFocus {
+  x: number;
+  z: number;
+  /** Arah pandang kamera; orang baru muncul di luar pandangan bila dekat. */
+  viewX: number;
+  viewZ: number;
+  /** Posisi pemain bila sedang berjalan kaki. */
+  player: { x: number; z: number } | null;
+  car: CarThreat;
+}
+
+const SPAWN = { min: 22, max: 74 };
+const FORGET = 92;
+const HIDDEN_FROM = 44;
+const HALF_CAR = { x: 0.87, z: 1.93 };
+const DODGE_TIME = 1.25;
+/** Jarak terdekat antara dua badan, dari pusat ke pusat. */
+const BODY = 0.55;
+export const TALK_RANGE = 2.6;
+
+export class Pedestrians {
+  readonly list: Mind[] = [];
+  /** Jumlah warga yang diinginkan di sekitar pemain. */
+  target = 10;
+  /** Banyaknya model warga yang sudah dimuat. */
+  looks = 0;
+  readonly net: SidewalkNet;
+  private nextId = 0;
+  private spawnWait = 0;
+  private readonly ray: RAPIER.Ray;
+  private readonly p: Placed = { x: 0, z: 0, dx: 0, dz: 0 };
+
+  constructor(rapier: typeof RAPIER, private readonly world: RAPIER.World, graph: RoadGraph, private readonly ready: (x: number, z: number) => boolean, private readonly random: () => number = Math.random) {
+    this.net = new SidewalkNet(graph);
+    this.ray = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+  }
+
+  clear(): void {
+    this.list.length = 0;
+  }
+
+  private ground(x: number, z: number, y: number): number {
+    this.ray.origin = { x, y: y + 1, z };
+    this.ray.dir = { x: 0, y: -1, z: 0 };
+    const hit = this.world.castRay(this.ray, 3, true, undefined, FEET_RAY_GROUPS);
+    return hit ? y + 1 - hit.timeOfImpact : 0;
+  }
+
+  private obstacle(x: number, z: number, dx: number, dz: number, reach: number): "pole" | "wall" | null {
+    this.ray.origin = { x, y: 1, z };
+    this.ray.dir = { x: dx, y: 0, z: dz };
+    const hit = this.world.castRay(this.ray, reach, true, undefined, BLOCK_RAY_GROUPS);
+    return hit ? (hit.collider.shapeType() === 10 ? "pole" : "wall") : null;
+  }
+
+  private spawn(focus: CrowdFocus): boolean {
+    const spot = this.net.pick(focus.x, focus.z, SPAWN.min, SPAWN.max, this.random);
+    if (!spot) return false;
+    const [near, far] = this.net.lateral(spot.edge);
+    const lateral = near + (far - near) * this.random();
+    const p = this.net.at(spot, spot.s, lateral, this.p);
+    if (!this.ready(p.x, p.z)) return false;
+    const dx = p.x - focus.x;
+    const dz = p.z - focus.z;
+    const away = Math.hypot(dx, dz);
+    if (away < HIDDEN_FROM && dx * focus.viewX + dz * focus.viewZ > away * 0.35) return false;
+    if (this.list.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 3)) return false;
+    for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.obstacle(p.x, p.z, ux, uz, 0.4)) return false;
+    const y = this.ground(p.x, p.z, 0.3);
+    if (y < 0.05) return false;
+    const stand = this.random() < 0.22;
+    const used = this.list.map((c) => c.look);
+    // Wajah yang paling jarang terlihat didahulukan.
+    const look = Array.from({ length: this.looks }, (_, i) => i).sort((a, b) => used.filter((u) => u === a).length - used.filter((u) => u === b).length || this.random() - 0.5)[0];
+    this.list.push({
+      id: this.nextId++, look, x: p.x, y, z: p.z, yaw: Math.atan2(p.dx, p.dz), speed: 0, state: stand ? "stand" : "walk", gesture: null, size: 0.96 + this.random() * 0.07,
+      spot, lateral, shift: 0, pace: 1.05 + this.random() * 0.5, timer: stand ? 6 + this.random() * 14 : 12 + this.random() * 40, check: this.random() * 0.3, floor: y,
+      corner: this.net.corner(spot, lateral), away: { x: 0, z: 0 }, face: Math.atan2(-p.dz * spot.side, p.dx * spot.side), goal: null,
+    });
+    return true;
+  }
+
+  /**
+   * Penumpang di titik ini, menghadap `face`. Ia tidak ikut berganti seperti
+   * warga lain sampai `release` atau `dismiss` dipanggil.
+   */
+  welcome(x: number, z: number, face: number, look?: number): Citizen | null {
+    const spot = this.looks > 0 ? this.net.beside(x, z) : null;
+    if (!spot) return null;
+    const y = this.ground(x, z, 0.3);
+    const [near] = this.net.lateral(spot.edge);
+    const guest: Mind = {
+      id: this.nextId++, look: look ?? Math.floor(this.random() * this.looks), x, y, z, yaw: face, speed: 0, state: "guest", gesture: null, size: 1,
+      spot, lateral: near, shift: 0, pace: 1.2, timer: 2, check: 0, floor: y, corner: this.net.corner(spot, near), away: { x: 0, z: 0 }, face, goal: null,
+    };
+    this.list.push(guest);
+    return guest;
+  }
+
+  /** Suruh penumpang berjalan ke titik ini. Mengembalikan sisa jaraknya. */
+  escort(guest: Citizen, x: number, z: number): number {
+    (guest as Mind).goal = { x, z };
+    return Math.hypot(guest.x - x, guest.z - z);
+  }
+
+  /** Penumpang kembali menjadi warga biasa dan melanjutkan jalannya. */
+  release(guest: Citizen): void {
+    const c = guest as Mind;
+    c.state = "walk";
+    c.goal = null;
+    c.timer = 20 + this.random() * 30;
+  }
+
+  dismiss(guest: Citizen): void {
+    const i = this.list.indexOf(guest as Mind);
+    if (i >= 0) this.list.splice(i, 1);
+  }
+
+  update(dt: number, focus: CrowdFocus): void {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const c = this.list[i];
+      if (c.state === "guest") continue;
+      if (Math.hypot(c.x - focus.x, c.z - focus.z) > FORGET || !this.ready(c.x, c.z)) this.list.splice(i, 1);
+    }
+    let residents = this.list.filter((c) => c.state !== "guest").length;
+    for (let i = this.list.length - 1; residents > this.target && i >= 0; i--) {
+      if (this.list[i].state === "guest") continue;
+      this.list.splice(i, 1);
+      residents--;
+    }
+    this.spawnWait -= dt;
+    if (this.looks > 0 && residents < this.target && this.spawnWait <= 0) this.spawnWait = this.spawn(focus) ? 0.12 : 0.04;
+    for (const c of this.list) this.step(c, dt, focus);
+  }
+
+  private step(c: Mind, dt: number, focus: CrowdFocus): void {
+    c.timer -= dt;
+    this.watchCar(c, focus.car);
+    let want = 0;
+    let face = c.yaw;
+    switch (c.state) {
+      case "walk": {
+        const target = this.follow(c, dt);
+        face = Math.atan2(target.x - c.x, target.z - c.z);
+        want = c.pace * this.courtesy(c, focus);
+        if (c.timer <= 0) this.rest(c);
+        break;
+      }
+      case "stand":
+        face = c.face;
+        if (c.timer <= 0) {
+          c.state = "walk";
+          c.timer = 20 + this.random() * 40;
+        } else if (!c.gesture && this.random() < dt * 0.09) c.gesture = this.random() < 0.7 ? "look" : "shrug";
+        break;
+      case "talk":
+        face = c.face;
+        if (c.timer <= 0) {
+          c.state = "walk";
+          c.timer = 25 + this.random() * 30;
+        }
+        break;
+      case "guest":
+        if (c.goal && Math.hypot(c.goal.x - c.x, c.goal.z - c.z) > 0.25) {
+          face = Math.atan2(c.goal.x - c.x, c.goal.z - c.z);
+          want = 1.9;
+          break;
+        }
+        face = c.face;
+        // Melambai saat jemputannya mendekat.
+        if (c.timer <= 0 && !c.gesture && Math.hypot(focus.x - c.x, focus.z - c.z) < 55) {
+          c.gesture = "wave";
+          c.timer = 5;
+        }
+        break;
+      case "dodge":
+        face = Math.atan2(c.away.x, c.away.z);
+        want = 3.4;
+        if (c.timer <= 0) {
+          c.state = "stand";
+          c.timer = 3.5;
+          c.face = Math.atan2(focus.car.x - c.x, focus.car.z - c.z);
+          c.gesture = "shrug";
+        }
+    }
+    const turn = wrapAngle(face - c.yaw);
+    c.yaw = wrapAngle(c.yaw + turn * (1 - Math.exp(-(c.state === "dodge" ? 14 : 5) * dt)));
+    if (Math.abs(turn) > 1.2) want *= 0.25;
+    c.speed += (want - c.speed) * (1 - Math.exp(-(c.state === "dodge" ? 12 : 5) * dt));
+    if (c.speed < 0.02) c.speed = 0;
+    let mx = Math.sin(c.yaw) * c.speed * dt;
+    let mz = Math.cos(c.yaw) * c.speed * dt;
+    if (c.state === "dodge" && this.obstacle(c.x, c.z, Math.sin(c.yaw), Math.cos(c.yaw), 0.5)) mx = mz = c.speed = 0;
+    c.x += mx;
+    c.z += mz;
+    if (focus.player) this.giveWay(c, focus.player);
+    this.keepOutOfCar(c, focus.car);
+    c.check -= dt;
+    if (c.check <= 0) {
+      c.check = 0.16;
+      c.floor = this.ground(c.x, c.z, c.y);
+      if (c.state === "walk") this.lookAhead(c);
+    }
+    c.y += (c.floor - c.y) * (1 - Math.exp(-12 * dt));
+  }
+
+  private rest(c: Mind): void {
+    c.state = "stand";
+    c.timer = 5 + this.random() * 9;
+    const p = this.net.at(c.spot, c.spot.s, c.lateral, this.p);
+    // Menghadap jalan, membelakangi gedung.
+    c.face = Math.atan2(-p.dz * c.spot.side, p.dx * c.spot.side) + (this.random() - 0.5);
+    c.gesture = "look";
+  }
+
+  /** Titik sedikit di depan pada jalur trotoar. */
+  private follow(c: Mind, dt: number): Placed {
+    const total = this.net.length(c.spot.edge);
+    const here = this.net.at(c.spot, c.spot.s, c.lateral + c.shift, this.p);
+    const lag = Math.hypot(here.x - c.x, here.z - c.z);
+    if (lag < 1.6) c.spot.s += Math.max(0.25, c.speed) * dt;
+    if (c.spot.s >= total - c.corner.cut) {
+      c.spot = { ...c.corner.next };
+      const [near, far] = this.net.lateral(c.spot.edge);
+      c.lateral = Math.min(far, Math.max(near, c.lateral));
+      c.corner = this.net.corner(c.spot, c.lateral);
+    }
+    c.shift *= 1 - Math.min(1, dt * 0.35);
+    return this.net.at(c.spot, c.spot.s + 0.9, c.lateral + c.shift, this.p);
+  }
+
+  private turnAround(c: Mind): void {
+    c.spot = this.net.turnBack(c.spot, c.spot.s);
+    c.corner = this.net.corner(c.spot, c.lateral);
+    c.shift = 0;
+  }
+
+  private lookAhead(c: Mind): void {
+    const dx = Math.sin(c.yaw);
+    const dz = Math.cos(c.yaw);
+    const what = this.obstacle(c.x, c.z, dx, dz, 1.3) ?? this.obstacle(c.x + dz * 0.22, c.z - dx * 0.22, dx, dz, 1) ?? this.obstacle(c.x - dz * 0.22, c.z + dx * 0.22, dx, dz, 1);
+    if (!what) return;
+    const [near, far] = this.net.lateral(c.spot.edge);
+    // Tiang dihindari ke sisi yang lebih lapang; tembok berarti jalurnya buntu.
+    if (what === "pole" && Math.abs(c.shift) < 0.1) c.shift = c.lateral + 0.7 <= far + 0.3 ? 0.7 : -0.7;
+    else if (what === "wall" && c.lateral > near + 0.3) c.lateral = near;
+    else if (what === "wall") this.turnAround(c);
+  }
+
+  /** Memberi jalan pada pemain dan warga lain. */
+  private courtesy(c: Mind, focus: CrowdFocus): number {
+    const dx = Math.sin(c.yaw);
+    const dz = Math.cos(c.yaw);
+    const ahead = (x: number, z: number) => {
+      const ox = x - c.x;
+      const oz = z - c.z;
+      const d = Math.hypot(ox, oz);
+      return d < 1.5 && ox * dx + oz * dz > d * 0.6 ? d : Infinity;
+    };
+    if (focus.player && ahead(focus.player.x, focus.player.z) < 1.1) return 0;
+    for (const o of this.list) {
+      if (o === c || ahead(o.x, o.z) === Infinity) continue;
+      if (Math.abs(c.shift) < 0.1) c.shift = c.id % 2 ? 0.45 : -0.45;
+      return 0.75;
+    }
+    return 1;
+  }
+
+  /** Lompat menjauh bila mobil akan melintas terlalu dekat dalam satu detik. */
+  private watchCar(c: Mind, car: CarThreat): void {
+    if (c.state === "dodge" || c.state === "guest") return;
+    const speed = Math.hypot(car.vx, car.vz);
+    if (speed < 2.2) return;
+    const ox = c.x - car.x;
+    const oz = c.z - car.z;
+    if (ox * ox + oz * oz > 900) return;
+    const ux = car.vx / speed;
+    const uz = car.vz / speed;
+    const along = ox * ux + oz * uz;
+    const across = ox * uz - oz * ux;
+    if (along < -1 || along > Math.max(5, speed * 1.15) || Math.abs(across) > (car.half ?? HALF_CAR).x + 0.88) return;
+    const s = across >= 0 ? 1 : -1;
+    // Hindari melompat ke arah tembok.
+    const flip = this.obstacle(c.x, c.z, uz * s, -ux * s, 2.2) === "wall" ? -1 : 1;
+    c.away.x = uz * s * flip + ux * 0.15;
+    c.away.z = -ux * s * flip + uz * 0.15;
+    c.state = "dodge";
+    c.timer = DODGE_TIME;
+    c.gesture = null;
+  }
+
+  /** Mundur selangkah bila pemain menabrak badannya. */
+  private giveWay(c: Mind, player: { x: number; z: number }): void {
+    const dx = c.x - player.x;
+    const dz = c.z - player.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= BODY || d < 0.01) return;
+    if (this.obstacle(c.x, c.z, dx / d, dz / d, 0.35)) return;
+    c.x += (dx / d) * (BODY - d);
+    c.z += (dz / d) * (BODY - d);
+  }
+
+  /** Jaminan terakhir: warga tidak pernah berada di dalam badan mobil. */
+  private keepOutOfCar(c: Mind, car: CarThreat): void {
+    const dx = c.x - car.x;
+    const dz = c.z - car.z;
+    const half = car.half ?? HALF_CAR;
+    if (dx * dx + dz * dz > (half.x + half.z + 0.6) ** 2) return;
+    const cos = Math.cos(car.yaw);
+    const sin = Math.sin(car.yaw);
+    let lx = cos * dx - sin * dz;
+    let lz = sin * dx + cos * dz;
+    const ex = half.x + 0.33 - Math.abs(lx);
+    const ez = half.z + 0.37 - Math.abs(lz);
+    if (ex <= 0 || ez <= 0) return;
+    if (ex < ez) lx += Math.sign(lx || 1) * ex;
+    else lz += Math.sign(lz || 1) * ez;
+    c.x = car.x + cos * lx + sin * lz;
+    c.z = car.z - sin * lx + cos * lz;
+  }
+
+  /** Warga terdekat yang bisa disapa dari posisi dan arah hadap ini. */
+  nearby(x: number, z: number, yaw: number): Citizen | null {
+    let best: Citizen | null = null;
+    let score = TALK_RANGE;
+    for (const c of this.list) {
+      if (c.state === "dodge" || c.state === "talk" || c.state === "guest") continue;
+      const dx = c.x - x;
+      const dz = c.z - z;
+      const d = Math.hypot(dx, dz);
+      const facing = d < 0.01 ? 1 : (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d;
+      if (d - facing * 0.4 < score && facing > -0.2) {
+        score = d - facing * 0.4;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  greet(citizen: Citizen, from: { x: number; z: number }, seconds: number): void {
+    const c = citizen as Mind;
+    c.state = "talk";
+    c.timer = seconds;
+    c.face = Math.atan2(from.x - c.x, from.z - c.z);
+    c.gesture = this.random() < 0.65 ? "wave" : "listen";
+  }
+}

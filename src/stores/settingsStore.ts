@@ -1,0 +1,38 @@
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
+export type Quality = "low" | "medium" | "high";
+export type CameraDistance = 0 | 1 | 2;
+/** "live" mengikuti jam dan cuaca Surabaya saat ini. */
+export type TimeChoice = "live" | "morning" | "noon" | "evening" | "night";
+export type WeatherChoice = "live" | "clear" | "cloudy" | "rain" | "storm";
+
+export interface Settings {
+  quality: Quality;
+  volume: number;
+  muted: boolean;
+  /** Panduan rute saat Kejar Waktu. */
+  gps: boolean;
+  ghost: boolean;
+  camera: CameraDistance;
+  showFps: boolean;
+  time: TimeChoice;
+  weather: WeatherChoice;
+}
+
+interface SettingsStore extends Settings {
+  set(patch: Partial<Settings>): void;
+}
+
+export const DEFAULT_SETTINGS: Settings = { quality: "medium", volume: 0.7, muted: false, gps: true, ghost: true, camera: 1, showFps: false, time: "live", weather: "live" };
+
+export const useSettings = create<SettingsStore>()(
+  persist((set) => ({ ...DEFAULT_SETTINGS, set: (patch) => set(patch) }), {
+    name: "surabaya-drive:settings",
+    version: 1,
+    storage: createJSONStorage(() => localStorage),
+    partialize: ({ quality, volume, muted, gps, ghost, camera, showFps, time, weather }) => ({ quality, volume, muted, gps, ghost, camera, showFps, time, weather }),
+    // Server tidak punya localStorage; pemuatan dilakukan setelah hidrasi.
+    skipHydration: true,
+  }),
+);

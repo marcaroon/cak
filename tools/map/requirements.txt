@@ -1,0 +1,6 @@
+# Dependensi pipeline peta (terpisah dari instalasi web).
+numpy>=2.0,<3
+shapely>=2.0.6,<3
+pyproj>=3.7,<4
+mapbox_earcut>=1.0.2,<3
+pytest>=8,<10

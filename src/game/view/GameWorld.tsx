@@ -1,0 +1,455 @@
+"use client";
+
+import { useFrame, useThree } from "@react-three/fiber";
+import { useRapier } from "@react-three/rapier";
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { GROUND_GROUPS } from "../core/collisionGroups";
+import { ASSET_PARTS, loadModel, type GameAssets } from "../core/assets";
+import { AdaptiveResolution, FrameStats } from "../core/frameStats";
+import { GameSession } from "../core/GameSession";
+import { followLiveWeather } from "../env/liveWeather";
+import { Autopilot } from "../modes/Autopilot";
+import { disposePerson } from "../people/models";
+import { useGame, type GameMode } from "@/stores/gameStore";
+import { useSettings } from "@/stores/settingsStore";
+import type { Ride } from "../vehicle/Garage";
+import { rideHeight, SPECS, VEHICLE, type VehicleKind } from "../vehicle/config";
+import { BoundaryWalls } from "../world/BoundaryWalls";
+import { ChunkStreamer } from "../world/ChunkStreamer";
+import { CityLight } from "../world/CityLight";
+import { createWorldMaterials } from "../world/materials";
+import { createPropGeometries } from "../world/propGeometry";
+import { QUALITY } from "../world/quality";
+import { Visibility } from "../world/Visibility";
+import { CarModel } from "./CarModel";
+import { CrowdView } from "./CrowdView";
+import { Daylight } from "./Daylight";
+import { FleetView, fleetParts } from "./FleetView";
+import { FootShadows } from "./FootShadows";
+import { JobView } from "./JobView";
+import { OWN_PAINT, paintOf } from "./paints";
+import { PlayerView } from "./PlayerView";
+import { RouteView } from "./RouteView";
+import { SignalView } from "./SignalView";
+import { SkidMarks } from "./SkidMarks";
+
+/** Semua chunk dalam jarak ini harus siap sebelum mobil boleh jalan. */
+const START_RADIUS = 260;
+/** Urutan unduh model detail: yang paling sering terparkir lebih dulu. */
+const BORROWABLE: VehicleKind[] = ["motor", "mpv", "angkot", "pickup", "bus"];
+
+interface Runtime {
+  session: GameSession;
+  update(delta: number): void;
+  dispose(): void;
+}
+
+export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode: GameMode; onReady: (session: GameSession | null) => void }) {
+  const three = useThree();
+  const physics = useRapier();
+  const runtime = useRef<Runtime | null>(null);
+  const deps = useRef({ three, physics, assets, mode, onReady });
+
+  useEffect(() => {
+    const { three, physics, assets, mode, onReady } = deps.current;
+    const { gl, scene, camera, setDpr } = three;
+    const { rapier, world, step } = physics;
+    const { manifest } = assets.map;
+
+    const root = new THREE.Group();
+    scene.add(root);
+    const city = new CityLight();
+    root.add(city.group);
+
+    const streets = [...new Set(assets.map.graph.edges.filter((e) => !e.c.startsWith("service")).map((e) => assets.map.graph.names[e.n]))].filter(Boolean);
+    const materials = createWorldMaterials(streets, Math.min(8, gl.capabilities.getMaxAnisotropy()), city);
+    const props = createPropGeometries();
+
+    // Satu lantai besar menjamin mobil tidak pernah jatuh ke ruang kosong.
+    const floor = world.createCollider(rapier.ColliderDesc.cuboid(4000, 1, 4000).setTranslation(0, -1, 0).setCollisionGroups(GROUND_GROUPS).setFriction(0.6));
+    const boundary = new BoundaryWalls(rapier, world, manifest, materials.facade);
+    root.add(boundary.group);
+
+    const places: { id: string; box: THREE.Box3 }[] = [];
+    for (const [name, model] of Object.entries(assets.landmarks)) {
+      const at = manifest.landmarks[name];
+      if (!at) continue;
+      const copy = model.clone();
+      copy.position.set(at[0], 0, at[1]);
+      copy.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
+      });
+      nightGlass(copy, city);
+      root.add(copy);
+      places.push({ id: name, box: new THREE.Box3().setFromObject(copy) });
+    }
+
+    const streamer = new ChunkStreamer({ rapier, world, manifest, baseUrl: assets.map.baseUrl, materials, props, viewDistance: QUALITY[useSettings.getState().quality].viewDistance });
+    root.add(streamer.group);
+    const session = new GameSession({ rapier, world, stepWorld: step, map: assets.map, streamer, mode, places });
+    session.surface = gl.domElement;
+    const daylight = new Daylight(gl, scene, session.env, city);
+    root.add(daylight.group);
+    const offWeather = followLiveWeather(session.env, (report) => useGame.setState({ weatherSource: report.source }));
+    const offSurface = session.input.watchSurface(gl.domElement, () => !session.player.driving && useGame.getState().phase === "driving" && !useGame.getState().mapOpen);
+    const models = new Map<VehicleKind, THREE.Object3D>([["hatchback", assets.car]]);
+    const cars = new Map<number, CarModel>();
+    const understudies: CarModel[] = [];
+    const carOf = (ride: Ride) => {
+      let model = cars.get(ride.id);
+      if (!model) {
+        const { kind } = ride.sim.spec;
+        model = new CarModel(models.get(kind)!, ride.sim.spec, ride.seed === null ? OWN_PAINT : paintOf(kind, ride.seed));
+        cars.set(ride.id, model);
+        city.apply(model.root);
+        if (model.helmet) city.apply(model.helmet);
+        root.add(model.root);
+      }
+      return model;
+    };
+    const signals = new SignalView(session.signals, session.graph);
+    city.apply(signals.group);
+    let fleet: FleetView | null = null;
+    let closed = false;
+    const ghostMaterial = new THREE.MeshStandardMaterial({ color: "#d8fff0", emissive: "#5fd6a8", emissiveIntensity: 0.35, transparent: true, opacity: 0.32, roughness: 0.4, depthWrite: false });
+    const ghost = new CarModel(assets.car, VEHICLE, OWN_PAINT, ghostMaterial);
+    const skids = new SkidMarks();
+    const route = new RouteView(session);
+    const blob = createBlobShadow();
+    const player = new PlayerView(assets.player);
+    const crowd = new CrowdView(session, assets.motions);
+    const jobs = new JobView(session, crowd);
+    city.apply(jobs.props);
+    const feet = new FootShadows(3 + Math.max(...Object.values(QUALITY).map((q) => q.citizens)));
+    city.apply(player.rig.root);
+    crowd.prepare = (person) => city.apply(person);
+    root.add(signals.group, ghost.root, skids.mesh, route.group, blob.mesh, player.rig.root, crowd.group, feet.mesh, jobs.group);
+
+    /**
+     * Gladi bersih: shader disusun tanpa menghentikan permainan, lalu objeknya
+     * digambar sekali tepat sebelum gambar sungguhan menimpanya. Tanpa ini,
+     * kemunculan pertama warga atau kendaraan menahan layar lebih dari 100 ms.
+     */
+    const stage: { object: THREE.Object3D; done: () => void }[] = [];
+    const rehearse = async (object: THREE.Object3D) => {
+      await gl.compileAsync(object, camera, scene);
+      if (!closed) await new Promise<void>((done) => stage.push({ object, done }));
+    };
+    const drawRehearsal = () => {
+      const next = stage.shift();
+      if (!next) return;
+      const { object, done } = next;
+      const before: [THREE.Object3D, boolean, boolean][] = [];
+      const show = (o: THREE.Object3D, visible: boolean) => {
+        before.push([o, o.visible, o.frustumCulled]);
+        o.visible = visible;
+        o.frustumCulled = false;
+      };
+      const guest = object.parent === null && object !== scene;
+      if (guest) root.add(object);
+      if (object !== scene) for (const o of [streamer.group, boundary.group]) show(o, false);
+      object.traverse((o) => show(o, true));
+      gl.render(scene, camera);
+      for (const [o, visible, culled] of before.reverse()) [o.visible, o.frustumCulled] = [visible, culled];
+      if (guest) root.remove(object);
+      done();
+    };
+    crowd.rehearse = rehearse;
+
+    const view = new Visibility();
+    let adaptive = new AdaptiveResolution(1);
+    const applyQuality = () => {
+      const q = QUALITY[useSettings.getState().quality];
+      streamer.viewDistance = q.viewDistance;
+      session.citizens = q.citizens;
+      crowd.shadows = q.shadowMap > 0;
+      if (fleet) {
+        fleet.shadows = q.shadowMap > 0;
+        session.openStreets(q.traffic, q.parking);
+      }
+      daylight.applyQuality(q);
+      const cam = camera as THREE.PerspectiveCamera;
+      cam.near = 0.25;
+      cam.far = q.viewDistance + 420;
+      cam.updateProjectionMatrix();
+      blob.mesh.material.uniforms.uStrength.value = q.shadowMap ? 0.55 : 0.85;
+      const base = Math.min(window.devicePixelRatio, q.dpr);
+      adaptive = new AdaptiveResolution(q.minDpr);
+      setDpr(base);
+    };
+    applyQuality();
+    // Armada diunduh di latar sejak awal; bila terlambat, jalan terisi sesudah permainan mulai.
+    const loadFleet = async () => {
+      const [traffic, riders] = await Promise.all([loadModel("vehicles/traffic"), loadModel("vehicles/riders")]);
+      if (closed) return;
+      fleet = new FleetView(fleetParts(traffic, riders));
+      city.apply(fleet.group);
+      await rehearse(fleet.group);
+      if (closed) return;
+      root.add(fleet.group);
+      applyQuality();
+    };
+    const loadBorrowable = async () => {
+      for (const kind of BORROWABLE) {
+        const model = await loadModel(`vehicles/${kind}`);
+        if (closed) return;
+        // Disimpan selama permainan: shader ikut terhapus bila materialnya dibuang.
+        const understudy = new CarModel(model, SPECS[kind], paintOf(kind, 0));
+        understudies.push(understudy);
+        city.apply(understudy.root);
+        if (understudy.helmet) city.apply(understudy.helmet);
+        await rehearse(understudy.root);
+        if (closed) return;
+        models.set(kind, model);
+        session.available.add(kind);
+      }
+    };
+    const fleetReady = session.traffic ? loadFleet().catch((error: unknown) => console.warn("Lalu lintas tidak dimuat:", error)) : Promise.resolve();
+    const offSettings = useSettings.subscribe((now, before) => {
+      if (now.quality !== before.quality) applyQuality();
+      if (now.time !== before.time || now.weather !== before.weather) session.syncEnvironment();
+      if (now.volume !== before.volume || now.muted !== before.muted) session.syncAudio();
+    });
+
+    /** Lampu semua kendaraan dan lampu lalu lintas di sekitar pemain, lalu peta cahayanya. */
+    let lights = -1;
+    const lightStreets = () => {
+      const { viewer, garage, env } = session;
+      if (lights !== streamer.version) {
+        lights = streamer.version;
+        city.setFixed(streamer.fixedLights());
+      }
+      const near = (x: number, z: number) => Math.abs(x - viewer.x) < 230 && Math.abs(z - viewer.z) < 230;
+      if (env.night < 0.01) return;
+      city.begin();
+      for (const ride of garage.rides) {
+        const mine = ride === garage.active;
+        if (!mine || session.player.mode === "foot") continue;
+        const { x, y, z } = session.pose;
+        city.vehicle(x, y - rideHeight(ride.sim.spec), z, session.viewer.yaw, ride.sim.spec.size, ride.sim.spec.bike, ride.sim.braking, 1.45);
+      }
+      for (const a of session.traffic?.movers ?? []) {
+        if (near(a.current.x, a.current.z)) city.vehicle(a.current.x, a.current.y, a.current.z, a.yaw, SPECS[a.kind].size, SPECS[a.kind].bike, a.braking);
+      }
+      signals.shine(city, near);
+    };
+
+    /** Alat uji: posisi kamera tetap untuk memeriksa sudut tertentu. */
+    const photo: { from: number[] | null; to: number[] } = { from: null, to: [0, 0, 0] };
+    const stats = new FrameStats();
+    let clock = 0;
+    let begun = false;
+    let compiling = false;
+    let teleports = -1;
+    let fpsWait = 1;
+
+    const waitForWorld = () => {
+      const { x, z } = session.startPose;
+      const { ready, total } = streamer.progress(x, z, START_RADIUS);
+      useGame.setState({ loading: { done: ASSET_PARTS + ready, total: ASSET_PARTS + total, label: "Menyusun jalan dan gedung" } });
+      if (streamer.failed) {
+        useGame.setState({ phase: "error", error: `${streamer.failed}. Periksa koneksi, lalu coba lagi.` });
+        return;
+      }
+      if (ready < total || compiling) return;
+      compiling = true;
+      useGame.setState({ loading: { done: ASSET_PARTS + total, total: ASSET_PARTS + total, label: "Menghangatkan mesin" } });
+      void rehearse(scene).catch(() => {}).then(() => {
+        if (closed) return;
+        begun = true;
+        session.begin();
+        onReady(session);
+        // Warga menyusul di latar; permainan tetap jalan bila unduhannya gagal.
+        void fleetReady
+          .then(() => crowd.load())
+          .catch((error: unknown) => console.warn("Warga tidak dimuat:", error))
+          .then(() => (session.traffic ? loadBorrowable() : undefined))
+          .catch((error: unknown) => console.warn("Kendaraan pinjaman tidak dimuat:", error));
+      });
+    };
+
+    runtime.current = {
+      session,
+      update(delta) {
+        const phase = useGame.getState().phase;
+        if (phase === "error") return;
+        clock += delta;
+        if (phase !== "paused") materials.time.value = city.uniforms.uClock.value = clock;
+        session.frame(delta, camera as THREE.PerspectiveCamera);
+        if (photo.from) {
+          camera.position.fromArray(photo.from);
+          camera.lookAt(photo.to[0], photo.to[1], photo.to[2]);
+        }
+        const { pose, viewer } = session;
+        view.begin(camera as THREE.PerspectiveCamera);
+        const { shadowRange } = QUALITY[useSettings.getState().quality];
+        streamer.cull(view, viewer.x, viewer.z, shadowRange && shadowRange * 2);
+        const paused = phase === "paused" || useGame.getState().mapOpen;
+        daylight.update(paused ? 0 : Math.min(delta, 0.1), camera.position, viewer);
+        const { night } = session.env;
+        lightStreets();
+        city.render(gl, viewer.x, viewer.z, viewer.view, daylight.look.clarity);
+        const { active, rides } = session.garage;
+        for (const [id, model] of cars) {
+          if (rides.some((r) => r.id === id)) continue;
+          model.dispose();
+          cars.delete(id);
+        }
+        for (const ride of rides) {
+          const model = carOf(ride);
+          const mine = ride === active;
+          model.setPose(mine ? pose : ride.sim.current, ride.sim.lean);
+          model.setDoor(mine ? session.player.door : 0);
+          model.setHelm(ride.sim.steer);
+          model.setWheels(ride.sim.wheels, delta);
+          model.setLights(mine && session.player.mode !== "foot" ? night : 0);
+          model.setBrake(mine && !session.player.driving ? false : ride.sim.braking);
+        }
+        const car = carOf(active);
+        const moving = paused ? 0 : delta;
+        player.update(moving, session, car);
+        crowd.update(moving, camera.position, view);
+        jobs.update(moving, clock, useSettings.getState().gps, car);
+        feet.begin();
+        for (const c of session.people.list) feet.add(c.x, c.y, c.z);
+        if (session.player.seated < 0.5 && !session.player.walker.airborne) feet.add(viewer.x, viewer.y, viewer.z);
+        blob.place(pose, active.sim.spec.size, rideHeight(active.sim.spec));
+        if (phase !== "paused") {
+          signals.update(clock, !session.traffic);
+          signals.night.value = night;
+          fleet?.update(session.traffic!, session.alpha, camera, view, clock);
+        }
+        ghost.root.visible = session.ghostVisible;
+        if (session.ghostVisible) ghost.setPose(session.ghostPose);
+        if (teleports !== session.teleports) {
+          teleports = session.teleports;
+          skids.lift();
+        }
+        if (phase === "driving") skids.update(session.car.wheels, session.car.spec.wheel.width);
+        boundary.update(viewer.x, viewer.y + (session.player.driving ? 0 : 0.6), viewer.z);
+        route.update(delta, clock, useSettings.getState().gps, phase === "driving" || phase === "countdown" || phase === "paused");
+        drawRehearsal();
+        if (!begun) {
+          waitForWorld();
+          return;
+        }
+        if (phase !== "driving") return;
+        stats.push(delta * 1000);
+        const scale = adaptive.update(delta);
+        if (scale !== null) setDpr(Math.min(window.devicePixelRatio, QUALITY[useSettings.getState().quality].dpr) * scale);
+        fpsWait -= delta;
+        if (fpsWait <= 0) {
+          fpsWait = 1;
+          const s = useSettings.getState().showFps ? stats.summary() : null;
+          useGame.setState({ fps: s && { median: s.medianFps, p95: s.p95Ms } });
+        }
+      },
+      dispose() {
+        closed = true;
+        offSettings();
+        offWeather();
+        offSurface();
+        onReady(null);
+        session.dispose();
+        streamer.dispose();
+        boundary.dispose();
+        world.removeCollider(floor, false);
+        route.dispose();
+        player.dispose();
+        disposePerson(assets.player);
+        jobs.dispose();
+        crowd.dispose();
+        feet.dispose();
+        skids.dispose();
+        for (const model of [...cars.values(), ...understudies]) model.dispose();
+        fleet?.dispose();
+        signals.dispose();
+        ghost.dispose();
+        ghostMaterial.dispose();
+        blob.dispose();
+        props.dispose();
+        materials.dispose();
+        daylight.dispose();
+        city.dispose();
+        scene.remove(root);
+      },
+    };
+    if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("uji")) {
+      const autopilot = (topSpeed?: number) => (session.autopilot = new Autopilot(session.tracker, session.car, topSpeed));
+      Object.assign(window, { __surabaya: { session, streamer, daylight, city, stats, gl, scene, useGame, useSettings, photo, view, autopilot } });
+    }
+    return () => {
+      runtime.current?.dispose();
+      runtime.current = null;
+    };
+  }, []);
+
+  // Prioritas negatif: berjalan sebelum R3F merender, tanpa mengambil alih render.
+  useFrame((_, delta) => runtime.current?.update(Math.min(delta, 0.25)), -1);
+  return null;
+}
+
+/** Sebagian jendela gedung bersejarah menyala pada malam hari. */
+function nightGlass(building: THREE.Object3D, city: CityLight): void {
+  building.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const m = o.material as THREE.MeshStandardMaterial;
+    if (m.name === "glass") {
+      m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+          if (uNight > 0.002) {
+            vec3 p = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+            vec2 cell = floor(vec2((p.x + p.z) / 2.9, p.y / 3.6));
+            float chance = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5);
+            totalEmissiveRadiance += vec3(1.0, 0.72, 0.4) * step(p.y < 4.0 ? 0.3 : 1.0 - uLit * 1.2, chance) * (0.3 + 0.4 * fract(chance * 13.0)) * uNight;
+          }`,
+        );
+      };
+      m.customProgramCacheKey = () => "night-glass";
+    }
+  });
+  city.apply(building);
+}
+
+function forwardOf(p: { qx: number; qy: number; qz: number; qw: number }): { x: number; z: number } {
+  return { x: 2 * (p.qx * p.qz + p.qw * p.qy), z: 1 - 2 * (p.qx * p.qx + p.qy * p.qy) };
+}
+
+/** Bayangan sentuh lembut di kolong mobil. */
+function createBlobShadow() {
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  geometry.rotateX(-Math.PI / 2);
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+    uniforms: { uStrength: { value: 0.6 } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float uStrength; varying vec2 vUv;
+      void main() {
+        vec2 d = max(abs(vUv - 0.5) - vec2(0.24, 0.32), 0.0) / vec2(0.26, 0.18);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, uStrength * pow(1.0 - min(1.0, length(d)), 1.6));
+      }`,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.renderOrder = 1;
+  return {
+    mesh,
+    place(p: { x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number }, size: { w: number; l: number }, ride: number) {
+      const f = forwardOf(p);
+      mesh.position.set(p.x, Math.max(0.02, p.y - ride + 0.02), p.z);
+      mesh.rotation.y = Math.atan2(f.x, f.z);
+      mesh.scale.set(size.w * 1.44, 1, size.l * 1.27);
+      mesh.visible = p.y < ride + 0.65;
+    },
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}

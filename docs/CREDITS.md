@@ -1,0 +1,58 @@
+# Kredit dan lisensi
+
+Ringkasan ini juga tampil di game pada halaman `/kredit`.
+
+## Data
+
+Data peta © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License 1.0. Rinciannya di [MAP-DATA.md](MAP-DATA.md).
+
+Cuaca dari [BMKG](https://www.bmkg.go.id/data/prakiraan-cuaca), prakiraan untuk Kelurahan Genteng (`35.78.07.1002`). BMKG mewajibkan namanya dicantumkan sebagai sumber dan membatasi 60 permintaan per menit per IP. Cadangannya [Open-Meteo](https://open-meteo.com/), CC BY 4.0, gratis untuk pemakaian nonkomersial. Nama sumber yang sedang dipakai tampil bersama atribusi peta dan di menu jeda.
+
+## Aset buatan sendiri
+
+| Aset | Cara dibuat |
+| --- | --- |
+| Hatchback, MPV, angkot, pikap, bus (`hatchback.glb`, `vehicles/*.glb`, `vehicles/traffic.glb`) | Blender, `tools/models/cars.py` dan `carkit.py`. Desain orisinal, tidak meniru merek |
+| Motor matik dan pengendaranya (`vehicles/motor.glb`, `vehicles/riders.glb`) | Blender, `tools/models/motor.py`. Pengendaranya dari Rocketbox, lihat di bawah |
+| Tiang, kabel, gerobak, halte, reklame, bangku, lampu lalu lintas | Dibentuk saat chunk dimuat, `src/game/world/furniture.ts` dan `src/game/view/SignalView.ts` |
+| Siola dan Majapahit (`siola.glb`, `majapahit.glb`) | Blender, `tools/models/landmarks.py`, di atas denah OSM |
+| Tekstur jalan, fasad, papan toko, langit, pohon | Digambar saat game dimuat, `src/game/world` |
+| Suara mesin, ban, klakson, hujan, guntur, burung, jangkrik, penjual keliling | Disintesis dengan Web Audio, `src/game/audio` |
+| Gambar halaman awal | Tangkapan layar game, `tools/capture-hero.mjs` |
+
+Foto referensi untuk bentuk bangunan, tidak disertakan dalam proyek: [Tunjungan Siola di 2022](https://commons.wikimedia.org/wiki/File:Tunjungan_Siola_di_2022.jpg) dan [Hotel Majapahit](https://en.wikipedia.org/wiki/Hotel_Majapahit).
+
+Merek di reklame dan gerobak adalah rekaan. Nama usaha di papan toko bersifat umum dan tidak merujuk ke usaha tertentu.
+
+## Perangkat lunak dan font
+
+| Komponen | Lisensi |
+| --- | --- |
+| Next.js, React, Three.js, React Three Fiber, react-three-rapier, Zustand, Tailwind CSS | MIT |
+| Rapier | Apache-2.0 |
+| Font Overpass | SIL Open Font License 1.1 |
+| Shapely, NumPy (hanya pipeline) | BSD 3-Clause |
+| pyproj (hanya pipeline) | MIT |
+
+## Aset luar: orang dan animasi
+
+Semua orang memakai [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), Copyright (c) 2020 Microsoft, lisensi MIT. Teks lisensinya ikut dikirim di `public/models/people/LICENSE.txt` dan wajib tetap ada.
+
+| Berkas di game | Sumber |
+| --- | --- |
+| `player` | Male_Adult_01 |
+| `m1`, `m2`, `m3`, `m4` | Male_Adult_09, 08, 17, 15 |
+| `f1`, `f2`, `f3` | Female_Adult_06, 03, 08 |
+| `clips.bin` | 13 animasi `m_*` dan 9 animasi `f_*`, daftarnya di `tools/models/people.py` |
+
+Perubahan: tekstur digabung dan diperkecil, segitiga warga dikurangi, tulang wajah dilebur ke kepala, dan arah permukaan helai rambut diperbaiki. Berkas sumber disimpan di `tools/models/source/rocketbox` (520 MB, diabaikan Git): isi tiap avatar di `avatars/<Nama>/`, animasi `.max.fbx` di `animations/`, dan `LICENSE.md`.
+
+## Rujukan keterangan gedung
+
+- Siola: [Good News From Indonesia](https://www.goodnewsfromindonesia.id/2024/08/13/kenalan-sama-gedung-siola-gedung-apa-sih) dan [Indonesia Travel](https://www.indonesia.travel/gb-en/destination/java/east-java/museum-surabaya/). Tahun berdirinya berbeda antar sumber, jadi tidak disebut di game.
+- Hotel Majapahit: [Hotel Majapahit](https://en.wikipedia.org/wiki/Hotel_Majapahit) dan [Insiden Hotel Yamato](https://en.wikipedia.org/wiki/Yamato_Hotel_incident).
+
+## Aset luar yang sudah diperiksa tetapi tidak dipakai
+
+- **CGTrader**: ketentuannya mengizinkan pemakaian di game hanya bila model tidak bisa diambil kembali oleh pengguna. Game web mengirim GLB langsung ke browser sehingga syarat itu sulit dipenuhi. [Ketentuan](https://www.cgtrader.com/pages/terms-and-conditions), bagian 21A.
+- **Kenney Car Kit**: CC0, 45 aset kendaraan. Tidak dipakai karena gaya kartunnya berbenturan dengan orang yang realistis, dan tidak ada angkot atau motor matik. [Halaman aset](https://kenney.nl/assets/car-kit)

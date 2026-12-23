@@ -1,0 +1,158 @@
+# Validasi
+
+Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-2`.
+
+## Ringkasan
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
+| ESLint, TypeScript | Tanpa error |
+| Tes unit (Vitest) | 136 dari 136 lulus |
+| Tes pipeline (pytest) | 10 dari 10 lulus |
+| Validasi peta | 19 dari 19 lulus |
+| Production build | Berhasil |
+| Tes browser (Playwright, Chrome 159) | 19 dari 19 lulus |
+
+## Peta
+
+Angka di bawah dihitung oleh `npm run map:validate`. Hasil lengkapnya di `docs/map-validation.json`.
+
+| Pemeriksaan | Hasil | Kriteria |
+| --- | --- | --- |
+| Konversi koordinat pergi-pulang, 2.000 titik | 2 × 10⁻⁹ m | < 0,1 m |
+| Ruas 100 m menjadi unit | selisih 0,0055 | < 0,05 |
+| Posisi simpang dibanding OSM, terbesar | 0,0067 m | < 0,02 m |
+| Panjang jaringan dibanding geodesik | 0,0057 % | < 0,1 % |
+| Panjang rute Hafal Surabaya | 3.323,4 m, geodesik 3.323,2 m | < 0,2 % |
+| Arah satu jalur yang tidak sesuai OSM | 0 | 0 |
+| Pelanggaran arah atau larangan belok di rute | 0 | 0 |
+| Celah atau tumpang tindih permukaan | 0,0 % | < 0,5 % |
+| Beda lebar aspal di 107 sambungan chunk | 0,0 m | < 0,05 m |
+| Gedung yang memotong jalur mobil | 0 | 0 |
+| Pohon, lampu, papan, perabot, atau kendaraan parkir di atas aspal | 0 | 0 |
+| Perabot jalan di dalam gedung | 0 | 0 |
+| Garis henti lampu merah di luar aspal | 0 | 0 |
+| Tempat misi lebih dari 120 m dari ruas jalannya | 0 | 0 |
+
+### Akurasi absolut
+
+**Akurasi absolut belum terverifikasi.** Belum ada titik cek independen, jadi jumlah titik, median, dan P95 belum bisa dilaporkan. Tabel di atas hanya membuktikan bahwa hasil di game setia pada OSM, bukan bahwa OSM setia pada lapangan. Sasaran P95 maksimal 2 m masih berupa target.
+
+## Berkendara
+
+Diukur lewat fisika yang sama dengan game, tanpa grafis.
+
+| Ukuran | Hasil |
+| --- | --- |
+| 0 sampai 100 km/jam | 7,8 detik |
+| Kecepatan puncak | 178 km/jam |
+| Jarak rem 60 ke 0 km/jam | 13,6 m |
+| Kecepatan mundur | 34 km/jam |
+| Percepatan samping di 60 km/jam | 0,81 g |
+
+Pengemudi otomatis menyelesaikan rute 3,3 km di peta asli dalam 3:58. Mobil melintasi 13 chunk tanpa benturan, dan tinggi sasisnya hanya berubah kurang dari 1 mm sepanjang rute, jadi tidak ada sambungan jalan yang menyandung. Pengemudi ini hanya menekan pedal dan setir, sama seperti pemain.
+
+## Tes browser
+
+Diuji di atas production build:
+
+- halaman awal sampai mobil berjalan, tanpa error konsol atau berkas yang hilang
+- muat ulang langsung di `/play`
+- jeda tanpa lompatan posisi, peta besar, kamera, dan pelepasan tombol saat jendela kehilangan fokus
+- mobil terbalik kembali ke jalan, dan pagar batas menahan mobil yang melaju 79 km/jam
+- hitung mundur, finis, rekor dan ghost yang bertahan setelah muat ulang, serta selisih waktu
+- R mengulang percobaan di Kejar Waktu
+- pesan dan tombol coba lagi saat peta gagal dimuat, serta pesan tanpa WebGL 2
+- pengaturan bertahan setelah muat ulang
+- gas dan setir sentuh yang ditekan bersamaan
+- turun dari mobil, berlari, menyapa warga, mendatangkan mobil, dan naik lagi
+- petunjuk tombol hilang setelah dipakai, dan tidak ada tombol tetap di layar desktop
+- F ditolak dengan penjelasan di Kejar Waktu
+- tongkat jalan dan geser kamera dengan dua jari, tombol lain yang ditekan sambil menahan tongkat, lalu tombol jeda
+- kendaraan warga muncul dan bergerak
+- meminjam motor yang terparkir, mengendarainya, lalu turun
+- jam sesuai WIB, cuaca dari laporan, pilihan waktu dan cuaca sendiri, serta permainan yang tetap jalan saat layanan cuaca rusak
+- satu pesanan makanan dari menerima sampai dibayar dan tercatat di menu jeda
+
+Laporan cuaca di tes ini tiruan supaya hasilnya tidak bergantung pada cuaca hari itu.
+
+Untuk mempersingkat tes finis, simulasi dijalankan 24 langkah per frame. Setiap langkah tetap 1/60 detik.
+
+## Jalan kaki dan warga
+
+Diperiksa di peta asli dengan fisika yang sama seperti game (`tests/unit/people.test.ts`):
+
+- telapak tetap dalam 3 cm dari permukaan saat diam, berlari, naik kerb, dan mendarat
+- tembok gedung dan badan mobil tidak bisa ditembus, dan mobil tidak terdorong
+- turun lewat pintu kanan, memutari mobil dari sisi kiri lalu naik, dan menunggu mobil berhenti dahulu bila sedang melaju
+- semua ruas jalan inti sepanjang 20 m atau lebih yang bertrotoar bisa memunculkan warga
+- warga berada di trotoar pada minimal 86 % sampel selama satu menit di tiga lokasi; sisanya mulut gang dan jalan masuk
+- warga menghindari mobil 50 km/jam yang datang lurus dan tidak pernah berada di dalam badan mobil
+
+Posisi duduk, langkah, dan arah wajah delapan karakter diperiksa lewat tangkapan layar.
+
+## Lalu lintas, kendaraan, dan narik
+
+Diperiksa di peta asli dengan fisika yang sama seperti game (`traffic`, `fleet`, `jobs`, dan `environment` di `tests/unit`):
+
+- kendaraan warga mengalir, berhenti di lampu merah, menaati arah dan larangan belok, dan tidak saling menembus
+- tidak pernah ada dua fase hijau bersamaan, dan selalu ada jeda kuning
+- keenam jenis kendaraan berdiri di tinggi yang benar, mencapai laju puncak yang wajar, dan tidak terguling saat setir penuh di 60 km/jam
+- jalan basah memperpanjang jarak henti
+- rute narik ditemukan untuk semua pasangan sampel dan tidak pernah melawan arus
+- jam terbit dan terbenam untuk 23 Desember 2026 cocok dengan Open-Meteo
+
+## Hanya menggambar yang terlihat
+
+Kota dibagi menjadi petak 64 m. Tiap frame, petak, pohon, lampu, kendaraan, dan warga yang di luar layar atau tertutup gedung dilewati.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Petak gedung di bidang pandang, 24 posisi kamera | 4.436, yang digambar 486 |
+| Tembok terlihat yang hilang, 2.150 sinar uji | 0 |
+| Beda gambar dengan dan tanpa penyaringan, 12 pasang di sore dan malam hujan | Terbesar 1 dari 921.600 piksel |
+| Segitiga per frame, kualitas sedang | Turun 37 sampai 52 % |
+| Waktu GPU per frame, rata-rata 6 titik, kualitas sedang siang | 7,5 ms menjadi 6,9 ms |
+
+Celah di antara gedung yang lebih sempit dari sekitar 4 piksel bisa luput.
+
+## Performa
+
+| | Rendah, siang | Sedang, siang | Sedang, malam hujan | Tinggi, malam hujan |
+| --- | --- | --- | --- | --- |
+| FPS median (sasaran 60) | 59,9 | 59,9 | 59,9 | 59,9 |
+| Waktu frame P95 | 16,9 ms | 16,9 ms | 16,8 ms | 16,8 ms |
+| Frame terburuk | 17,2 ms | 17,8 ms | 17,0 ms | 33,4 ms |
+| Draw call, terbanyak | 204 | 294 | 292 | 381 |
+| Segitiga, terbanyak | 142 ribu | 242 ribu | 257 ribu | 296 ribu |
+| Kendaraan di sekitar pemain, terbanyak | 40 | 61 | 58 | 93 |
+| Unduhan sampai bisa menyetir (sasaran ≤ 15 MB) | 4,2 MB | 4,3 MB | 4,3 MB | 4,6 MB |
+| Unduhan selama pengukuran | 6,8 MB | 7,0 MB | 7,0 MB | 7,4 MB |
+| Waktu sampai bisa menyetir, server lokal | 5,3 dtk | 5,6 dtk | 6,0 dtk | 6,3 dtk |
+
+Kondisi pengukuran:
+
+- Intel Core i5-1135G7, Intel Iris Xe, RAM 16 GB, Windows 11
+- Chrome 159, headless tetapi memakai GPU lewat ANGLE Direct3D 11
+- 1920 × 1080, skala piksel 1
+- production build lokal, cache kosong
+- Jelajah Bebas dengan lalu lintas dan warga, 32 detik per kolom, sekitar 0,5 sampai 0,6 km dengan pengemudi otomatis
+- diukur setelah warga dan semua kendaraan selesai dimuat
+
+Yang perlu diperhatikan:
+
+- FPS terkunci pada 60 Hz. Waktu GPU di bagian sebelumnya lebih tepat untuk menilai sisa tenaga.
+- Mode headless tidak menampilkan gambar ke layar. Di jendela biasa hasilnya bisa sedikit berbeda.
+- Kualitas tinggi memakai skala piksel sampai 1,75. Pada layar beresolusi tinggi bebannya lebih berat daripada hasil di tabel.
+- Waktu muat diukur dari server di komputer yang sama. Lewat internet akan lebih lama.
+
+## Belum diuji
+
+- **Ponsel dan tablet fisik.** Kontrol sentuh hanya diuji lewat emulasi Chrome. Sasaran 30 FPS di ponsel belum diukur.
+- **Firefox, Safari, dan Edge.**
+- **Suara.** Keras lembutnya sudah diukur (mesin, hujan, malam, dan jeda berbeda jelas) dan berjalan tanpa error, tetapi mutunya belum dinilai dengan telinga.
+- **Rasa narik dan kepadatan lalu lintas.** Ongkos, batas waktu, dan jumlah kendaraan adalah perkiraan awal.
+- **Rasa kemudi dan jalan kaki oleh pemain.** Angka fisika wajar, tetapi enak atau tidaknya perlu dicoba langsung.
+- **Bahasa Suroboyoan.** Kalimat warga belum diperiksa penutur asli.
+- **Deployment.** Game belum pernah dijalankan di Vercel atau server publik.

@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { rideHeight, SPECS, type VehicleKind } from "@/game/vehicle/config";
+import { createTestTrack, kmh } from "./physicsHarness";
+
+/** Batas wajar: 0-40 km/jam (detik), laju puncak (km/jam), jarak henti dari 40 km/jam (m), radius putar (m). */
+const LIMITS: Record<VehicleKind, { to40: [number, number]; top: [number, number]; stop: number; radius: number }> = {
+  hatchback: { to40: [2, 5.5], top: [140, 200], stop: 10, radius: 6 },
+  mpv: { to40: [2, 6], top: [130, 200], stop: 10, radius: 7 },
+  angkot: { to40: [2.5, 7], top: [90, 160], stop: 11, radius: 6 },
+  pickup: { to40: [2, 6.5], top: [110, 180], stop: 11, radius: 7 },
+  bus: { to40: [4, 14], top: [60, 110], stop: 15, radius: 12 },
+  motor: { to40: [2, 6], top: [75, 125], stop: 11, radius: 5 },
+};
+
+describe.each(Object.keys(SPECS) as VehicleKind[])("fisika %s", (kind) => {
+  const spec = SPECS[kind];
+  const limit = LIMITS[kind];
+
+  it("berdiri diam pada tinggi yang benar", async () => {
+    const t = await createTestTrack(spec);
+    t.run(2);
+    expect(t.car.current.y).toBeCloseTo(rideHeight(spec), 1);
+    expect(Math.hypot(t.car.current.x, t.car.current.z)).toBeLessThan(0.05);
+    expect(t.car.upright).toBeGreaterThan(0.99);
+  });
+
+  it("berakselerasi, mencapai laju puncak, dan berhenti dengan wajar", async () => {
+    const t = await createTestTrack(spec);
+    const to40 = t.until(() => kmh(t.car.speed) > 40, { forward: 1 });
+    const from = t.car.current.z;
+    t.until(() => t.car.speed < 0.3, { backward: 1 });
+    const stop = t.car.current.z - from;
+    t.run(70, { forward: 1 });
+    const top = kmh(t.car.speed);
+    if (process.env.TELEMETRY) console.log(kind, { to40: to40.toFixed(2), stop: stop.toFixed(1), top: top.toFixed(0) });
+    expect(to40).toBeGreaterThan(limit.to40[0]);
+    expect(to40).toBeLessThan(limit.to40[1]);
+    expect(stop).toBeLessThan(limit.stop);
+    expect(top).toBeGreaterThan(limit.top[0]);
+    expect(top).toBeLessThan(limit.top[1]);
+  });
+
+  it("berputar di radius wajar dan tidak terguling saat setir penuh di 60 km/jam", async () => {
+    const t = await createTestTrack(spec);
+    let far = 0;
+    t.until(() => kmh(t.car.speed) > 9, { forward: 0.4 });
+    const start = { ...t.car.current };
+    t.run(14, { forward: 0.25, steer: 1 }, () => (far = Math.max(far, Math.hypot(t.car.current.x - start.x, t.car.current.z - start.z))));
+    expect(far / 2).toBeLessThan(limit.radius);
+    const u = await createTestTrack(spec);
+    u.until(() => kmh(u.car.speed) > 60, { forward: 1 });
+    let upright = 1;
+    u.run(5, { forward: 0.6, steer: 1 }, () => (upright = Math.min(upright, u.car.upright)));
+    if (process.env.TELEMETRY) console.log(kind, { radius: (far / 2).toFixed(1), upright: upright.toFixed(3) });
+    expect(upright).toBeGreaterThan(0.85);
+  });
+});
+
+describe("motor", () => {
+  it("rebah ke arah tikungan dan turun dari trotoar tanpa jatuh", async () => {
+    const t = await createTestTrack(SPECS.motor);
+    t.addBox("ground", 0, 0.06, 0, 3, 0.06, 4);
+    t.car.place(0, 0, 0, 1, 0.12);
+    t.until(() => t.car.current.z > 12, { forward: 0.8 }, 12);
+    expect(t.car.current.y).toBeCloseTo(rideHeight(SPECS.motor), 1);
+    t.until(() => t.car.speed > 9, { forward: 1 });
+    t.run(1.2, { forward: 0.4, steer: 1 });
+    // Setir positif berarti ke kiri; miring positif juga ke kiri.
+    expect(t.car.lean).toBeGreaterThan(0.25);
+    expect(t.car.upright).toBeGreaterThan(0.99);
+  });
+
+  it("jalan basah memperpanjang jarak henti", async () => {
+    const distance = async (wet: number) => {
+      const t = await createTestTrack(SPECS.hatchback);
+      t.car.wet = wet;
+      t.until(() => t.car.speed > 16, { forward: 1 });
+      const from = t.car.current.z;
+      t.until(() => t.car.speed < 0.3, { backward: 1 });
+      return t.car.current.z - from;
+    };
+    const [dry, wet] = [await distance(0), await distance(1)];
+    expect(wet).toBeGreaterThan(dry * 1.15);
+    expect(wet).toBeLessThan(dry * 1.6);
+  });
+});

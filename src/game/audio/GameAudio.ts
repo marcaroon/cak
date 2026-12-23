@@ -1,0 +1,264 @@
+import type { VehicleKind } from "../vehicle/config";
+import { CityAudio, type CityFrame } from "./CityAudio";
+
+export interface AudioFrame {
+  kind: VehicleKind;
+  redline: number;
+  /** 0 aspal kering, 1 basah: ban mendesis. */
+  wet: number;
+  rpm: number;
+  throttle: number;
+  speed: number;
+  /** 0 sampai 1. */
+  slip: number;
+  impact: number;
+}
+
+/**
+ * Watak mesin: letupan per putaran, serak, dan pengali kecerahan serta volume.
+ * Motor satu silinder terdengar cempreng, bus diesel rendah dan kasar.
+ */
+const ENGINES: Record<VehicleKind, { fires: number; rough: number; bright: number; level: number }> = {
+  hatchback: { fires: 2, rough: 1, bright: 1, level: 1 },
+  mpv: { fires: 2, rough: 1.1, bright: 0.9, level: 1 },
+  angkot: { fires: 2, rough: 1.7, bright: 1.05, level: 1.1 },
+  pickup: { fires: 2, rough: 2.1, bright: 0.85, level: 1.15 },
+  bus: { fires: 3, rough: 2.6, bright: 0.62, level: 1.3 },
+  motor: { fires: 0.5, rough: 0.7, bright: 1.55, level: 0.72 },
+};
+
+/**
+ * Seluruh suara disintesis dengan Web Audio, tanpa berkas rekaman. Konteks
+ * baru dibuat setelah interaksi pertama sesuai aturan browser.
+ */
+export class GameAudio {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private engine!: { gain: GainNode; filter: BiquadFilterNode; low: OscillatorNode; mid: OscillatorNode; high: OscillatorNode; rough: GainNode };
+  private tyre!: { gain: GainNode; filter: BiquadFilterNode };
+  private city: CityAudio | null = null;
+  private skid!: { gain: GainNode; filter: BiquadFilterNode };
+  private wind!: GainNode;
+  private noise!: AudioBuffer;
+  private volume = 0.7;
+  private muted = false;
+  private lastImpact = 0;
+
+  /** Panggil dari penangan interaksi pengguna. */
+  unlock(): void {
+    if (!this.ctx) this.build();
+    if (this.ctx?.state === "suspended") void this.ctx.resume();
+  }
+
+  setVolume(volume: number, muted: boolean): void {
+    this.volume = volume;
+    this.muted = muted;
+    if (this.ctx) this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.04);
+  }
+
+  private get level(): number {
+    return this.muted ? 0 : this.volume * this.volume;
+  }
+
+  private build(): void {
+    const Ctx = window.AudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx({ latencyHint: "interactive" });
+    this.ctx = ctx;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -14;
+    limiter.ratio.value = 6;
+    this.master = ctx.createGain();
+    this.master.gain.value = this.level;
+    this.master.connect(limiter).connect(ctx.destination);
+
+    this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    const osc = (type: OscillatorType, level: number, to: AudioNode) => {
+      const o = ctx.createOscillator();
+      o.type = type;
+      const g = ctx.createGain();
+      g.gain.value = level;
+      o.connect(g).connect(to);
+      o.start();
+      return o;
+    };
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.value = 0.9;
+    filter.connect(gain).connect(this.master);
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh(((i - 128) / 128) * 2.4));
+    shaper.connect(filter);
+    const rough = ctx.createGain();
+    rough.gain.value = 0;
+    this.loop("bandpass", 260, 0.8, 1).connect(rough).connect(filter);
+    this.engine = { gain, filter, rough, low: osc("sawtooth", 0.5, shaper), mid: osc("square", 0.22, shaper), high: osc("triangle", 0.3, shaper) };
+
+    const tyreGain = ctx.createGain();
+    tyreGain.gain.value = 0;
+    const tyreFilter = this.loop("lowpass", 420, 0.4, 0.8);
+    tyreFilter.connect(tyreGain).connect(this.master);
+    this.tyre = { gain: tyreGain, filter: tyreFilter };
+    this.wind = ctx.createGain();
+    this.wind.gain.value = 0;
+    this.loop("bandpass", 900, 0.35, 1.1).connect(this.wind).connect(this.master);
+    const skidGain = ctx.createGain();
+    skidGain.gain.value = 0;
+    const skidFilter = this.loop("bandpass", 1150, 5.5, 1);
+    skidFilter.connect(skidGain).connect(this.master);
+    this.skid = { gain: skidGain, filter: skidFilter };
+    this.city = new CityAudio(ctx, this.master, this.noise);
+  }
+
+  private loop(type: BiquadFilterType, frequency: number, q: number, rate: number): BiquadFilterNode {
+    const ctx = this.ctx!;
+    const source = ctx.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    source.playbackRate.value = rate;
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    source.connect(filter);
+    source.start(0, Math.random());
+    return filter;
+  }
+
+  update(f: AudioFrame): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const t = ctx.currentTime;
+    const set = (p: AudioParam, v: number, tau = 0.03) => p.setTargetAtTime(v, t, tau);
+    const e = ENGINES[f.kind];
+    const fire = (f.rpm / 60) * e.fires;
+    set(this.engine.low.frequency, fire / 2);
+    set(this.engine.mid.frequency, fire);
+    set(this.engine.high.frequency, fire * 2.01);
+    const rev = f.rpm / f.redline;
+    set(this.engine.filter.frequency, (220 + rev * 1500 + f.throttle * 1300) * e.bright, 0.05);
+    set(this.engine.gain.gain, (0.1 + rev * 0.1 + f.throttle * 0.13) * e.level, 0.05);
+    set(this.engine.rough.gain, (0.12 + f.throttle * 0.4 * rev) * e.rough, 0.05);
+    const v = Math.abs(f.speed);
+    set(this.tyre.gain.gain, Math.min(0.28, v * 0.009) * (1 + f.wet * 0.5), 0.08);
+    set(this.tyre.filter.frequency, 420 + f.wet * 2600, 0.3);
+    set(this.wind.gain, Math.min(0.16, (v / 45) ** 2 * 0.2), 0.1);
+    set(this.skid.gain.gain, v > 1.5 ? f.slip * 0.34 : 0, 0.05);
+    set(this.skid.filter.frequency, 950 + v * 16 + Math.random() * 90, 0.06);
+    if (f.impact > 0.6 && t - this.lastImpact > 0.12) {
+      this.lastImpact = t;
+      this.thud(Math.min(1, f.impact / 7));
+    }
+  }
+
+  /** Suara sekitar pemain, baik di kendaraan maupun berjalan kaki. */
+  surround(dt: number, f: CityFrame): void {
+    if (this.city && this.ctx?.state === "running") this.city.update(dt, f);
+    else {
+      // Jangan menumpuk selagi audio belum diizinkan browser.
+      f.honks.length = 0;
+      f.thunder.length = 0;
+    }
+  }
+
+  horn(kind: VehicleKind): void {
+    if (this.ctx?.state === "running") this.city?.horn(kind);
+  }
+
+  /** Jeda: mobil dan kota sama-sama diam. */
+  hush(): void {
+    this.quiet();
+    this.city?.quiet();
+  }
+
+  /** Redam suara mobil tanpa menghentikan konteks. */
+  quiet(): void {
+    if (!this.ctx) return;
+    for (const g of [this.engine.gain, this.engine.rough, this.tyre.gain, this.wind, this.skid.gain]) g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+  }
+
+  private thud(strength: number): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const burst = ctx.createBufferSource();
+    burst.buffer = this.noise;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1800 * strength + 300, t);
+    filter.frequency.exponentialRampToValueAtTime(120, t + 0.25);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.75 * strength, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    burst.connect(filter).connect(g).connect(this.master);
+    burst.start(t, Math.random());
+    burst.stop(t + 0.4);
+    const body = ctx.createOscillator();
+    body.frequency.setValueAtTime(95, t);
+    body.frequency.exponentialRampToValueAtTime(38, t + 0.2);
+    const bg = ctx.createGain();
+    bg.gain.setValueAtTime(0.7 * strength, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    body.connect(bg).connect(this.master);
+    body.start(t);
+    body.stop(t + 0.3);
+  }
+
+  /** Telapak kaki di trotoar: bunyi pendek dan teredam. */
+  footstep(running: boolean): void {
+    this.puff(running ? 0.2 : 0.11, running ? 950 : 700, 0.07);
+  }
+
+  /** Pintu mobil: engsel ringan saat dibuka, debam saat ditutup. */
+  door(closing: boolean): void {
+    if (closing) this.puff(0.55, 420, 0.16);
+    else this.puff(0.22, 1500, 0.05);
+  }
+
+  private puff(level: number, hz: number, seconds: number): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const t = ctx.currentTime;
+    const burst = ctx.createBufferSource();
+    burst.buffer = this.noise;
+    burst.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(hz, t);
+    filter.frequency.exponentialRampToValueAtTime(110, t + seconds);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(level, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + seconds * 1.4);
+    burst.connect(filter).connect(g).connect(this.master);
+    burst.start(t, Math.random());
+    burst.stop(t + seconds * 1.5);
+  }
+
+  chime(kind: "count" | "go" | "checkpoint" | "finish" | "warn" | "order"): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const notes = { count: [440], go: [880], checkpoint: [660, 990], finish: [523, 659, 784, 1047], warn: [330, 262], order: [784, 1175, 784] }[kind];
+    notes.forEach((hz, i) => {
+      const t = ctx.currentTime + i * 0.09;
+      const o = ctx.createOscillator();
+      o.type = "triangle";
+      o.frequency.value = hz;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.32, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (kind === "go" || kind === "finish" ? 0.5 : 0.22));
+      o.connect(g).connect(this.master);
+      o.start(t);
+      o.stop(t + 0.55);
+    });
+  }
+
+  dispose(): void {
+    void this.ctx?.close();
+    this.ctx = null;
+  }
+}

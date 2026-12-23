@@ -1,0 +1,391 @@
+import type RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import type { MapManifest } from "../geo/mapTypes";
+import type { ChunkRequest, ChunkResponse } from "./chunk.worker";
+import { readCells, type Cell } from "./cells";
+import { createChunkColliders } from "./chunkColliders";
+import type { FixedLights } from "./CityLight";
+import type { ChunkGeometry } from "./chunkGeometry";
+import { chunkDistance, planChunks, type ChunkRect, type Focus } from "./chunkPlan";
+import type { WorldMaterials } from "./materials";
+import type { MeshArrays } from "./meshBuilder";
+import type { PropGeometries } from "./propGeometry";
+import { planting, Scatter, type Planting } from "./Scatter";
+import type { Visibility } from "./Visibility";
+
+type Rapier = typeof RAPIER;
+
+const COLLIDER_IN = 110;
+const COLLIDER_OUT = 230;
+/** Pohon lebih jauh dari ini memakai versi ringan. */
+const TREE_LOD = 110;
+/** Gedung sampai jarak ini masih bisa membayangi jalan di layar. */
+const SHADOW_RANGE = 170;
+const MAX_PROPS = 1500;
+const REPLAN_MS = 200;
+const RETRY_MS = 6000;
+const MAX_IN_FLIGHT = 4;
+
+/** Satu petak 64 m: mesh sendiri di atas buffer chunk yang sama. */
+interface Patch {
+  mesh: THREE.Mesh;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  top: number;
+  casts: boolean;
+  /** Tidak terlihat, tetapi bayangannya mungkin terlihat. */
+  shadowOnly: boolean;
+}
+
+interface LiveChunk {
+  rect: ChunkRect;
+  geometry: ChunkGeometry;
+  group: THREE.Group;
+  colliders: RAPIER.Collider[] | null;
+  patches: Patch[];
+  /** Kotak pembatas seluruh petak. */
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  top: number;
+  /** Benda rebah seperti air dan pelat nama; tampil bersama chunk. */
+  extras: THREE.Object3D[];
+  trees: (Planting | null)[];
+  lamps: (Planting | null)[];
+  disposables: { dispose(): void }[];
+}
+
+export interface StreamerOptions {
+  rapier: Rapier;
+  world: RAPIER.World;
+  manifest: MapManifest;
+  baseUrl: string;
+  materials: WorldMaterials;
+  props: PropGeometries;
+  viewDistance: number;
+}
+
+/**
+ * Memuat dan melepas chunk 256 m di sekitar mobil. Parsing dan triangulasi
+ * berjalan di worker; thread utama hanya mengunggah paling banyak satu chunk
+ * per frame supaya tidak tersendat.
+ */
+export class ChunkStreamer {
+  readonly group = new THREE.Group();
+  viewDistance: number;
+  failed: string | null = null;
+  /** Bertambah setiap kali ada chunk masuk atau keluar. */
+  version = 0;
+
+  private readonly rects: ChunkRect[];
+  private readonly live = new Map<string, LiveChunk>();
+  private readonly pending = new Set<string>();
+  private readonly retryAt = new Map<string, number>();
+  private readonly arrived: ChunkGeometry[] = [];
+  private readonly workers: Worker[];
+  private nextWorker = 0;
+  private wanted: string[] = [];
+  private planAt = -Infinity;
+  private readonly trees: Scatter[];
+  private readonly lamps: Scatter[];
+  private drawn = 0;
+  private total = 0;
+
+  constructor(private readonly options: StreamerOptions) {
+    const size = options.manifest.chunkSize;
+    this.viewDistance = options.viewDistance;
+    this.rects = options.manifest.chunks.map((id) => {
+      const [cx, cz] = id.split("_").map(Number);
+      return { id, x0: cx * size, z0: cz * size, x1: (cx + 1) * size, z1: (cz + 1) * size };
+    });
+    const { props, materials } = options;
+    this.trees = props.trees.map(({ near, far }, i) => new Scatter(near, far, materials.trees[i], MAX_PROPS, TREE_LOD));
+    this.lamps = props.lamps.map((g) => new Scatter(g, null, materials.lamp, MAX_PROPS, Infinity));
+    this.group.add(...[...this.trees, ...this.lamps].map((s) => s.group));
+    this.workers = [0, 1].map(() => {
+      const worker = new Worker(new URL("./chunk.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (e: MessageEvent<ChunkResponse>) => this.receive(e.data);
+      return worker;
+    });
+  }
+
+  dispose(): void {
+    for (const w of this.workers) w.terminate();
+    for (const id of [...this.live.keys()]) this.unload(id);
+    for (const s of [...this.trees, ...this.lamps]) s.dispose();
+  }
+
+  /** `drawn` dari `total` petak kota digambar pada frame terakhir. */
+  get stats(): { live: number; pending: number; colliders: number; drawn: number; total: number } {
+    let colliders = 0;
+    for (const c of this.live.values()) colliders += c.colliders?.length ?? 0;
+    return { live: this.live.size, pending: this.pending.size + this.arrived.length, colliders, drawn: this.drawn, total: this.total };
+  }
+
+  /** Lampu jalan dan muka toko di semua chunk yang tampil. */
+  *fixedLights(): Generator<FixedLights> {
+    for (const { geometry } of this.live.values()) yield geometry;
+  }
+
+  /** Gerobak makanan terdekat dalam `range` meter. */
+  vendorNear(x: number, z: number, range: number): { x: number; z: number } | null {
+    let best: { x: number; z: number } | null = null;
+    let least = range;
+    for (const { geometry: { origin, vendors } } of this.live.values()) {
+      for (let i = 0; i < vendors.length; i += 2) {
+        const at = { x: vendors[i] + origin[0], z: vendors[i + 1] + origin[1] };
+        const d = Math.hypot(at.x - x, at.z - z);
+        if (d >= least) continue;
+        least = d;
+        best = at;
+      }
+    }
+    return best;
+  }
+
+  /** Kemajuan chunk dalam radius tertentu, untuk layar pemuatan. */
+  progress(x: number, z: number, radius: number): { ready: number; total: number } {
+    const near = this.rects.filter((r) => chunkDistance(r, x, z) <= radius);
+    return { ready: near.filter((r) => this.live.has(r.id)).length, total: near.length };
+  }
+
+  /** Benar bila permukaan trotoar dan tembok di titik ini sudah bisa disentuh. */
+  solid(x: number, z: number): boolean {
+    const size = this.options.manifest.chunkSize;
+    return !!this.live.get(`${Math.floor(x / size)}_${Math.floor(z / size)}`)?.colliders;
+  }
+
+  /** Paksa percobaan ulang chunk yang gagal. */
+  retry(): void {
+    this.failed = null;
+    this.retryAt.clear();
+    this.planAt = -Infinity;
+  }
+
+  update(focus: Focus, now: number): void {
+    if (now - this.planAt >= REPLAN_MS) {
+      this.planAt = now;
+      this.plan(focus, now);
+    }
+    const next = this.arrived.shift();
+    if (next) this.mount(next, focus);
+  }
+
+  /**
+   * Tampilkan hanya petak, pohon, dan lampu yang mungkin terlihat dari kamera.
+   * `reach` adalah jangkauan bayangan matahari; 0 bila bayangan dimatikan.
+   */
+  cull(view: Visibility, x: number, z: number, reach: number): void {
+    for (const c of this.live.values()) if (c.geometry.occluders.length) view.addWalls(c.geometry.occluders, c.geometry.origin[0], c.geometry.origin[1]);
+    view.finish();
+    this.drawn = this.total = 0;
+    const scatters = [...this.trees, ...this.lamps];
+    for (const s of scatters) {
+      s.shadows = reach > 0;
+      s.begin();
+    }
+    for (const c of this.live.values()) {
+      this.total += c.patches.length;
+      const shades = reach > 0 && boxDistance(c, x, z) < SHADOW_RANGE;
+      const seen = view.box(c.x0, c.z0, c.x1, c.z1, c.top);
+      c.group.visible = seen || shades;
+      if (!c.group.visible) continue;
+      for (const o of c.extras) o.visible = seen;
+      for (const p of c.patches) {
+        const visible = seen && view.box(p.x0, p.z0, p.x1, p.z1, p.top);
+        const casts = shades && p.casts && boxDistance(p, x, z) < SHADOW_RANGE;
+        p.mesh.castShadow = casts;
+        p.mesh.visible = visible || casts;
+        p.shadowOnly = !visible;
+        if (visible) this.drawn++;
+      }
+      c.trees.forEach((p, i) => p && this.trees[i].add(p, view, x, z, reach));
+      c.lamps.forEach((p, i) => p && this.lamps[i].add(p, view, x, z, reach));
+    }
+    for (const s of scatters) s.end();
+  }
+
+  private plan(focus: Focus, now: number): void {
+    const { load, keep } = planChunks(this.rects, focus, this.viewDistance);
+    this.wanted = load;
+    for (const id of this.live.keys()) if (!keep.has(id)) this.unload(id);
+    for (const id of load) {
+      if (this.pending.size >= MAX_IN_FLIGHT) break;
+      if (this.live.has(id) || this.pending.has(id) || this.arrived.some((g) => g.id === id)) continue;
+      if ((this.retryAt.get(id) ?? 0) > now) continue;
+      this.request(id);
+    }
+    for (const chunk of this.live.values()) this.refresh(chunk, focus);
+  }
+
+  private request(id: string): void {
+    this.pending.add(id);
+    const message: ChunkRequest = { id, baseUrl: new URL(this.options.baseUrl, window.location.href).href, waterLevel: this.options.manifest.waterLevel };
+    this.workers[this.nextWorker].postMessage(message);
+    this.nextWorker = (this.nextWorker + 1) % this.workers.length;
+  }
+
+  private receive(message: ChunkResponse): void {
+    this.pending.delete(message.id);
+    if ("error" in message) {
+      this.failed = message.error;
+      this.retryAt.set(message.id, performance.now() + RETRY_MS);
+      return;
+    }
+    this.arrived.push(message.geometry);
+    // Isi kembali antrean segera, tanpa menunggu jadwal perencanaan berikutnya.
+    this.planAt = -Infinity;
+  }
+
+  private mount(geometry: ChunkGeometry, focus: Focus): void {
+    if (!this.wanted.includes(geometry.id) || this.live.has(geometry.id)) return;
+    const { materials } = this.options;
+    const [ox, oz] = geometry.origin;
+    const group = new THREE.Group();
+    group.position.set(ox, 0, oz);
+    group.matrixAutoUpdate = false;
+    group.updateMatrix();
+    const plant = (data: Float32Array) => (data.length ? planting(data, ox, oz) : null);
+    const chunk: LiveChunk = {
+      rect: this.rects.find((r) => r.id === geometry.id)!, geometry, group, colliders: null, patches: [], disposables: [], extras: [],
+      x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, top: 0,
+      trees: geometry.trees.map(plant), lamps: geometry.lamps.map(plant),
+    };
+    const add = (object: THREE.Mesh, receive: boolean) => {
+      object.matrixAutoUpdate = false;
+      object.receiveShadow = receive;
+      group.add(object);
+      chunk.extras.push(object);
+    };
+    // Gedung digambar sebelum jalan: tanah di belakangnya tidak perlu diwarnai.
+    this.addPatches(chunk, geometry.buildings, geometry.buildingCells, materials.facade, true, -2);
+    this.addPatches(chunk, geometry.surfaces, geometry.surfaceCells, materials.surface, false, -1);
+    if (geometry.water) {
+      const g = new THREE.BufferGeometry();
+      const count = geometry.water.position.length;
+      g.setAttribute("position", new THREE.BufferAttribute(geometry.water.position, 3));
+      g.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from({ length: count }, (_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+      g.setIndex(new THREE.BufferAttribute(geometry.water.index, 1));
+      chunk.disposables.push(g);
+      add(new THREE.Mesh(g, materials.water), true);
+    }
+    const plates = this.streetPlates(geometry, chunk);
+    if (plates) add(plates, false);
+
+    this.group.add(group);
+    group.updateMatrixWorld(true);
+    this.live.set(geometry.id, chunk);
+    this.version++;
+    this.refresh(chunk, focus);
+  }
+
+  /** Sesuaikan collider menurut jarak terbaru. */
+  private refresh(chunk: LiveChunk, focus: Focus): void {
+    const here = chunkDistance(chunk.rect, focus.x, focus.z);
+    const ahead = chunkDistance(chunk.rect, focus.x + focus.vx * 2.5, focus.z + focus.vz * 2.5);
+    const d = Math.min(here, ahead);
+    if (!chunk.colliders && d < COLLIDER_IN) this.addColliders(chunk);
+    else if (chunk.colliders && here > COLLIDER_OUT) this.removeColliders(chunk);
+  }
+
+  private addColliders(chunk: LiveChunk): void {
+    chunk.colliders = createChunkColliders(this.options.rapier, this.options.world, chunk.geometry);
+  }
+
+  private removeColliders(chunk: LiveChunk): void {
+    for (const c of chunk.colliders ?? []) this.options.world.removeCollider(c, false);
+    chunk.colliders = null;
+  }
+
+  private unload(id: string): void {
+    const chunk = this.live.get(id);
+    if (!chunk) return;
+    this.removeColliders(chunk);
+    this.group.remove(chunk.group);
+    for (const d of chunk.disposables) d.dispose();
+    this.live.delete(id);
+    this.version++;
+  }
+
+  /** Pecah satu mesh chunk menjadi petak-petak yang berbagi buffer dan bisa disembunyikan sendiri. */
+  private addPatches(chunk: LiveChunk, m: MeshArrays, cells: Float32Array, material: THREE.Material, casts: boolean, order: number): void {
+    if (!m.index.length) return;
+    const [ox, oz] = chunk.geometry.origin;
+    const attributes = {
+      position: new THREE.BufferAttribute(m.position, 3),
+      normal: new THREE.BufferAttribute(m.normal, 4, true),
+      uv: new THREE.BufferAttribute(m.uv, 2),
+      tint: new THREE.BufferAttribute(m.tint, 4, true),
+    };
+    const index = new THREE.BufferAttribute(m.position.length / 3 < 65536 ? Uint16Array.from(m.index) : m.index, 1);
+    for (const cell of readCells(cells)) {
+      const g = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a);
+      g.setIndex(index);
+      g.setDrawRange(cell.start, cell.count);
+      g.boundingSphere = sphereOf(cell);
+      chunk.disposables.push(g);
+      const mesh = new THREE.Mesh(g, material);
+      mesh.matrixAutoUpdate = false;
+      mesh.receiveShadow = true;
+      mesh.renderOrder = order;
+      const patch: Patch = { mesh, x0: cell.x0 + ox, z0: cell.z0 + oz, x1: cell.x1 + ox, z1: cell.z1 + oz, top: cell.y1, casts, shadowOnly: false };
+      // Peta bayangan digambar lebih dulu tanpa memanggil ini, jadi hanya gambar utamanya yang dikosongkan.
+      mesh.onBeforeRender = () => g.setDrawRange(cell.start, patch.shadowOnly ? -1 : cell.count);
+      mesh.onAfterRender = () => g.setDrawRange(cell.start, cell.count);
+      chunk.patches.push(patch);
+      chunk.group.add(mesh);
+      chunk.x0 = Math.min(chunk.x0, patch.x0);
+      chunk.z0 = Math.min(chunk.z0, patch.z0);
+      chunk.x1 = Math.max(chunk.x1, patch.x1);
+      chunk.z1 = Math.max(chunk.z1, patch.z1);
+      chunk.top = Math.max(chunk.top, patch.top);
+    }
+  }
+
+  private streetPlates(geometry: ChunkGeometry, chunk: LiveChunk): THREE.Mesh | null {
+    const { signs, street } = this.options.materials;
+    const position: number[] = [];
+    const normal: number[] = [];
+    const uv: number[] = [];
+    const index: number[] = [];
+    for (const s of geometry.signs) {
+      const rect = signs.rect(s.name);
+      if (!rect) continue;
+      // Pelat menghadap pengemudi yang datang, yaitu berlawanan dengan arah jalan.
+      for (const face of [-1, 1]) {
+        const nx = Math.cos(s.heading) * face;
+        const nz = Math.sin(s.heading) * face;
+        const rx = nz;
+        const rz = -nx;
+        const base = position.length / 3;
+        for (const [k, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
+          position.push(s.x + nx * 0.055 + rx * 0.92 * k, 2.5 + y * 0.445, s.z + nz * 0.055 + rz * 0.92 * k);
+          normal.push(nx, 0, nz);
+          uv.push(k < 0 ? rect[0] : rect[2], y ? rect[3] : rect[1]);
+        }
+        index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    }
+    if (!index.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    chunk.disposables.push(g);
+    return new THREE.Mesh(g, street);
+  }
+}
+
+function sphereOf(c: Cell): THREE.Sphere {
+  const box = new THREE.Box3(new THREE.Vector3(c.x0, c.y0, c.z0), new THREE.Vector3(c.x1, c.y1, c.z1));
+  return box.getBoundingSphere(new THREE.Sphere());
+}
+
+function boxDistance(b: { x0: number; z0: number; x1: number; z1: number }, x: number, z: number): number {
+  return Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1));
+}

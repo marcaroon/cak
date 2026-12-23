@@ -1,0 +1,290 @@
+"""Siapkan karakter dan animasi Microsoft Rocketbox (MIT) untuk web.
+
+    node tools/models/run-blender.mjs people avatar <Nama> <keluaran> [--ratio 0.5] [--cell 768] [--normal]
+    node tools/models/run-blender.mjs people clips
+    node tools/models/build-people.mjs      # semuanya, berjalan paralel
+
+Sumber di tools/models/source/rocketbox tidak ikut repo; lihat docs/CREDITS.md.
+Hasil avatar: satu GLB (mesh dan 52 tulang) dan satu atlas WebP berisi badan,
+kepala, dan rambut berdampingan, sehingga satu orang cukup satu draw call.
+Hasil klip: rotasi lokal tiap tulang, berlaku untuk semua avatar karena
+seluruh Rocketbox memakai susunan tulang Biped yang sama.
+"""
+import json
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bpy
+import numpy as np
+from common import MODELS, ROOT, activate, reset
+from mathutils import Matrix, Vector
+
+SOURCE = ROOT / "tools" / "models" / "source" / "rocketbox"
+OUT = MODELS / "people"
+CELLS = ("body", "head", "opacity")
+# Blender Z atas, depan -Y menjadi glTF Y atas, depan +Z.
+Y_UP = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+
+# nama klip: (berkas, fps contoh, berulang, batas detik atau None)
+CLIPS = {
+    "walk": ("walk_neutral", 30, True, None),
+    "stroll": ("walk_stroll_01", 30, True, None),
+    "run": ("run_neutral", 30, True, None),
+    "breathe": ("idle_breathe_01", 10, True, None),
+    "idle": ("idle_neutral_01", 8, True, None),
+    "look": ("idle_look_around_01", 15, False, None),
+    "wave": ("wave_01", 20, False, None),
+    "listen": ("gestic_listen_accept_01", 15, False, None),
+    "shrug": ("gestic_shrug_01", 20, False, None),
+}
+MALE_ONLY = {
+    "sit": ("sit_chair_breathe_01", 10, True, 5.0),
+    "sitDown": ("sit_down_chair_left", 20, False, None),
+    "standUp": ("sit_stand_up_chair_left", 20, False, None),
+    "door": ("try_door_outwards", 20, False, 2.4),
+}
+
+
+def short(name):
+    return name.replace("Bip01 ", "").replace(" ", "")
+
+
+def is_face(name):
+    n = name.replace("Bip01 ", "")
+    return n[0] in "LRM" and n[1:2] != " " and n[:1].isupper() and " " not in n
+
+
+def load(path):
+    reset()
+    bpy.ops.import_scene.fbx(filepath=str(path))
+    return next(o for o in bpy.data.objects if o.type == "ARMATURE")
+
+
+# ------------------------------------------------------------------ avatar
+def pixels(path, size):
+    """Gambar TGA 2048 px diperkecil dengan rata-rata kotak, asal bawah-kiri."""
+    image = bpy.data.images.load(str(path))
+    w, h = image.size
+    data = np.empty(w * h * 4, dtype=np.float32)
+    image.pixels.foreach_get(data)
+    data = data.reshape(h, w, 4)
+    k = 1024 if size >= 1024 else 512
+    data = data[: h // k * k, : w // k * k].reshape(k, h // k, k, w // k, 4)
+    alpha = data[..., 3:4]
+    weight = alpha.sum(axis=(1, 3))
+    rgb = np.where(weight > 1e-3, (data[..., :3] * alpha).sum(axis=(1, 3)) / np.maximum(weight, 1e-3), data[..., :3].mean(axis=(1, 3)))
+    bpy.data.images.remove(image)
+    return np.concatenate([rgb, alpha.mean(axis=(1, 3))], axis=-1)
+
+
+def save(array, path, quality):
+    h, w = array.shape[:2]
+    image = bpy.data.images.new(path.stem, w, h, alpha=True)
+    image.alpha_mode = "STRAIGHT"
+    image.pixels.foreach_set(array.astype(np.float32).ravel())
+    image.filepath_raw = str(path)
+    image.file_format = "WEBP"
+    image.save(quality=quality)
+    print(f"{path.name}: {w}x{h}, {path.stat().st_size / 1024:.0f} KB")
+
+
+def bleed(rgb, alpha, steps=6):
+    """Rambatkan warna rambut ke piksel kosong supaya tepinya tidak bergaris."""
+    known = alpha > 0.02
+    rgb = np.where(known[..., None], rgb, 0)
+    for _ in range(steps):
+        total = sum(np.roll(known, d, a) for d in (1, -1) for a in (0, 1)).astype(np.float32)
+        spread = sum(np.roll(rgb, d, a) for d in (1, -1) for a in (0, 1)) / np.maximum(total, 1)[..., None]
+        fresh = ~known & (total > 0)
+        rgb = np.where(fresh[..., None], spread, rgb)
+        known = known | fresh
+    mean = rgb[known].mean(axis=0) if known.any() else np.zeros(3)
+    return np.where(known[..., None], rgb, mean)
+
+
+def face_out(body, rig, first):
+    """Hadapkan helai rambut ke luar kepala. Lembaran yang terbalik memantulkan langit di tepinya."""
+    me = body.data
+    uv = me.uv_layers[0].data
+    c = rig.data.bones["Head"].head_local + Vector((0, 0, 0.09))
+    # Di bawah pusat kepala arahnya mendatar, supaya rambut panjang tidak menghadap tanah.
+    out = lambda p: (p - Vector((c.x, c.y, min(c.z, p.z)))).normalized()  # noqa: E731
+    cards = [p.index for p in me.polygons if min(uv[i].uv.x for i in p.loop_indices) >= first]
+    for i in cards:
+        if me.polygons[i].normal.dot(out(me.polygons[i].center)) < 0:
+            me.polygons[i].flip()
+    me.update()
+    normals = [n.vector.copy() for n in me.corner_normals]
+    for i in cards:
+        for k in me.polygons[i].loop_indices:
+            normals[k] = out(me.vertices[me.loops[k].vertex_index].co)
+    me.normals_split_custom_set(normals)
+
+
+def avatar(source, target, ratio, cell, normal):
+    rig = load(SOURCE / "avatars" / source / f"{source}.fbx")
+    for o in list(bpy.data.objects):
+        if o.type == "EMPTY":
+            bpy.data.objects.remove(o)
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    body = max(meshes, key=lambda o: len(o.data.polygons))
+    for o in meshes:
+        if o is not body:
+            bpy.data.objects.remove(o)
+
+    # Bobot tulang wajah dipindah ke kepala, lalu tulangnya dibuang.
+    head = body.vertex_groups["Bip01 Head"]
+    face = {g.index for g in body.vertex_groups if g.name.startswith("Bip01 ") and is_face(g.name)}
+    for v in body.data.vertices:
+        extra = sum(g.weight for g in v.groups if g.group in face)
+        if extra:
+            head.add([v.index], extra, "ADD")
+    for g in [g for g in body.vertex_groups if g.index in face]:
+        body.vertex_groups.remove(g)
+    activate(rig)
+    bpy.ops.object.mode_set(mode="EDIT")
+    for b in list(rig.data.edit_bones):
+        if is_face(b.name):
+            rig.data.edit_bones.remove(b)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    # Satu UV atlas: badan | kepala | rambut.
+    names = [next(c for c in CELLS if m.name.lower().split(".")[0].endswith(c)) for m in body.data.materials]
+    present = [c for c in CELLS if c in names]
+    uv = body.data.uv_layers[0].data
+    inset = 1.5 / cell
+    for p in body.data.polygons:
+        k = present.index(names[p.material_index])
+        for i in p.loop_indices:
+            u, v = uv[i].uv
+            uv[i].uv = ((k + min(1 - inset, max(inset, u))) / len(present), min(1 - inset, max(inset, v)))
+    folder = SOURCE / "avatars" / source
+    find = lambda kind, use: next(iter(sorted(folder.glob(f"*_{kind}_{use}.tga"))), None)  # noqa: E731
+    sheets, bumps = [], []
+    for kind in present:
+        c = pixels(find(kind, "color"), cell)
+        if kind == "opacity":
+            c[..., :3] = bleed(c[..., :3], c[..., 3])
+        else:
+            c[..., 3] = 1
+        sheets.append(c)
+        flat = np.zeros_like(c)
+        flat[..., :] = (0.5, 0.5, 1, 1)
+        bump = find(kind, "normal")
+        bumps.append(pixels(bump, cell) if bump else flat)
+        bumps[-1][..., 3] = 1
+    save(np.concatenate(sheets, axis=1), OUT / f"{target}.webp", 84)
+    if normal:
+        save(np.concatenate(bumps, axis=1), OUT / f"{target}-normal.webp", 80)
+
+    body.data.materials.clear()
+    body.data.materials.append(bpy.data.materials.new("person"))
+    for p in body.data.polygons:
+        p.material_index = 0
+    if ratio < 1:
+        activate(body)
+        mod = body.modifiers.new("d", "DECIMATE")
+        mod.ratio = ratio
+        # Pengurangan harus dihitung pada pose asli, sebelum tulang bekerja.
+        bpy.ops.object.modifier_move_to_index(modifier="d", index=0)
+        bpy.ops.object.modifier_apply(modifier="d")
+
+    # Skala 0,01 dari FBX dibakar ke mesh dan tulang.
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in (rig, body):
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    rig.animation_data_clear()
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for b in rig.data.bones:
+        b.name = short(b.name)
+    if "opacity" in present:
+        face_out(body, rig, present.index("opacity") / len(present))
+    rig.name, body.name = "Rig", "Person"
+    path = OUT / f"{target}.glb"
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True, export_yup=True, export_skins=True, export_animations=False,
+                              export_materials="NONE", export_cameras=False, export_lights=False, export_extras=False)
+    tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
+    print(f"{path.name}: {path.stat().st_size / 1024:.0f} KB, {tris} segitiga, {len(rig.data.bones)} tulang, tinggi {max(v.co.z for v in body.data.vertices):.2f} m")
+
+
+# ------------------------------------------------------------------ klip
+def clip(path, fps, loop, limit):
+    rig = load(path)
+    scene = bpy.context.scene
+    base = scene.render.fps / scene.render.fps_base
+    f0, f1 = (int(round(f)) for f in rig.animation_data.action.frame_range)
+    if limit:
+        f1 = min(f1, f0 + int(limit * base))
+    count = max(2, int(round((f1 - f0) / base * fps)) + 1)
+    bones = [b for b in rig.pose.bones if not is_face(b.name) and not b.name.endswith("Nub")]
+    # Transformasi rig mengandung skala 0,01; hanya rotasi dan posisi meter yang diambil.
+    turns, places = [], []
+    for i in range(count):
+        at = f0 + (f1 - f0) * i / (count - 1)
+        scene.frame_set(int(at), subframe=at - int(at))
+        frame = {}
+        for b in bones:
+            m = Y_UP @ rig.matrix_world @ b.matrix
+            frame[b.name] = (m.to_quaternion().normalized(), m.to_translation())
+        row = []
+        for b in bones:
+            q = frame[b.name][0]
+            if b.parent:
+                q = frame[b.parent.name][0].inverted() @ q
+            row.append((q.x, q.y, q.z, q.w))
+        turns.append(row)
+        places.append(tuple(frame["Bip01 Pelvis"][1]))
+    turns = np.array(turns)
+    places = np.array(places)
+    seconds = (f1 - f0) / base
+    travel = places[-1] - places[0]
+    if loop:
+        # Gerak maju dikeluarkan dari klip; game yang memindahkan badannya.
+        t = np.linspace(0, 1, count)[:, None]
+        places[:, [0, 2]] -= t * travel[[0, 2]]
+        places[:, [0, 2]] -= places[:, [0, 2]].mean(axis=0)
+        turns[-1], places[-1] = turns[0], places[0]
+    else:
+        places[:, [0, 2]] -= places[0, [0, 2]]
+    # Tanda kuaternion dibuat sinambung agar interpolasi tidak memutar jauh.
+    for i in range(1, count):
+        flip = (turns[i] * turns[i - 1]).sum(axis=1) < 0
+        turns[i][flip] *= -1
+    rest = {b.name: b.bone.matrix_local.to_translation() for b in bones}
+    scale = rig.matrix_world.to_scale().x
+    legs = sum((rest[a] - rest[b]).length for a, b in (("Bip01 L Thigh", "Bip01 L Calf"), ("Bip01 L Calf", "Bip01 L Foot"))) * scale
+    speed = float(np.hypot(travel[0], travel[2]) / seconds) if loop else 0.0
+    print(f"{path.name}: {seconds:.2f} s, {count} contoh, {speed:.2f} m/s, pindah {np.round(places[-1] - places[0], 2).tolist()}, tinggi panggul {places[:, 1].min():.2f}-{places[:, 1].max():.2f}", flush=True)
+    return [short(b.name) for b in bones], turns, places, seconds, speed, legs
+
+
+def clips():
+    header = {"bones": None, "clips": []}
+    blob = b""
+    for sex in ("m", "f"):
+        table = {**CLIPS, **(MALE_ONLY if sex == "m" else {})}
+        for name, (stem, fps, loop, limit) in table.items():
+            bones, turns, places, seconds, speed, legs = clip(SOURCE / "animations" / f"{sex}_{stem}.max.fbx", fps, loop, limit)
+            if header["bones"] is None:
+                header["bones"] = bones
+            order = [bones.index(b) for b in header["bones"]]
+            packed = np.round(turns[:, order] * 32767).astype("<i2").tobytes() + np.round(places * 10000).astype("<i2").tobytes()
+            header["clips"].append({"sex": sex, "name": name, "frames": len(turns), "seconds": round(seconds, 4), "speed": round(speed, 4), "legs": round(legs, 4), "loop": loop, "offset": len(blob)})
+            blob += packed
+    text = json.dumps(header, separators=(",", ":")).encode()
+    text += b" " * (-(len(text) + 4) % 4)
+    path = OUT / "clips.bin"
+    path.write_bytes(struct.pack("<I", len(text)) + text + blob)
+    print(f"clips.bin: {path.stat().st_size / 1024:.0f} KB, {len(header['bones'])} tulang, {len(header['clips'])} klip")
+
+
+args = sys.argv[sys.argv.index("--") + 1 :]
+OUT.mkdir(parents=True, exist_ok=True)
+if args[0] == "clips":
+    clips()
+else:
+    option = lambda name, default: type(default)(args[args.index(name) + 1]) if name in args else default  # noqa: E731
+    avatar(args[1], args[2], option("--ratio", 1.0), option("--cell", 1024), "--normal" in args)

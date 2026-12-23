@@ -1,0 +1,58 @@
+import type * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadWorldMap, type WorldMap } from "../geo/mapSource";
+import { loadMotions, loadPerson, type PersonModel } from "../people/models";
+import type { MotionLibrary } from "../people/motion";
+
+export interface GameAssets {
+  map: WorldMap;
+  car: THREE.Group;
+  landmarks: Record<string, THREE.Group>;
+  player: PersonModel;
+  motions: MotionLibrary;
+}
+
+const MODELS = { car: "hatchback", siola: "siola", majapahit: "majapahit" } as const;
+/** Jumlah bagian yang dilaporkan `onPart`: tiga bagian peta, tiga model, dan pemain. */
+export const ASSET_PARTS = 7;
+
+/** Model GLB dari public/models, dicoba ulang bila jaringan putus sebentar. */
+export async function loadModel(name: string): Promise<THREE.Group> {
+  const loader = new GLTFLoader();
+  let last: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      return (await loader.loadAsync(`/models/${name}.glb`)).scene;
+    } catch (error) {
+      last = error;
+      await new Promise((r) => setTimeout(r, 300 * 2 ** i));
+    }
+  }
+  throw new Error(`Gagal memuat model ${name}: ${last instanceof Error ? last.message : last}`);
+}
+
+export async function loadAssets(onPart: () => void): Promise<GameAssets> {
+  const model = async (name: string) => {
+    const scene = await loadModel(name);
+    onPart();
+    return scene;
+  };
+  const people = async () => {
+    const motions = await loadMotions();
+    const player = await loadPerson("player", "m", motions, true);
+    onPart();
+    return { motions, player };
+  };
+  const [map, car, siola, majapahit, { motions, player }] = await Promise.all([loadWorldMap(onPart), model(MODELS.car), model(MODELS.siola), model(MODELS.majapahit), people()]);
+  return { map, car, landmarks: { siola, majapahit }, motions, player };
+}
+
+export function hasWebGL2(): boolean {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
+  } catch {
+    return false;
+  }
+}

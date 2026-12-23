@@ -1,0 +1,141 @@
+{
+  "mapVersion": "2026.12.23-2",
+  "snapshot": "2026-12-23T03:33:21Z",
+  "checks": [
+    {
+      "check": "Galat pergi-pulang koordinat (maks, m)",
+      "pass": true,
+      "value": 2e-09,
+      "criterion": "< 0,1 m pada 2.000 node"
+    },
+    {
+      "check": "Origin manifest sama dengan proyeksi",
+      "pass": true,
+      "value": {
+        "easting": 691787.0,
+        "northing": 9197584.0
+      },
+      "criterion": "identik"
+    },
+    {
+      "check": "Ruas geodesik 100 m menjadi unit (selisih maks)",
+      "pass": true,
+      "value": 0.0055,
+      "criterion": "< 0,05 unit"
+    },
+    {
+      "check": "Selisih posisi simpang ekspor vs OSM (maks, m)",
+      "pass": true,
+      "value": 0.0067,
+      "criterion": "< 0,02 m (kuantisasi 1 cm)"
+    },
+    {
+      "check": "Panjang jaringan grid vs geodesik (%)",
+      "pass": true,
+      "value": 0.0057,
+      "criterion": "< 0,1 %"
+    },
+    {
+      "check": "Arah satu jalur tidak sesuai OSM",
+      "pass": true,
+      "value": 0,
+      "criterion": "0 edge"
+    },
+    {
+      "check": "Jalan berpotongan tanpa simpul bersama",
+      "pass": true,
+      "value": 0,
+      "criterion": "informasi; tidak disambung di graf"
+    },
+    {
+      "check": "Pelanggaran arah atau larangan belok di rute",
+      "pass": true,
+      "value": 0,
+      "criterion": "0"
+    },
+    {
+      "check": "Luas semua permukaan vs luas area impor (%)",
+      "pass": true,
+      "value": 0.0,
+      "criterion": "< 0,5 % (tanpa celah atau tumpang tindih)"
+    },
+    {
+      "check": "Segitiga menghadap ke bawah",
+      "pass": true,
+      "value": 0,
+      "criterion": "0"
+    },
+    {
+      "check": "Selisih lebar aspal di batas chunk (maks, m)",
+      "pass": true,
+      "value": 0.0,
+      "criterion": "< 0,05 m pada 107 sambungan"
+    },
+    {
+      "check": "Gedung yang memotong jalur mobil",
+      "pass": true,
+      "value": 0,
+      "criterion": "0 gedung (> 0,5 m²)"
+    },
+    {
+      "check": "Pohon, lampu, papan, atau perabot di atas aspal",
+      "pass": true,
+      "value": 0,
+      "criterion": "0"
+    },
+    {
+      "check": "Perabot jalan di dalam gedung",
+      "pass": true,
+      "value": 0,
+      "criterion": "0"
+    },
+    {
+      "check": "Kendaraan parkir di atas aspal",
+      "pass": true,
+      "value": 0,
+      "criterion": "0"
+    },
+    {
+      "check": "Garis henti lampu merah di luar aspal",
+      "pass": true,
+      "value": 0,
+      "criterion": "0"
+    },
+    {
+      "check": "Tempat misi yang jauh dari ruas jalannya (> 120 m)",
+      "pass": true,
+      "value": 0,
+      "criterion": "0"
+    },
+    {
+      "check": "Titik awal dan checkpoint di luar aspal atau menempel gedung",
+      "pass": true,
+      "value": 0,
+      "criterion": "0"
+    },
+    {
+      "check": "Panjang rute hafal-surabaya-1 (m) vs geodesik",
+      "pass": true,
+      "value": {
+        "game": 3323.4,
+        "geodesik": 3323.2
+      },
+      "criterion": "< 0,2 %"
+    }
+  ],
+  "counts": {
+    "segitiga": 62686,
+    "gedung": 11108,
+    "trees": 1162,
+    "lamps": 1348,
+    "signs": 84,
+    "furniture": 954,
+    "parkir": 1519,
+    "lampu lalu lintas": 23
+  },
+  "absoluteAccuracy": {
+    "status": "akurasi absolut belum terverifikasi",
+    "points": 0,
+    "reason": "Belum ada minimal 20 titik cek dari sumber independen dengan izin pakai. Koordinat OSM tidak dipakai sebagai pembanding dirinya sendiri."
+  }
+}

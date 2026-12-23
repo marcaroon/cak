@@ -1,0 +1,49 @@
+{
+  "name": "surabaya-drive",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Surabaya Drive: simulator berkendara 3D di jalan asli Surabaya, langsung dari browser.",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "perf": "node tools/measure-performance.mjs",
+    "models:build": "node tools/models/build-all.mjs",
+    "models:people": "node tools/models/build-people.mjs",
+    "map:build": "python tools/map/build_map.py",
+    "map:validate": "python tools/map/validate_map.py",
+    "map:test": "python -m pytest tools/map/tests -q"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.2",
+    "@fontsource-variable/overpass": "^5.3.1",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/rapier": "^2.2.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9",
+    "vitest": "^5.1.2"
+  }
+}

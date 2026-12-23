@@ -1,0 +1,106 @@
+import * as THREE from "three";
+import type { GameSession } from "../core/GameSession";
+import { reach } from "../people/limbIk";
+import type { PersonModel } from "../people/models";
+import { PersonRig } from "../people/PersonRig";
+import type { CarModel } from "./CarModel";
+
+/** Tinggi panggul di klip duduk, dari telapak kaki. */
+const CHAIR_HIP = 0.59;
+const LOOK_AFTER = 7;
+
+/** Pemain di layar: berjalan, duduk memegang setir, dan peralihan di antaranya. */
+export class PlayerView {
+  readonly rig: PersonRig;
+  private still = 0;
+  private reaches = 0;
+  private readonly seat = new THREE.Matrix4();
+  private readonly seatPosition = new THREE.Vector3();
+  private readonly seatTurn = new THREE.Quaternion();
+  private readonly scale = new THREE.Vector3();
+  private readonly goal = new THREE.Vector3();
+  private readonly pole = new THREE.Vector3();
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private worn: THREE.Object3D | null = null;
+
+  constructor(model: PersonModel) {
+    this.rig = new PersonRig(model);
+    this.rig.shadow = true;
+  }
+
+  update(dt: number, session: GameSession, car: CarModel): void {
+    const { player } = session;
+    const { rig } = this;
+    const { pose, seated } = player;
+    if (session.greeting !== null) {
+      player.walker.face(session.greeting);
+      session.greeting = null;
+      rig.play("wave", 2.2);
+    }
+    if (player.reaches !== this.reaches) {
+      this.reaches = player.reaches;
+      rig.play("door", 0.75);
+    }
+    this.still = player.mode === "foot" && player.stride < 0.1 ? this.still + dt : 0;
+    if (this.still > LOOK_AFTER) {
+      this.still = -6;
+      rig.play("look");
+    }
+    rig.seated = seated;
+    rig.airborne = player.mode === "foot" && player.walker.airborne;
+    rig.update(dt, player.stride);
+
+    rig.root.position.set(pose.x, pose.y, pose.z);
+    rig.root.quaternion.setFromAxisAngle(this.up, pose.yaw);
+    if (seated > 0) {
+      // Kursi ikut miring bersama bodi; berdiri selalu tegak.
+      const { seat } = car.spec;
+      car.root.updateMatrixWorld();
+      this.seat.makeTranslation(seat.x, seat.y - CHAIR_HIP, seat.z).premultiply(car.frame.matrixWorld);
+      this.seat.decompose(this.seatPosition, this.seatTurn, this.scale);
+      const k = player.driving ? 1 : seated * seated;
+      rig.root.position.y += (this.seatPosition.y - rig.root.position.y) * k;
+      if (player.driving) rig.root.position.copy(this.seatPosition);
+      rig.root.quaternion.slerp(this.seatTurn, k);
+    }
+    rig.root.updateMatrixWorld(true);
+    if (seated > 0.02) this.hold(car, seated);
+    this.wear(seated > 0.6 ? car.helmet : null);
+  }
+
+  /** Helm hanya dipakai selama duduk di motor. */
+  private wear(helmet: THREE.Object3D | null): void {
+    if (helmet !== this.worn) {
+      this.worn?.removeFromParent();
+      this.worn = helmet;
+      if (helmet) this.rig.root.parent?.add(helmet);
+    }
+    if (!helmet) return;
+    const head = this.rig.bone("Head");
+    head.updateWorldMatrix(true, false);
+    helmet.quaternion.copy(this.rig.root.quaternion);
+    helmet.rotateY(Math.PI);
+    helmet.position.setFromMatrixPosition(head.matrixWorld);
+    helmet.position.add(this.goal.set(0, 0.085, -0.02).applyQuaternion(helmet.quaternion));
+  }
+
+  /** Tangan ke setir atau stang, kaki ke pedal atau pijakan. */
+  private hold(car: CarModel, seated: number): void {
+    const { rig, goal, pole } = this;
+    const { seat, bike } = car.spec;
+    const base = car.frame.matrixWorld;
+    const k = seated * seated;
+    const at = (x: number, y: number, z: number) => goal.set(x, y, z).applyMatrix4(base);
+    const toward = (x: number, y: number, z: number) => pole.set(x, y, z).transformDirection(base);
+    for (const [side, s] of [["L", 1], ["R", -1]] as const) {
+      const grip = car.grip(s);
+      const foot = bike ? at(s * 0.125, 0.42, 0.1) : at(seat.x + s * 0.11, seat.y - 0.14, seat.z + (s < 0 ? 0.76 : 0.68));
+      reach(rig.bone(`${side}Thigh`), rig.bone(`${side}Calf`), rig.bone(`${side}Foot`), foot, bike ? toward(s * 0.35, 0.5, 1) : toward(s * 0.15, 1, 0.2), k);
+      reach(rig.bone(`${side}UpperArm`), rig.bone(`${side}Forearm`), rig.bone(`${side}Hand`), grip.applyMatrix4(base), toward(s * 0.7, -1, -0.1), k);
+    }
+  }
+
+  dispose(): void {
+    this.rig.dispose();
+  }
+}

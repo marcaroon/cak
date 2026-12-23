@@ -1,0 +1,97 @@
+# Data peta
+
+## Sumber
+
+| | |
+| --- | --- |
+| Data | OpenStreetMap, diambil sekali lewat Overpass API (`lz4.overpass-api.de`) |
+| Snapshot | 2026-12-23T03:33:21Z |
+| Berkas | `tools/map/raw/tunjungan.osm.json` (20,5 MB, tidak dikirim ke browser) |
+| Kueri | `tools/map/query.overpassql` |
+| Versi peta | `2026.12.23-2` |
+| Lisensi | ODbL 1.0, © OpenStreetMap contributors |
+
+SHA-256 snapshot tersimpan di `manifest.json` bersama batas wilayah, origin, dan statistik. Game hanya membaca hasil di `public/maps`; tidak ada kueri ke layanan peta saat bermain.
+
+Data dari Pemkot Surabaya, DEMNAS, atau survei lapangan belum dipakai.
+
+## Cakupan
+
+| | |
+| --- | --- |
+| Area yang bisa dijelajahi | 2,83 km² |
+| Area yang diimpor | 4,02 km², termasuk tepi luar sebagai latar |
+| Jalan yang bisa dilalui | 38,7 km, dengan 24,2 km jalan inti |
+| Gedung | 11.108 |
+| Chunk | 79, masing-masing 256 × 256 m |
+| Lampu lalu lintas | 23 simpang |
+| Tempat parkir | 1.519 |
+| Perabot jalan | 954, ditambah 1.162 pohon dan 1.348 lampu jalan |
+| Ukuran | 3,92 MB |
+
+Area mencakup Tunjungan, Embong Malang, Blauran, Praban, Genteng Kali, Gubernur Suryo, Yos Sudarso, dan Ketabang Kali. Batasnya mengikuti jaringan jalan agar rute bisa diputar secara legal. Di game, batas tampak sebagai pagar dan garis jingga di peta besar.
+
+## Koordinat
+
+WGS 84 diproyeksikan ke UTM zona 49S (EPSG:32749), lalu digeser ke origin 691787 E, 9197584 N:
+
+```
+X = easting − 691787
+Y = elevasi relatif
+Z = −(northing − 9197584)      utara = −Z, 1 unit = 1 m
+```
+
+Transformasi yang sama dipakai untuk jalan, collider, gedung, rute, minimap, dan ghost. Versi TypeScript beserta inversnya ada di `src/game/geo/projection.ts` dan dicocokkan dengan pyproj di tes unit.
+
+UTM memiliki faktor skala. Di wilayah ini, 100 m di permukaan bumi menjadi 100 unit dengan selisih kurang dari 0,006.
+
+## Yang berasal dari sumber dan yang diperkirakan
+
+**Dari OSM:** posisi dan nama jalan, arah satu jalur, larangan belok, denah gedung, sungai, taman, dan jembatan penyeberangan.
+
+**Lebar jalan** (38,7 km):
+
+| Asal | Panjang | Aturan |
+| --- | --- | --- |
+| Tag `width` | 8,2 km | Dipakai apa adanya |
+| Tag `width` per lajur | 11,9 km | Bila `width` dibagi `lanes` kurang dari 2,5 m, nilainya dibaca sebagai lebar satu lajur |
+| Tag `lanes` | 1,4 km | Jumlah lajur × lebar standar kelas jalan |
+| Warisan | 5,1 km | Median ruas lain yang namanya sama |
+| Kelas jalan | 12,2 km | Perkiraan penuh dari kelas jalan |
+
+Aturan per lajur dibuat karena banyak jalan di Surabaya ditandai begitu. Jalan Tunjungan, misalnya, tercatat `lanes=4 width=4`, padahal lebar total 4 m tidak mungkin untuk empat lajur. Ini tafsiran, bukan hasil ukur.
+
+**Tinggi gedung:** 14 dari tag `height`, 263 dari `building:levels` (3,4 m per lantai), dan 10.829 diperkirakan. Perkiraan memakai luas denah dan kedekatan dengan jalan utama: di bawah 45 m² satu lantai, ruko tepi jalan 2 sampai 4 lantai, rumah 1 sampai 2 lantai. Artinya siluet kota secara umum bukan data asli.
+
+**Siola dan Majapahit** dimodelkan di Blender di atas denah OSM. Tingginya (17,5 m dan 10,5 m) serta detail fasadnya dibuat dari foto referensi, bukan pengukuran.
+
+**Lampu lalu lintas:** simpangnya dari OSM. Letak tiang, garis henti, pembagian fase, dan lamanya hijau (dengan kuning dan jeda merah semua) dibuat oleh pipeline, bukan data Dinas Perhubungan.
+
+**Tempat misi:** 74 tempat bernama dari OSM, seperti restoran, hotel, dan stasiun. Permainan memakai 66 di antaranya, yang bisa dicapai dari jaringan jalan tanpa melanggar arah.
+
+**Sepenuhnya perkiraan:** trotoar, marka, kerb, gang yang melandai, pohon, lampu jalan, tiang dan kabel, gerobak, halte, reklame, rambu, kendaraan parkir, papan nama toko, warna gedung, dan lebar sungai yang tidak memiliki poligon (26 m).
+
+**Elevasi:** seluruh medan datar. Jembatan sejajar dengan jalan, dan permukaan sungai di −2,4 m.
+
+## Penyederhanaan
+
+- Rute mematuhi arah jalan dan 21 larangan belok. Dua larangan bertipe *via way* belum didukung dan diabaikan.
+- 382 denah gedung dipangkas karena menyentuh badan jalan. Dua dibuang karena hampir seluruhnya di atas jalan.
+- Jalan yang berpotongan tanpa simpul bersama tidak disambungkan. Di area ini tidak ada kasusnya.
+- Pemain bebas melawan arah. Arah satu jalur dipakai oleh rute, GPS, lalu lintas, dan posisi pemulihan.
+
+## Mengubah atau memperluas peta
+
+1. Ubah `bbox` di `tools/map/query.overpassql`, jalankan kueri sekali, lalu simpan hasilnya ke `tools/map/raw/`.
+2. Sesuaikan `playableBoundary`, `source.file`, dan `version` di `tools/map/config.json`. Versi harus berubah agar rekor dan ghost lama tidak dipakai di peta yang berbeda.
+3. Jalankan `npm run map:build`, `npm run map:validate`, lalu `npm test`.
+
+Untuk wilayah yang jauh lebih besar, gunakan [ekstrak Jawa dari Geofabrik](https://download.geofabrik.de/asia/indonesia/java/) yang dipotong dengan Osmium, bukan Overpass.
+
+Pipeline memakai Shapely dan pyproj langsung. GeoPandas dan Osmium tidak dipasang karena snapshot sekecil ini tidak membutuhkannya.
+
+## Kewajiban ODbL
+
+- Atribusi "© OpenStreetMap contributors" tampil di halaman awal, peta besar, dan `/kredit` dengan tautan, serta di layar pemuatan. Di layar bermain, tautannya tampil enam detik setiap permainan dimulai atau dilanjutkan dan selama jeda, lalu memudar agar layar tetap bersih.
+- Isi `public/maps` adalah basis data turunan. Bila game dipublikasikan, isi folder itu harus tetap tersedia di bawah ODbL 1.0. Snapshot dan skrip di repo ini cukup untuk memenuhi permintaan tersebut.
+- Kode, model, dan tekstur bukan turunan basis data OSM dan boleh memakai lisensi lain.
