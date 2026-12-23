@@ -1,0 +1,91 @@
+import { readLedger } from "../jobs/ledger";
+import { OWN_PAINT } from "../view/paints";
+
+const KEY = "surabaya-drive:garasi";
+export const PAINT_PRICE = 50_000;
+export const PAINTS = {
+  green: { name: "Hijau", color: OWN_PAINT },
+  red: { name: "Merah", color: "#ce342c" },
+  blue: { name: "Biru", color: "#2470d1" },
+  yellow: { name: "Kuning", color: "#f7bd22" },
+  white: { name: "Putih", color: "#f3f2e8" },
+  black: { name: "Hitam", color: "#202227" },
+};
+export const VEHICLES = {
+  motor: { name: "Motor", price: 150_000 },
+  pickup: { name: "Pikap", price: 300_000 },
+  mpv: { name: "MPV", price: 400_000 },
+};
+export type Paint = keyof typeof PAINTS;
+export type PurchaseKind = keyof typeof VEHICLES;
+export type Item = Paint | PurchaseKind;
+export const paints = Object.keys(PAINTS) as Paint[];
+export const vehicles = Object.keys(VEHICLES) as PurchaseKind[];
+
+interface Wallet {
+  /** Harga saat dibeli, supaya perubahan harga tidak mengubah saldo lama. */
+  paid: Partial<Record<Item, number>>;
+  paint: Paint;
+  delivered: PurchaseKind | null;
+}
+
+export function isVehicle(item: string): item is PurchaseKind {
+  return Object.hasOwn(VEHICLES, item);
+}
+
+export function price(item: Item): number {
+  if (isVehicle(item)) return VEHICLES[item].price;
+  return item === "green" ? 0 : PAINT_PRICE;
+}
+
+export function readWallet(): Wallet {
+  const wallet: Wallet = { paid: { green: 0 }, paint: "green", delivered: null };
+  try {
+    const data = JSON.parse(localStorage.getItem(KEY) ?? "null") as Wallet | null;
+    if (!data?.paid) return wallet;
+    for (const item of [...paints, ...vehicles]) {
+      const amount = data.paid[item];
+      if (amount !== undefined && Number.isSafeInteger(amount) && amount > 0 && item !== "green") {
+        wallet.paid[item] = amount;
+      }
+    }
+    if (paints.includes(data.paint) && wallet.paid[data.paint] !== undefined) wallet.paint = data.paint;
+    if (data.delivered && vehicles.includes(data.delivered) && wallet.paid[data.delivered]) wallet.delivered = data.delivered;
+  } catch {
+    // Catatan rusak atau akses penyimpanan ditolak. Pendapatan tetap terpisah.
+  }
+  return wallet;
+}
+
+export function balance(wallet: Wallet): number {
+  const spent = Object.values(wallet.paid).reduce((sum, amount) => sum + amount, 0);
+  return Math.max(0, readLedger().earned - spent);
+}
+
+function save(wallet: Wallet): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(wallet));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Baca lagi sebelum transaksi agar klik ganda tidak memotong saldo dua kali. */
+export function purchase(item: Item): Wallet | null {
+  const wallet = readWallet();
+  if (wallet.paid[item] === undefined) {
+    const cost = price(item);
+    if (balance(wallet) < cost) return null;
+    wallet.paid[item] = cost;
+  }
+  if (!isVehicle(item)) wallet.paint = item;
+  return save(wallet) ? wallet : null;
+}
+
+export function rememberDelivery(kind: PurchaseKind | null): boolean {
+  const wallet = readWallet();
+  if (kind && !wallet.paid[kind]) return false;
+  wallet.delivered = kind;
+  return save(wallet);
+}

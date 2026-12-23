@@ -8,11 +8,23 @@ Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-3`.
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 149 dari 149 lulus |
+| Tes unit (Vitest) | 156 dari 156 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus |
 | Validasi peta | 19 dari 19 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 19 dari 19 lulus |
+| Tes browser (Playwright, Chrome 159) | 23 dari 23 lulus setelah K1 dan C1 digabung |
+
+## Garasi
+
+Build akhir C1 lulus `npm run test:e2e` dengan `E2E_PORT=3191` (3 worker) dan `npm run test:e2e -- --workers=2` di port bawaan 3100. Pada percobaan awal, tes jalan kaki mendapati mobil terhalang tiang dan motor parkir setelah dipanggil. Pencarian kini menyisakan 4 m di depan kendaraan. Tes yang sama lulus di kedua port tanpa diubah.
+
+Angka di atas berasal dari C1 sendiri, dengan peta `2026.12.23-2`. Setelah digabung dengan K1, semua tes dijalankan lagi pada peta `2026.12.23-3`.
+
+- Tes unit memeriksa pendapatan lama, tip, harga saat dibeli, saldo kurang, transaksi berulang, penyimpanan rusak atau diblokir, dan perbedaan kendaraan milik pemain dengan pinjaman.
+- Uji tempat parkir memakai graf Tunjungan dengan rintangan buatan. Lokasi yang berisi orang, kendaraan atau tiang di jalur keluar dilewati. Area yang belum siap ditolak.
+- Di Chrome, tes keyboard membeli cat dan memeriksa material model sebelum dan sesudah mengganti warna. Motor didatangkan dua kali untuk memeriksa bahwa hanya satu unit yang muncul. Tes menempatkan pemain di sisi motor, kemudian memakai F dan W untuk naik dan melaju. Sesudah muat ulang, saldo, cat, kepemilikan dan pengantaran diperiksa lagi.
+- Tes sentuh pada 640 × 360 membeli dan memanggil pikap serta MPV. Pemeriksaan visual juga dilakukan pada 844 × 390 dan 1280 × 720. Ketiganya memakai emulasi atau viewport desktop.
+- Bila model motor gagal dimuat, pembelian motor ditolak dan MPV tetap tersedia. Di Kejar Waktu, Garasi tersembunyi dan kendaraan tetap hatchback meskipun cat dan motor sudah dibeli.
 
 ## Peta
 
@@ -54,6 +66,8 @@ Diukur lewat fisika yang sama dengan game, tanpa grafis.
 Pengemudi otomatis menyelesaikan rute 3,3 km di peta asli dalam 3:58. Mobil melintasi 13 chunk tanpa benturan, dan tinggi sasisnya hanya berubah kurang dari 1 mm sepanjang rute, jadi tidak ada sambungan jalan yang menyandung. Pengemudi ini hanya menekan pedal dan setir, sama seperti pemain.
 
 ## Tes browser
+
+C0 diuji dengan server dari worktree Codex. Semua 19 tes lulus di port bawaan 3100, lalu lulus lagi dengan `E2E_PORT=3191`.
 
 Diuji di atas production build:
 
@@ -133,6 +147,34 @@ Celah di antara gedung yang lebih sempit dari sekitar 4 piksel bisa luput.
 
 ## Performa
 
+### Sesudah K1 dan C1 digabung
+
+Versi sebelum dan sesudah penggabungan diukur bergantian, masing-masing dua kali 20 detik, pada kualitas tinggi malam hujan:
+
+| | Sebelum | Sesudah |
+| --- | --- | --- |
+| FPS median | 59,9 dan 59,9 | 59,9 dan 59,9 |
+| Waktu frame P95 | 16,8 dan 16,8 ms | 16,8 dan 16,8 ms |
+| Frame di atas 33 ms | 0 dan 2 | 2 dan 0 |
+| Siap dikendarai | 8,0 dan 9,9 dtk | 7,6 dan 7,8 dtk |
+
+Penggabungan tidak menambah beban yang terukur. Kualitas sedang siang selama 32 detik: median 59,9 FPS, P95 16,8 ms, dua frame di atas 33 ms, unduhan awal 5,5 MB. Saat itu Chrome lain di komputer sedang dipakai, jadi waktu siapnya lebih lama daripada di tabel berikut. Pada satu pengukuran ketika bebannya lebih berat, P95 naik menjadi 33 ms walaupun mediannya tetap 59,9.
+
+### C1 sendiri, sebelum digabung
+
+`npm run perf -- --url http://localhost:3191 --quality medium --seconds 65` berjalan terpisah dari tes browser. Chrome 159 headless dengan Intel Iris Xe melalui Direct3D 11, 1920 × 1080, Jelajah Bebas siang cerah. Pengemudi otomatis menempuh 1.263 m dengan hatchback bawaan tanpa pemindahan posisi. Tidak ada pembelian yang disiapkan untuk pengukuran ini.
+
+| Ukuran | Hasil |
+| --- | --- |
+| FPS median | 59,88 (60 bila dibulatkan) |
+| Waktu frame P95 | 16,9 ms |
+| Frame terburuk | 33,4 ms, tiga frame di atas 33 ms |
+| Unduhan awal dan total | 4,28 MB dan 7,17 MB |
+| Siap dikendarai | 5,97 detik |
+| Kendaraan terbanyak | 65 |
+
+### K1 sendiri, sebelum digabung
+
 | | Rendah, siang | Sedang, siang | Sedang, malam hujan | Tinggi, malam hujan |
 | --- | --- | --- | --- | --- |
 | FPS median (sasaran 60) | 59,9 | 59,9 | 59,9 | 59,9 |
@@ -169,6 +211,7 @@ Yang perlu diperhatikan:
 - **Ponsel dan tablet fisik.** Kontrol sentuh hanya diuji lewat emulasi Chrome. Sasaran 30 FPS di ponsel belum diukur.
 - **Firefox, Safari, dan Edge.**
 - **Suara.** Keras lembutnya sudah diukur (mesin, hujan, malam, dan jeda berbeda jelas) dan berjalan tanpa error, tetapi mutunya belum dinilai dengan telinga.
+- **Harga Garasi.** Belum diuji dengan pemain. Saldo awal tes browser disiapkan di penyimpanan lokal.
 - **Rasa narik dan kepadatan lalu lintas.** Ongkos, batas waktu, dan jumlah kendaraan adalah perkiraan awal.
 - **Rasa kemudi dan jalan kaki oleh pemain.** Angka fisika wajar, tetapi enak atau tidaknya perlu dicoba langsung.
 - **Bahasa Suroboyoan.** Kalimat warga belum diperiksa penutur asli.

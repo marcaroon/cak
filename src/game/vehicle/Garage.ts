@@ -11,7 +11,7 @@ const RETURN_RANGE = 140;
 export interface Ride {
   id: number;
   sim: VehicleSim;
-  /** Benih warna; null untuk mobil pemain sendiri. */
+  /** Benih warna pinjaman. Semua kendaraan milik pemain memakai null. */
   seed: number | null;
 }
 
@@ -36,13 +36,22 @@ export class Garage {
     return ride;
   }
 
+  /** Satu unit untuk setiap jenis milik pemain, termasuk setelah dipanggil lagi. */
+  owned(kind: VehicleKind): Ride {
+    const existing = this.rides.find((ride) => ride.seed === null && ride.sim.spec.kind === kind);
+    if (existing) return existing;
+    const ride = { id: this.nextId++, sim: new VehicleSim(this.rapier, this.world, SPECS[kind]), seed: null };
+    this.rides.push(ride);
+    return ride;
+  }
+
   /** Rem semua yang tidak dikendarai, dan kembalikan pinjaman yang sudah jauh. */
   beforeStep(dt: number, x: number, z: number): void {
     for (let i = this.rides.length - 1; i >= 0; i--) {
       const ride = this.rides[i];
       if (ride === this.active) continue;
       const { current } = ride.sim;
-      if (ride !== this.own && Math.hypot(current.x - x, current.z - z) > RETURN_RANGE) {
+      if (ride.seed !== null && Math.hypot(current.x - x, current.z - z) > RETURN_RANGE) {
         ride.sim.dispose();
         this.rides.splice(i, 1);
       } else ride.sim.beforeStep(dt, HELD);
@@ -55,9 +64,12 @@ export class Garage {
 
   /** Kembali ke mobil sendiri dan lepaskan semua pinjaman. */
   reset(): void {
-    for (const ride of this.rides) if (ride !== this.own) ride.sim.dispose();
-    this.rides.length = 0;
-    this.rides.push(this.own);
+    for (let i = this.rides.length - 1; i >= 0; i--) {
+      const ride = this.rides[i];
+      if (ride.seed === null) continue;
+      ride.sim.dispose();
+      this.rides.splice(i, 1);
+    }
     this.active = this.own;
   }
 

@@ -39,7 +39,7 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 Lalu lintas, motor, cuaca, detail jalan, misi, dan suara kota sudah dikerjakan. Yang berikutnya:
 
 1. **Uji rasa oleh pemilik dan uji di ponsel.** Semua angka di bawah ini baru diukur di satu laptop, dan suara belum dinilai dengan telinga.
-2. **Kemajuan dari misi.** Uang narik sekarang hanya dicatat. Beri kegunaan: membeli kendaraan, helm, atau warna cat, dan membuka pesanan yang lebih jauh.
+2. **Kemajuan dari misi.** Uang narik sudah bisa dibelanjakan untuk cat dan kendaraan di Garasi. Lanjutannya: helm, dan membuka pesanan yang lebih jauh.
 3. **Koridor Tunjungan yang bisa dikenali.** Delapan fasad pertama sudah ada. Lanjutannya: sisa sisi barat, ubin trotoar kotak-kotak, dan hiasan lampu di atas jalan.
 4. **Naik angkot dan Suroboyo Bus** sebagai penumpang, dengan rute dan halte.
 5. **Tur sejarah 10 November** sebagai misi bercerita di Majapahit dan sekitarnya.

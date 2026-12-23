@@ -16,8 +16,8 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 
 | ID | Tugas | Pemegang | Syarat | Status |
 | --- | --- | --- | --- | --- |
-| C0 | Port tes browser bisa diatur | Codex | | siap |
-| C1 | Kegunaan uang narik: garasi, cat, dan kendaraan milik sendiri | Codex | C0 | siap |
+| C0 | Port tes browser bisa diatur | Codex | | selesai |
+| C1 | Kegunaan uang narik: garasi, cat, dan kendaraan milik sendiri | Codex | C0 | selesai |
 | K1 | Fasad Tunjungan yang bisa dikenali, 5 sampai 8 gedung | Claude | Foto rujukan dari pemilik, atau izin memakai foto berlisensi bebas | selesai |
 | C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | siap |
 | C3 | Pilihan jawaban saat menyapa warga | Codex | C1 | siap |
@@ -72,7 +72,7 @@ Yang tetap harus bergiliran:
 
 | Sumber daya | Aturan |
 | --- | --- |
-| Port 3100 | Playwright memakai ulang server apa pun yang sudah ada di port ini. Server pihak lain berarti menguji kode pihak lain. C0 memperbaikinya |
+| Port tes | Playwright memakai ulang server pada port terpilih. Pakai `E2E_PORT` yang berbeda tiap worktree, bawaan 3100 |
 | Port 3000 | Dipakai server pengembangan. Bila sudah terisi, pakai port lain; jangan mematikan server yang bukan milikmu |
 | Folder `.next` | Di folder yang sama, jangan menjalankan `npm run build` saat pihak lain sedang menguji |
 | GPU | Ukur performa hanya saat tidak ada tes browser atau render lain, karena angkanya akan salah |
@@ -89,10 +89,15 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 23 Desember 2026, C0 dan C1, Claude: `codex/c1-garasi` digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru.
+  - Git hanya menandai tiga dokumen, tetapi ada satu bentrok yang tidak terlihat: bahan fasad K1 bernama `paint`, sama dengan cat kendaraan yang dicari tes Garasi. Bahan fasad diganti menjadi `plaster`. Nama `paint` hanya untuk cat kendaraan.
 - 23 Desember 2026, K1, Claude: delapan fasad Tunjungan selesai dan digabung ke `master` atas persetujuan pemilik. Yang perlu diketahui Codex:
   - Versi peta naik ke `2026.12.23-3`, jadi rekor Kejar Waktu lama tidak terpakai.
   - `manifest.facades` sengaja terpisah dari `manifest.landmarks`, sehingga `PLACES` di `dialog.ts` tidak perlu diubah. Bila ingin fasad itu punya cerita, pindahkan kuncinya ke `landmarks` dan tambahkan teksnya.
   - Berkas bersama yang berubah: `src/game/core/assets.ts` (satu model tambahan, `ASSET_PARTS` menjadi 8).
   - Berkas Codex yang berubah: satu paragraf "Aset game" di `src/app/kredit/page.tsx`, menyebut fasad dan bahwa game tidak berafiliasi dengan pemilik gedung.
+- 23 Desember 2026, C1, Codex. Berkas Claude yang disentuh adalah `vehicle/Garage.ts` (satu unit per jenis, pertahankan milik pemain saat jauh dan reset), `view/CarModel.ts` (ubah material cat yang sudah ada), dan `view/GameWorld.tsx` (sinkronisasi cat, status model, dan penyaringan kendaraan di luar pandangan). `view/paints.ts` tetap utuh.
+- 23 Desember 2026, C1, Codex. Temuan untuk Claude di luar Garasi. Respons tiruan `/api/cuaca` berupa JSON kosong `{}` membuat dunia 3D hitam, sementara HUD tetap tampil. Dengan laporan lengkap tampilan normal. Tes lama memakai JSON yang tidak bisa diurai, kasusnya berbeda.
+- 23 Desember 2026, C0, Codex. Port bawaan 3100 dan `E2E_PORT=3191` sudah diuji bergiliran.
 - 23 Desember 2026, Claude: repo Git lokal dibuat atas permintaan pemilik.
 - 23 Desember 2026, Claude: pembagian dibuat. Belum ada tugas di papan yang dimulai.

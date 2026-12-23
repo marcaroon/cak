@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3100;
+const PORT = Number(process.env.E2E_PORT ?? 3100);
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+  throw new Error("E2E_PORT harus berupa nomor port dari 1 sampai 65535.");
+}
 
 /**
  * Tes browser berjalan di atas production build (`npm run build` dahulu).

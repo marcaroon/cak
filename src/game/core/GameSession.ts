@@ -23,6 +23,8 @@ import { FootCamera } from "../people/FootCamera";
 import { OnFoot, REACH } from "../people/OnFoot";
 import { Pedestrians, type Citizen } from "../people/Pedestrians";
 import type { WalkInput } from "../people/Walker";
+import { roadside } from "../progress/roadside";
+import { isVehicle, PAINTS, purchase, readWallet, rememberDelivery, VEHICLES, type Item, type PurchaseKind } from "../progress/wallet";
 import { Signals } from "../traffic/Signals";
 import { Traffic, type Actor, type TrafficFocus } from "../traffic/Traffic";
 import { ChaseCamera, headingOf } from "../vehicle/ChaseCamera";
@@ -81,6 +83,7 @@ export interface SessionOptions {
  */
 export class GameSession {
   readonly garage: Garage;
+  paint = PAINTS[readWallet().paint].color;
   readonly graph: RoadGraph;
   readonly signals: Signals;
   /** Kendaraan warga; jalan ditutup untuk mereka selama Kejar Waktu. */
@@ -349,9 +352,49 @@ export class GameSession {
     notify("Kembali ke jalan");
   }
 
+  /** Pulihkan kendaraan terakhir di tepi jalan setelah modelnya siap. */
+  modelReady(kind: VehicleKind): void {
+    this.available.add(kind);
+    useGame.setState((s) => ({ garageModels: { ...s.garageModels, [kind]: "ready" } }));
+    const { delivered } = readWallet();
+    if (delivered === kind) this.deliver(delivered, false);
+  }
+
+  buy(item: Item) {
+    if (this.trial || (isVehicle(item) && !this.available.has(item))) return null;
+    const wallet = purchase(item);
+    if (wallet) this.paint = PAINTS[wallet.paint].color;
+    return wallet;
+  }
+
+  /** Datangkan tanpa memindahkan pemain atau menggandakan unit yang sudah ada. */
+  deliver(kind: PurchaseKind | "hatchback", remember = true): string {
+    if (!this.traffic) return "Garasi hanya tersedia di Jelajah Bebas.";
+    if (kind !== "hatchback" && (!this.available.has(kind) || !readWallet().paid[kind])) return "Kendaraan belum tersedia.";
+    const { active } = this.garage;
+    const current = active.seed === null && active.sim.spec.kind === kind;
+    if (this.player.mode !== "foot" && (current || !this.player.driving)) return "Turun dulu untuk memindahkan kendaraan.";
+    const spot = roadside(this, this.options, kind);
+    if (!spot) return "Tepi jalan penuh. Coba lagi di tempat lain.";
+    const ride = this.garage.owned(kind);
+    ride.sim.place(spot.x, spot.z, spot.dx, spot.dz, spot.y);
+    if (current) {
+      Object.assign(this.pose, ride.sim.current);
+      this.teleports++;
+    }
+    if (remember && !rememberDelivery(kind === "hatchback" ? null : kind)) return "Sudah di tepi jalan. Pilihan gagal disimpan.";
+    const name = kind === "hatchback" ? ride.sim.spec.label : VEHICLES[kind].name;
+    return `${name} sudah di tepi jalan, ${Math.round(spot.distance)} m di ${spot.direction}.`;
+  }
+
   /** Saat berjalan kaki, R mendatangkan kendaraan terakhir ke jalan terdekat. */
   private summonCar(): void {
     if (!this.player.walking) return;
+    const kind = this.car.spec.kind;
+    if (this.garage.active.seed === null && (kind === "hatchback" || isVehicle(kind))) {
+      notify(this.deliver(kind));
+      return;
+    }
     const { x, z } = this.player.walker.current;
     const view = this.footCamera.yaw;
     const ahead = { x: x + Math.sin(view) * 6, z: z + Math.cos(view) * 6, dx: Math.sin(view), dz: Math.cos(view) };

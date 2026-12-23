@@ -1,10 +1,10 @@
 # Serah terima
 
 **Tanggal:** 23 Desember 2026
-**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, dan suara kota. Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
+**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, dan Garasi. Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Tulisan di layar harus kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
-**Git:** repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
-**Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Tugas pertama Codex ada di `docs/PROMPT-CODEX.md`.
+**Git:** K1, C0, dan C1 sudah digabung ke `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Rincian C0 dan C1 ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
 
@@ -28,6 +28,7 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Cahaya lampu kota, aspal basah, hujan | `src/game/world/CityLight.ts`, `src/game/view/Daylight.ts`, `Rain.ts` |
 | Perabot jalan, kabel, papan, reklame | `src/game/world/furniture.ts`, `chunkGeometry.ts`, `textures.ts` |
 | Narik: pesanan, rute, bintang | `src/game/jobs/Jobs.ts`, `src/game/geo/Navigator.ts`, `src/game/view/JobView.ts` |
+| Garasi dan saldo hasil narik | `src/game/progress/wallet.ts`, `roadside.ts`, `src/components/play/GarageMenu.tsx` |
 | Suara kota | `src/game/audio/CityAudio.ts`, `GameAudio.ts` |
 | Penyaring yang terlihat kamera | `src/game/world/Visibility.ts`, `cells.ts`, `Scatter.ts` |
 | Petunjuk tombol yang hilang sendiri | `src/components/play/Coach.tsx`, `Controls.tsx` |
@@ -42,11 +43,11 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 149 lulus |
+| `npm test` | 156 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus |
 | `npm run map:validate` | 19 lulus |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 19 lulus |
+| `npm run test:e2e` | 23 lulus setelah K1 dan C1 digabung |
 | `npm run perf` | 60 FPS median di tiga kualitas, juga malam hujan, 1080p, Iris Xe |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
@@ -76,11 +77,14 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Warga bukan benda fisika.** Mereka bergerak di jalur trotoar, memakai sinar untuk tanah dan rintangan, serta selalu didorong keluar dari badan mobil. Tidak ada tabrakan dengan orang.
 - **Kunci kursor dimatikan di layar sentuh** karena mengacaukan penangkapan jari.
 - **Drei, GeoPandas, dan Osmium tidak dipakai** walaupun disebut di pedoman, karena belum ada bagian yang membutuhkannya.
+- **Garasi hanya di Jelajah Bebas.** Saldo dihitung dari `surabaya-drive:narik` dikurangi harga yang dibayar di `surabaya-drive:garasi`. Ubah harga di `src/game/progress/wallet.ts`. Kunci lama tetap sama. Penyimpanan mengikuti origin browser, termasuk port.
+- **Pemain selalu mulai di hatchback.** Pilihan cat diterapkan langsung. Kendaraan terakhir yang dipanggil dicoba diparkir lagi saat model siap di Jelajah Bebas. Posisi persis tidak disimpan. Tombol Datangkan mencari tempat hingga 40 m dengan ruang maju 4 m dan tidak memindahkan pemain. `Ride.seed === null` menandai kendaraan milik sendiri.
 - **Rekor dikunci pada rute, versi peta, dan konfigurasi mobil.** Mengubah fisika di `config.ts` berarti versi konfigurasinya juga harus dinaikkan.
 
 ## Risiko dan kendala
 
-- Uang dari narik baru dicatat, belum bisa dibelanjakan.
+- Harga Garasi adalah perkiraan awal. Belum ada uji keseimbangan dengan pemain.
+- Saat mencoba dengan respons cuaca tiruan `{}`, dunia 3D hitam. Gunakan laporan lengkap dari `steady`. Kasus JSON valid dengan kolom hilang belum ditangani modul cuaca.
 - Prakiraan BMKG berlaku per tiga jam untuk satu kelurahan, jadi hujan di game bisa berbeda dari yang sedang turun di jalan.
 - Rasa kemudi, suara, ponsel fisik, serta browser selain Chrome belum diuji.
 - Layanan WMI di komputer pengembangan ini macet. Akibatnya `taskkill` dan `tasklist` menggantung, dan Playwright bisa berhenti lama setelah tes selesai. Jalankan `npx next start -p 3100` sendiri sebelum `npm run test:e2e`; restart Windows kemungkinan memperbaikinya. `tools/models/shim` ada untuk mengakali masalah yang sama di Blender.
@@ -91,7 +95,9 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 
 ## Jebakan yang sudah pernah kena
 
-- **Build lama di port 3100.** Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.
+- **Server yatim di Windows.** Menghentikan `npx next start` kadang hanya mematikan pembungkusnya, dan proses `node`-nya tetap memegang port. Periksa dengan `netstat -ano` setelah menghentikannya, atau jalankan `node node_modules/next/dist/bin/next start` langsung.
+- **Nama bahan di model.** `paint` hanya untuk cat kendaraan, karena Garasi mengganti warnanya.
+- **Build lama di port tes.** Pilih `E2E_PORT` yang kosong (bawaan 3100), lalu sesuaikan `--url` untuk pengukuran. Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.
 - **Tombol sentuh.** Browser tidak mengirim `click` untuk jari kedua selama jari lain menahan gas atau tongkat. Pakai `tapping` di `src/components/play/Hud.tsx`, bukan `onClick` saja.
 - **Simulasi sentuh di tes.** `touchEnd` pada `Input.dispatchTouchEvent` diisi titik yang diangkat, bukan titik yang masih menempel.
 - **Tes browser bersamaan.** Tiga browser sekaligus di kualitas sedang pernah gagal dengan `ERR_INSUFFICIENT_RESOURCES`. Karena itu `openPlay` memakai kualitas rendah.
@@ -105,8 +111,8 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 
 ## Langkah berikutnya
 
-1. **Codex: C0 dan C1**, kegunaan uang narik.
-2. **Claude: K2**, gerak orang. K1 sudah digabung ke `master`.
+1. **Codex:** C2 atau C3, setelah pemilik memberi arahan. Mulai dari `master` terbaru di cabang baru.
+2. **Claude: K2**, gerak orang.
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
 
 Urutan lengkap ada di `docs/PEMBAGIAN-TUGAS.md`, dan alasannya di `docs/ROADMAP.md`.

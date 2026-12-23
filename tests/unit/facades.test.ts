@@ -49,7 +49,7 @@ describe("fasad khas Tunjungan", () => {
   it("punya satu model untuk setiap fasad di peta, tanpa sisa", () => {
     expect(names.length).toBeGreaterThanOrEqual(5);
     expect(gltf.nodes.map((n) => n.name).sort()).toEqual([...names].sort());
-    const known = new Set(["paint", "brick", "tile", "granite", "glass", "lamp"]);
+    const known = new Set(["plaster", "brick", "tile", "granite", "glass", "lamp"]);
     for (const m of gltf.materials) expect(known.has(m.name)).toBe(true);
     for (const { primitives } of gltf.meshes) for (const p of primitives) expect(p.attributes.COLOR_0).toBeDefined();
     expect(file.length).toBeLessThan(4_000_000);

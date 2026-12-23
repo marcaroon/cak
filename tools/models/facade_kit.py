@@ -79,7 +79,8 @@ def _textured(name, base, pixels, rough, metal=0.0):
 
 def create_materials():
     return {
-        "paint": _textured("paint", None, _paint(), 0.8),
+        # Bukan "paint" di berkasnya: nama itu milik cat kendaraan, yang warnanya bisa diganti di Garasi.
+        "paint": _textured("plaster", None, _paint(), 0.8),
         "brick": _textured("brick", None, _brick(), 0.85),
         "tile": _textured("tile", None, _roof(), 0.8),
         "granite": _textured("granite", None, _granite(), 0.3),

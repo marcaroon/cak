@@ -9,6 +9,7 @@ import { useGame } from "@/stores/gameStore";
 import { useSettings } from "@/stores/settingsStore";
 import { Panel } from "../ui/Panel";
 import { SettingsForm } from "../ui/SettingsForm";
+import { GarageMenu } from "./GarageMenu";
 import { Controls } from "./Controls";
 
 export function LoadingScreen({ touch }: { touch: boolean }) {
@@ -51,11 +52,13 @@ export function PauseMenu({ session, touch }: { session: GameSession; touch: boo
     session.resume();
     session.act("reset");
   };
-  const [view, setView] = useState<"menu" | "settings">("menu");
+  const [view, setView] = useState<"menu" | "settings" | "garage">("menu");
   const [{ trips, earned, stars }] = useState(readLedger);
   return (
-    <Panel label="Jeda" onClose={() => session.resume()} testId="pause">
-      {view === "settings" ? (
+    <Panel label={view === "garage" ? "Garasi" : "Jeda"} onClose={() => session.resume()} testId="pause">
+      {view === "garage" ? (
+        <GarageMenu session={session} onBack={() => setView("menu")} />
+      ) : view === "settings" ? (
         <>
           <h2 className="pb-4 text-2xl font-extrabold">Pengaturan</h2>
           <SettingsForm />
@@ -69,8 +72,9 @@ export function PauseMenu({ session, touch }: { session: GameSession; touch: boo
             <button type="button" className="button-go sm:col-span-2" autoFocus onClick={() => session.resume()}>Lanjutkan</button>
             <button type="button" className="button-plain" onClick={() => session.restart()}>{session.trial ? "Ulangi percobaan" : "Ulang dari Tunjungan"}</button>
             {!session.trial && <button type="button" className="button-plain" onClick={recover}>{onFoot ? "Datangkan mobil" : "Kembali ke jalan"}</button>}
+            {!session.trial && <button type="button" className="button-plain text-amber" onClick={() => setView("garage")}>Garasi</button>}
             <button type="button" className="button-plain" onClick={() => setView("settings")}>Pengaturan</button>
-            <Link className={`button-plain ${session.trial ? "sm:col-span-2" : ""}`} href="/">Halaman awal</Link>
+            <Link className="button-plain sm:col-span-2" href="/">Halaman awal</Link>
           </div>
           <div className="mt-7"><Controls touch={touch} /></div>
         </>

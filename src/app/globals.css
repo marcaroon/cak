@@ -174,6 +174,41 @@ body {
     background: rgb(10 16 13 / 0.6);
   }
 
+  dialog.panel:has(.garage) {
+    width: min(680px, calc(100vw - 24px));
+    max-height: calc(100dvh - 16px);
+    padding: clamp(12px, 4dvh, 28px);
+  }
+
+  .paint-choice, .vehicle-action {
+    border-radius: 8px;
+    background: rgb(255 255 255 / 0.09);
+    font-size: 0.875rem;
+    line-height: 1.2;
+  }
+  .paint-choice {
+    min-height: 58px;
+  }
+  .vehicle-action {
+    min-height: 44px;
+    min-width: 112px;
+    padding: 3px 8px 0;
+    font-weight: 700;
+  }
+  .garage button:disabled {
+    color: rgb(255 255 255 / 0.72);
+  }
+  .garage .paint-choice[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px var(--color-amber);
+    color: var(--color-amber);
+  }
+  .vehicle-action:enabled, .paint-choice:enabled:hover {
+    background: var(--color-sign);
+  }
+  .vehicle-action:enabled:hover {
+    background: #108454;
+  }
+
   .segmented {
     display: grid;
     grid-auto-flow: column;
