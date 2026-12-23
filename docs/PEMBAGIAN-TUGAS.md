@@ -31,7 +31,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K6 | Perbaikan untuk ponsel | Claude | Hasil FPS dari ponsel pemilik | menunggu pemilik |
 | K7 | Rekaman suara asli berlisensi bebas | Claude | Izin mengunduh tiap berkas | menunggu pemilik |
 | K8 | Detail bangunan, halaman, jalan, pohon, dan orang di seluruh kota | Claude | K2 | selesai |
-| K9 | Semua menu dan layar mengikuti gaya GTA VI, panduan tampilan untuk kedua agen | Claude | C6, permintaan pemilik | diperiksa |
+| K9 | Semua menu dan layar mengikuti gaya GTA VI, panduan tampilan untuk kedua agen | Claude | C6, permintaan pemilik | selesai |
 | C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
 
 Yang bisa berjalan bersamaan: C0 dan C1 dengan K1, lalu C2 dan C3 dengan K2. Memperluas peta belum boleh dikerjakan siapa pun; syaratnya ada di `docs/ROADMAP.md`.
@@ -91,6 +91,7 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 23 Desember 2026, C2, C3, C6, dan K9, Claude: digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`.
 - 23 Desember 2026, K9, Claude: pemilik menolak menu Karakter yang berkotak dan meminta semua tampilan mengikuti gaya GTA VI. Aturannya kini ada di `docs/PANDUAN-TAMPILAN.md` dan berlaku untuk kedua agen. Cabang `claude/k9-tampilan` berangkat dari `codex/c6-karakter`. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `src/app/globals.css`, `page.tsx`, `kredit/page.tsx`, semua menu di `src/components`, serta `Hud.tsx`, `PlayScreen.tsx`, dan `CityMap.tsx`. Aturan main dan kunci penyimpanan tidak berubah.
   - Kelas `sign`, `button-go`, `button-plain`, `panel`, `segmented`, `wardrobe`, dan `fitting` dihapus. Penggantinya `menu`, `menu-body`, `rows`, `row`, `setting`, dan `choices`.

@@ -3,7 +3,7 @@
 **Tanggal:** 23 Desember 2026
 **Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), dan tampilan bergaya GTA VI di semua menu (K9). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
-**Git:** K1, C0, C1, K2, dan K8 sudah digabung ke `master`. C6 di `codex/c6-karakter` berangkat dari C3 (`170c3bb`) di `codex/c2-layar-c3-dialog`. K9 di `claude/k9-tampilan` berangkat dari C6 (`93ff16a`), jadi cabang itu memuat C2, C3, C6, dan K9. Keempatnya belum digabung. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Git:** semua tugas yang selesai sudah digabung ke `master`: K1, C0, C1, K2, K8, C2, C3, C6, dan K9. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -133,9 +133,8 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 
 ## Langkah berikutnya
 
-1. **Pemilik:** putuskan penggabungan `claude/k9-tampilan` ke `master`. Isinya C2, C3, C6, dan K9, semuanya sudah ditinjau.
-2. **Codex:** cabang berikutnya dibuat dari `master` sesudah penggabungan itu. Baca `docs/PANDUAN-TAMPILAN.md` dahulu.
-3. **Claude:** K3 (warga punya kegiatan) atau K4 (halte, yang membuka C4).
-4. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
+1. **Codex:** belum ada tugas yang siap. C4 menunggu K4, C5 menunggu sumber sejarah, dan C7 menunggu keputusan pemilik. Buat cabang berikutnya dari `master` dan baca `docs/PANDUAN-TAMPILAN.md` dahulu.
+2. **Claude:** K3 (warga punya kegiatan) atau K4 (halte, yang membuka C4).
+3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
 
 Urutan lengkap ada di `docs/PEMBAGIAN-TUGAS.md`, dan alasannya di `docs/ROADMAP.md`.

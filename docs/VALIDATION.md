@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan K2 dan K8 yang sudah ada di `master`, ditambah C2, C3, C6, dan K9 di `claude/k9-tampilan`.
+Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan semua tugas sampai K9 yang sudah ada di `master`.
 
 ## Ringkasan
 
