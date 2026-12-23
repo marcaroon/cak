@@ -1,8 +1,10 @@
 import { partition } from "./cells";
 import type { BuildingData, ChunkData, FlatMesh } from "../geo/mapTypes";
+import { addCompressor, addDish, addPipe, addRebar, addServiceDrops, addSideUnits, addUpperDepth, type Anchor, type Face } from "./facadeDetail";
 import { addFurniture, signUv } from "./furniture";
 import { FACADE, KERB_Y, LIT, MARKING_Y, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
 import { MeshBuilder, WHITE, type MeshArrays, type Rgb } from "./meshBuilder";
+import { addFences } from "./yardProps";
 
 export interface ColliderArrays {
   vertices: Float32Array;
@@ -29,6 +31,8 @@ export interface ChunkGeometry {
   shops: Float32Array;
   /** Posisi gerobak makanan: x, z. */
   vendors: Float32Array;
+  /** Tempat penjual dan pembeli kaki lima: x, z, arah hadap, 1 bila duduk. */
+  posts: Float32Array;
   raised: ColliderArrays;
   walls: ColliderArrays;
   /** x, z, jari-jari, tinggi. */
@@ -46,6 +50,8 @@ const ROOF_TILES: Rgb[] = [[170, 88, 60], [150, 78, 56], [186, 104, 72], [128, 7
 const TANKS: Rgb[] = [[224, 120, 40], [40, 92, 160], [210, 210, 205]];
 const METAL: Rgb = [92, 98, 100];
 const CONCRETE: Rgb = [196, 192, 184];
+const ZINC: Rgb = [216, 213, 207];
+const GUTTER_TINT: Rgb = [172, 174, 174];
 
 /** Bilangan semu-acak 0..1 yang stabil untuk satu gedung. */
 export function pick(seed: number, salt: number): number {
@@ -67,18 +73,23 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     [data.sidewalk, SURFACE.sidewalk, SURFACE_TILE.sidewalk],
     [data.ground, SURFACE.ground, SURFACE_TILE.ground],
     [data.green, SURFACE.grass, SURFACE_TILE.grass],
+    [data.yard, SURFACE.yard, SURFACE_TILE.yard],
   ] as const) {
     addFlat(surfaces, mesh, RAISED_Y, layer, tile);
     raised.addFlat(mesh);
   }
+  addFlat(surfaces, data.tactile, RAISED_Y + 0.008, SURFACE.tactile, SURFACE_TILE.tactile);
   for (const line of data.kerbs) addKerb(surfaces, metres(line));
   for (const line of data.ramps) addRamp(surfaces, raised, metres(line));
   for (const line of data.banks) addParapet(surfaces, walls, metres(line), waterLevel);
 
   const shops: number[] = [];
   const vendors: number[] = [];
+  const posts: number[] = [];
   const occluders: number[] = [];
-  for (const b of data.buildings) addBuilding(buildings, walls, b, shops, occluders);
+  const anchors: Anchor[] = [];
+  for (const b of data.buildings) addBuilding(buildings, walls, b, shops, occluders, anchors);
+  buildings.seed = 0;
   for (const line of data.footbridges) addFootbridge(buildings, walls, metres(line));
   for (const [x, z, heading] of data.signs) addSignPost(buildings, x * CM, z * CM, heading);
 
@@ -93,7 +104,9 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     lamps[classic].push(x * CM, RAISED_Y, z * CM, angle, 1);
     poles.push(x * CM, z * CM, 0.1, 5);
   }
-  addFurniture(buildings, data, poles, shops, vendors);
+  addServiceDrops(buildings, data, anchors);
+  addFurniture(buildings, data, poles, shops, vendors, posts);
+  addFences(buildings, data, (ax, az, bx, bz, height) => walls.add(ax, az, bx, bz, 0, height));
   const surfaceMesh = surfaces.build();
   const buildingMesh = buildings.build();
   return {
@@ -110,6 +123,7 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     signs: data.signs.map(([x, z, heading, name]) => ({ x: x * CM, z: z * CM, heading, name })),
     shops: Float32Array.from(shops),
     vendors: Float32Array.from(vendors),
+    posts: Float32Array.from(posts),
     raised: raised.build(),
     walls: walls.build(),
     poles: Float32Array.from(poles),
@@ -118,7 +132,7 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
 
 /** Semua buffer yang bisa dipindahkan antar thread tanpa disalin. */
 export function transferables(g: ChunkGeometry): ArrayBuffer[] {
-  const arrays: ArrayBufferView[] = [g.raised.vertices, g.raised.indices, g.walls.vertices, g.walls.indices, g.poles, g.shops, g.vendors, g.surfaceCells, g.buildingCells, g.occluders, ...g.trees, ...g.lamps];
+  const arrays: ArrayBufferView[] = [g.raised.vertices, g.raised.indices, g.walls.vertices, g.walls.indices, g.poles, g.shops, g.vendors, g.posts, g.surfaceCells, g.buildingCells, g.occluders, ...g.trees, ...g.lamps];
   for (const m of [g.surfaces, g.buildings]) arrays.push(m.position, m.normal, m.uv, m.tint, m.index);
   if (g.water) arrays.push(g.water.position, g.water.index);
   return arrays.map((a) => a.buffer as ArrayBuffer);
@@ -176,10 +190,14 @@ export function offsetLine(line: Line, distance: number): Line {
 }
 
 const KERB_WIDTH = 0.2;
+/** Tali air beton di antara aspal dan kerb. */
+const GUTTER = 0.34;
 
 function addKerb(mesh: MeshBuilder, line: Line): void {
   const back = offsetLine(line, -KERB_WIDTH);
+  const edge = offsetLine(line, GUTTER);
   let s = 0;
+  let inlet = 4 + (Math.abs(line[0][0] * 7.3 + line[0][1]) % 7);
   for (let i = 0; i + 1 < line.length; i++) {
     const [ax, az] = line[i];
     const [bx, bz] = line[i + 1];
@@ -190,6 +208,18 @@ function addKerb(mesh: MeshBuilder, line: Line): void {
     const nx = -(bz - az) / len;
     const nz = (bx - ax) / len;
     mesh.quad([ax, 0, az], [bx, 0, bz], [bx, KERB_Y, bz], [ax, KERB_Y, az], [nx, 0, nz], [u0, 0, u1, 0.4], WHITE, SURFACE.kerb, [0.7, 1]);
+    const [e0, e1] = [edge[i], edge[i + 1]];
+    if ((e1[0] - e0[0]) * (bx - ax) + (e1[1] - e0[1]) * (bz - az) > 0) {
+      mesh.quad([e0[0], 0.007, e0[1]], [e1[0], 0.007, e1[1]], [bx, 0.007, bz], [ax, 0.007, az], [0, 1, 0], [s / 4, 0, (s + len) / 4, 0.09], GUTTER_TINT, SURFACE.concrete);
+    }
+    // Lubang air di muka kerb setiap beberapa meter.
+    for (; inlet < s + len - 0.4; inlet += 9.5) {
+      const t = inlet - s;
+      if (t < 0.4) continue;
+      const [ix, iz] = [ax + ((bx - ax) / len) * t + nx * 0.004, az + ((bz - az) / len) * t + nz * 0.004];
+      const [ux, uz] = [((bx - ax) / len) * 0.28, ((bz - az) / len) * 0.28];
+      mesh.quad([ix - ux, 0.01, iz - uz], [ix + ux, 0.01, iz + uz], [ix + ux, 0.095, iz + uz], [ix - ux, 0.095, iz - uz], [nx, 0, nz], [0, 0, 0.1, 0.02], [22, 22, 22], SURFACE.concrete);
+    }
     const [cx, cz] = back[i + 1];
     const [dx, dz] = back[i];
     mesh.quad([ax, KERB_Y, az], [bx, KERB_Y, bz], [cx, KERB_Y, cz], [dx, KERB_Y, dz], [0, 1, 0], [u0, 0.4, u1, 0.95], WHITE, SURFACE.kerb);
@@ -301,7 +331,7 @@ const COLLIDER_TOP = 8;
 /** Muka toko yang bagian dalamnya terlihat, jadi menerangi trotoar pada malam hari. */
 const OPEN_FRONTS = new Set<number>([FACADE.shopGlass, FACADE.warung, FACADE.shutterHalf, FACADE.arcade, FACADE.lobby]);
 
-function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops: number[], occluders: number[]): void {
+function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops: number[], occluders: number[], anchors: Anchor[]): void {
   const height = b.h * CM;
   const base = (b.m ?? 0) * CM;
   const landmark = b.s === 5;
@@ -310,6 +340,7 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
   const parapet = pitched ? 0 : b.s === 3 ? 1.2 : 0.55;
   const look = describeFacade(b, eaves);
   const front = new Set(b.f);
+  mesh.seed = b.k;
 
   let start = 0;
   b.r.forEach((count, ring) => {
@@ -324,7 +355,7 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
       if (len < 0.05) continue;
       if (base < 3 && ring === 0) walls.add(bx, bz, ax, az, -0.5, Math.min(height, COLLIDER_TOP));
       if ((!landmark || b.o) && base === 0 && ring === 0 && len > 2 && eaves > 2.5) occluders.push(ax, az, bx, bz, eaves);
-      if (!landmark) addWall(mesh, b, look, { ax, az, bx, bz, len }, base, eaves, parapet, ring === 0 && front.has(i), i, shops);
+      if (!landmark) addWall(mesh, b, look, { ax, az, bx, bz, len }, base, eaves, parapet, ring === 0 && front.has(i), i, shops, anchors);
       else if (base === 0 && ring === 0 && front.has(i) && len > 3) spillLandmark(shops, ax, az, bx, bz, len);
     }
     start += count;
@@ -339,10 +370,11 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
     for (let i = 0; i < b.v.length; i += 2) {
       const x = b.v[i] * CM;
       const z = b.v[i + 1] * CM;
-      mesh.vertex(x, eaves, z, 0, 1, 0, x / 4, z / 4, WHITE, layer);
+      mesh.vertex(x, eaves, z, 0, 1, 0, x / 4, z / 4, metal ? ZINC : WHITE, layer);
     }
     for (let i = 0; i < b.i.length; i += 3) mesh.triangle(v0 + b.i[i], v0 + b.i[i + 1], v0 + b.i[i + 2]);
     addRoofClutter(mesh, b, eaves);
+    if (!base) addRebar(mesh, b, eaves + parapet - 0.02);
   }
 }
 
@@ -363,7 +395,7 @@ interface Edge {
   len: number;
 }
 
-function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base: number, top: number, parapet: number, isFront: boolean, side: number, shops: number[]): void {
+function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base: number, top: number, parapet: number, isFront: boolean, side: number, shops: number[], anchors: Anchor[]): void {
   // Normal luar (dz, -dx); dilihat dari luar, titik B ada di kiri.
   const nx = (e.bz - e.az) / e.len;
   const nz = -(e.bx - e.ax) / e.len;
@@ -378,6 +410,8 @@ function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base
   // Dinding samping ruko biasanya dinding bersama yang polos.
   const plain = tiny || (b.s === 1 && !isFront) || (b.s === 0 && pick(b.k, 20 + side) < 0.35);
   const groundTop = Math.min(top, base + look.groundHeight);
+  const face: Face = { mx: (e.ax + e.bx) / 2, mz: (e.az + e.bz) / 2, tx: (e.ax - e.bx) / e.len, tz: (e.az - e.bz) / e.len, nx, nz, len: e.len };
+  if (!tiny && base < 1 && b.s < 3 && e.len > 3) addPipe(mesh, face, b.k, side, base, top);
 
   if (plain) {
     const u = e.len / 4;
@@ -388,6 +422,7 @@ function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base
     if (windows) {
       strip(0, 1, split, top, [0, 0, Math.max(1, Math.round(e.len / 4.6)), b.l - 1], look.wall, pick(b.k, 41) < 0.5 ? FACADE.windowPlain : FACADE.windowAc, [0.96, 1]);
       strip(0, 1, top, top + parapet, [0, 0, u, parapet / 4], look.wall, FACADE.blank, [0.95, 1]);
+      addSideUnits(mesh, face, b.k, side, split, b.l - 1, (top - split) / (b.l - 1));
     }
     return;
   }
@@ -418,6 +453,7 @@ function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base
   }
   if (parapet) strip(0, 1, top, top + parapet, [0, 0.02, e.len / 4, 0.02 + parapet / 4], isFront && b.s === 1 ? look.accent : look.wall, FACADE.blank, [0.95, 1]);
   if (isFront && e.len > 2.8) {
+    if (base < 1 && b.s < 3) anchors.push([face.mx + face.tx * e.len * 0.4, Math.min(top - 0.35, 5.9), face.mz + face.tz * e.len * 0.4, nx, nz]);
     addRelief(mesh, b, look, e, n, groundTop, top, side);
     if (b.s === 1 || b.s === 2) addShopFront(mesh, b, look, e, n, groundTop, side, shops);
   }
@@ -443,16 +479,14 @@ function addRelief(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, n:
       mesh.box(mx + tx * half * t + n[0] * 0.06, (groundTop + top) / 2, mz + tz * half * t + n[2] * 0.06, tx, tz, 0.16, (top - groundTop) / 2, 0.06, light, FACADE.blank);
     }
   }
-  if (b.s === 4 || look.upper === FACADE.windowAc || look.upper === FACADE.balcony) return;
   const bays = Math.max(1, Math.round(e.len / look.bay));
-  for (let r = 0; r < rows; r++) {
+  const face: Face = { mx, mz, tx, tz, nx: n[0], nz: n[2], len: e.len };
+  if (b.s < 3) addUpperDepth(mesh, b, face, look.upper, look.wall, groundTop, rows, bays, (top - groundTop) / rows, side);
+  if (b.s === 4 || look.upper === FACADE.windowAc || look.upper === FACADE.balcony) return;
+  for (let r = b.s === 1 ? 1 : 0; r < rows; r++) {
     for (let i = 0; i < bays; i++) {
       if (pick(b.k, 200 + r * 13 + i * 3 + side) > 0.2) continue;
-      const t = ((i + 0.86) / bays - 0.5) * e.len;
-      const y = groundTop + ((top - groundTop) * (r + 0.2)) / rows;
-      const [x, z] = [mx + tx * t + n[0] * 0.2, mz + tz * t + n[2] * 0.2];
-      mesh.box(x, y, z, tx, tz, 0.4, 0.27, 0.16, [222, 222, 216], FACADE.metal, true);
-      mesh.box(x + n[0] * 0.165 - tx * 0.1, y, z + n[2] * 0.165 - tz * 0.1, tx, tz, 0.2, 0.2, 0.004, [70, 74, 74], FACADE.metal);
+      addCompressor(mesh, face, ((i + 0.86) / bays - 0.5) * e.len, groundTop + ((top - groundTop) * (r + 0.2)) / rows);
     }
   }
 }
@@ -481,7 +515,8 @@ function addShopFront(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge,
     const t = (i + 0.5) / slots - 0.5;
     const cx = mx + tx * e.len * t + n[0] * 0.16;
     const cz = mz + tz * e.len * t + n[2] * 0.16;
-    const y0 = y + 0.12;
+    // Dinaikkan di atas kanopi pejal, supaya tulisan bawahnya terbaca dari jalan.
+    const y0 = y + (fabric ? 0.12 : 0.34);
     const id = Math.floor(pick(b.k, 50 + i + side * 7) * SIGN_LAYERS * SIGNS_PER_LAYER);
     const v0 = (id % SIGNS_PER_LAYER) / SIGNS_PER_LAYER;
     const w = width / 2;
@@ -607,7 +642,7 @@ function addRoofClutter(mesh: MeshBuilder, b: BuildingData, y: number): void {
     // Antena televisi.
     mesh.cylinder(cx + 1.1, y, y + 3.4, cz, 0.025, 4, METAL, FACADE.metal, false);
     for (let i = 0; i < 4; i++) mesh.box(cx + 1.1, y + 2.6 + i * 0.22, cz, 0, 1, 0.55 - i * 0.09, 0.012, 0.012, METAL, FACADE.metal);
-  }
+  } else addDish(mesh, cx - 1.3, y, cz + 0.4);
   mesh.box(cx, y + 0.5, cz, 1, 0, 0.7, 0.5, 0.7, CONCRETE, FACADE.metal);
   mesh.cylinder(cx, y + 1, y + 2.3, cz, 0.55, 8, choose(TANKS, b.k, 14), FACADE.metal);
 }

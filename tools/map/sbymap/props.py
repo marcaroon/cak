@@ -18,7 +18,7 @@ LAMP_SPACING = 30.0
 KERB_CLEARANCE = 0.75
 SHADE, TABEBUYA, PALM = 0, 1, 2
 # Perabot jalan. Nomornya dipakai juga oleh FURNITURE di src/game/world/layers.ts.
-UTILITY_POLE, CART, BIN, BENCH, PLANTER, SHELTER, STOP_SIGN, NO_PARKING, BILLBOARD, BECAK = range(10)
+UTILITY_POLE, CART, BIN, BENCH, PLANTER, SHELTER, STOP_SIGN, NO_PARKING, BILLBOARD, BECAK, TENT, POTS, CRATES, LAUNDRY, FLAG, BANNER, GATEWAY, BANANA, WEEDS = range(19)
 POLE_SPACING = 36.0
 MAX_WIRE = 58.0
 
@@ -77,7 +77,7 @@ def build_props(osm: OsmData, roads: list[Road], sidewalk: BaseGeometry, asphalt
                 h = stable_hash(f"t{x:.1f},{z:.1f}")
                 if h > 0.86 or not usable(x, z, 1.3) or not free(x, z, 4):
                     continue
-                kind = TABEBUYA if stable_hash(r.name) < 0.45 and h < 0.5 else SHADE
+                kind = TABEBUYA if stable_hash(r.name) < 0.45 and h < 0.34 else SHADE
                 if maj and math.hypot(x - maj[0], z - maj[1]) < 100:
                     kind = PALM
                 trees.append([round(x, 2), round(z, 2), round(0.8 + h * 0.55, 2), kind])

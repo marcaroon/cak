@@ -1,10 +1,15 @@
 import * as THREE from "three";
 import type { CityLight } from "./CityLight";
 import { FACADE, LIT, SURFACE } from "./layers";
-import { createFacadeTexture, createFoliageTexture, createStreetSignAtlas, createSurfaceTexture, type StreetSignAtlas } from "./textures";
+import { createFacadeTexture } from "./facadeTextures";
+import { createNoiseTexture } from "./pen";
+import { createFoliageTexture, createStreetSignAtlas, createSurfaceTexture, type StreetSignAtlas } from "./textures";
 
 const VERTEX_HEAD = /* glsl */ `
 attribute vec4 tint;
+attribute float seed;
+flat varying vec3 vFace;
+flat varying float vSeed;
 varying vec2 vLayerUv;
 varying vec3 vTint;
 varying vec3 vSurfacePos;
@@ -14,6 +19,8 @@ flat varying float vOpen;
 
 const VERTEX_BODY = /* glsl */ `
 vLayerUv = uv;
+vFace = normal;
+vSeed = seed;
 vTint = pow(tint.rgb, vec3(2.2));
 vLayer = floor(tint.a * 255.0 + 0.5);
 vOpen = step(${LIT}.0, vLayer);
@@ -23,6 +30,9 @@ vSurfacePos = (modelMatrix * vec4(position, 1.0)).xyz;
 
 const FRAGMENT_HEAD = /* glsl */ `
 uniform sampler2DArray uLayers;
+uniform sampler2D uNoise;
+flat varying vec3 vFace;
+flat varying float vSeed;
 varying vec2 vLayerUv;
 varying vec3 vTint;
 varying vec3 vSurfacePos;
@@ -34,12 +44,30 @@ float valueNoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
 }
+// Relief semu dari terang-gelap tekstur, supaya nat, bilah, dan kusen menangkap cahaya miring.
+vec3 bumped(vec3 normal, float height, float amount) {
+  vec3 sx = dFdx(vSurfacePos), sy = dFdy(vSurfacePos);
+  vec3 up = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+  vec3 r1 = cross(sy, up), r2 = cross(up, sx);
+  float det = dot(sx, r1);
+  vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
+  return normalize((viewMatrix * vec4(normalize(abs(det) * up - slope * amount), 0.0)).xyz);
+}
 `;
 
 const SURFACE_COLOR = /* glsl */ `
 vec4 texel = texture(uLayers, vec3(vLayerUv, vLayer));
-float macro = valueNoise(vSurfacePos.xz * 0.055) * 0.6 + valueNoise(vSurfacePos.xz * 0.31) * 0.4;
-diffuseColor.rgb = texel.rgb * vTint * mix(0.8, 1.16, macro);
+float eyeFar = length(vViewPosition);
+vec4 wide = texture(uNoise, vSurfacePos.xz / 74.0);
+vec4 mid = texture(uNoise, vSurfacePos.zx / 13.0 + 0.37);
+float macro = wide.r * 0.6 + mid.g * 0.4;
+// Butiran halus di dekat kamera, tempat satu ubin tekstur terlalu kasar.
+float closeUp = 1.0 - smoothstep(5.0, 26.0, eyeFar);
+if (closeUp > 0.01) {
+  vec4 fine = texture(uNoise, vSurfacePos.xz * 1.7);
+  texel.rgb *= 1.0 + (fine.b - 0.5) * 0.5 * closeUp;
+}
+diffuseColor.rgb = texel.rgb * vTint * mix(0.74, 1.2, macro);
 if (vLayer == ${SURFACE.asphalt}.0) {
   // Tambalan galian dan tutup lubang got, disebar acak tanpa pengulangan ubin.
   vec2 plot = floor(vSurfacePos.xz / 13.0);
@@ -52,11 +80,33 @@ if (vLayer == ${SURFACE.asphalt}.0) {
   float patched = step(lot, 0.42) * smoothstep(0.0, 0.03, min(inset.x, inset.y));
   float seam = step(lot, 0.42) * smoothstep(0.07, 0.0, abs(min(inset.x, inset.y))) * step(-0.07, min(inset.x, inset.y));
   diffuseColor.rgb *= mix(1.0, 0.74, patched) * (1.0 - 0.35 * seam);
+  // Retak menjalar di bagian yang tua, dan noda oli serta debu yang mengumpul.
+  float worn = smoothstep(0.5, 0.66, wide.g);
+  float vein = abs(mid.r - 0.5) + abs(texture(uNoise, vSurfacePos.xz / 4.1).a - 0.5) * 0.35;
+  diffuseColor.rgb *= 1.0 - 0.55 * worn * (1.0 - patched) * smoothstep(0.022, 0.004, vein) * (1.0 - smoothstep(18.0, 60.0, eyeFar));
+  diffuseColor.rgb *= 1.0 - 0.17 * smoothstep(0.62, 0.8, mid.a);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.175, 0.14), 0.22 * smoothstep(0.52, 0.8, wide.a));
   float lid = length(q);
   if (lot > 0.88 && lid < 0.42) {
     float bars = step(0.5, fract((q.x + q.y) * 9.0)) * step(0.5, fract((q.x - q.y) * 9.0));
     diffuseColor.rgb = lid > 0.36 ? vec3(0.028) : mix(vec3(0.075, 0.068, 0.06), vec3(0.03), bars);
   }
+} else if (vLayer == ${SURFACE.ground}.0) {
+  // Halaman kota: tanah padat, bekas lantai semen, dan rumput liar di sela-selanya.
+  float ragged = (mid.b - 0.5) * 0.16;
+  vec3 slab = texture(uLayers, vec3(vSurfacePos.xz / 4.0, ${SURFACE.concrete}.0)).rgb * mix(0.62, 0.95, mid.g);
+  float paved = smoothstep(0.47, 0.5, wide.b * 0.35 + wide.r * 0.65 + ragged);
+  diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.8, 0.74, 0.66), slab, paved);
+  vec3 weed = texture(uLayers, vec3(vSurfacePos.xz / 3.0, ${SURFACE.grass}.0)).rgb * mix(0.45, 0.8, mid.r);
+  weed = mix(vec3(dot(weed, vec3(0.3, 0.6, 0.1))), weed, 0.72);
+  float tuft = smoothstep(0.55, 0.62, mid.a * 0.6 + wide.g * 0.4 + ragged) * (1.0 - paved * 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, weed, tuft);
+  diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.03, 0.0, abs(paved - 0.5) - 0.4) * paved;
+} else if (vLayer == ${SURFACE.yard}.0 || vLayer == ${SURFACE.sidewalk}.0 || vLayer == ${SURFACE.paving}.0) {
+  // Lumut dan noda di sela ubin, ubin yang pernah diganti, serta tetesan oli.
+  float grubby = smoothstep(0.5, 0.75, mid.r * 0.6 + wide.a * 0.4);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.66, 0.58), grubby * 0.75);
+  diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.66, 0.74, mid.a);
 }
 // Aspal basah: lebih gelap, dengan genangan di cekungan yang memantulkan langit.
 float wetUp = uWet * smoothstep(0.6, 0.95, dot(normalize(vNormal), viewMatrix[1].xyz));
@@ -86,14 +136,7 @@ const SURFACE_NORMAL = /* glsl */ `
   // Butiran aspal dan nat ubin ikut menangkap cahaya miring di dekat kamera.
   float grainFade = (1.0 - smoothstep(4.0, 20.0, length(vViewPosition))) * (1.0 - 0.8 * wetUp);
   if (grainFade > 0.01) {
-    float height = texel.r + texel.g;
-    vec3 sx = dFdx(vSurfacePos), sy = dFdy(vSurfacePos);
-    vec3 up = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
-    vec3 r1 = cross(sy, up), r2 = cross(up, sx);
-    float det = dot(sx, r1);
-    vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
-    vec3 bent = normalize(abs(det) * up - slope * 0.012 * grainFade);
-    normal = normalize((viewMatrix * vec4(bent, 0.0)).xyz);
+    normal = bumped(normal, texel.r + texel.g, 0.012 * grainFade);
   }
 }
 if (uRain * wetUp > 0.01) {
@@ -117,58 +160,147 @@ if (uNight * wetUp > 0.002) {
 reflectedLight.indirectSpecular *= mix(1.0, 0.5, wetUp);
 `;
 
+/**
+ * Ruangan semu di balik kaca: sinar pandang diteruskan ke dalam kotak di belakang
+ * dinding, lalu diwarnai dengan gambar isi ruangan. Tidak ada geometri tambahan.
+ */
+const ROOM = /* glsl */ `
+vec4 roomAt(vec2 cell, vec3 ray, vec3 size, float kind, float lod) {
+  vec3 d = ray / size;
+  d.xy += vec2(d.x < 0.0 ? -1e-4 : 1e-4, d.y < 0.0 ? -1e-4 : 1e-4);
+  vec3 reach = vec3((step(0.0, d.xy) - cell) / d.xy, 1.0 / max(d.z, 1e-3));
+  float t = min(reach.z, min(reach.x, reach.y));
+  vec3 at = vec3(cell, 0.0) + d * t;
+  vec3 c;
+  if (t == reach.z) c = textureLod(uLayers, vec3(at.xy, ${FACADE.inside}.0 + kind), lod).rgb;
+  else if (t == reach.x) c = textureLod(uLayers, vec3(at.z * 0.96 + 0.02, at.y, ${FACADE.inside}.0 + kind), lod).rgb * 0.82;
+  else if (d.y < 0.0) c = vec3(0.36, 0.31, 0.25) * (0.8 + 0.2 * step(0.04, fract(at.x * 8.0)) * step(0.04, fract(at.z * 8.0)));
+  else c = mix(vec3(0.62, 0.6, 0.55), vec3(1.6, 1.5, 1.3), step(abs(at.x - 0.5), 0.17) * step(abs(at.z - 0.5), 0.035));
+  return vec4(c, at.z);
+}
+`;
+
 const FACADE_COLOR = /* glsl */ `
 vec4 texel = texture(uLayers, vec3(vLayerUv, vLayer));
+vec2 spread = fwidth(vLayerUv);
 float paint = clamp(texel.a * 2.0 - 1.0, 0.0, 1.0);
 float glass = clamp(1.0 - texel.a * 2.0, 0.0, 1.0);
-float pane = hash21(floor(vLayerUv) + floor(vSurfacePos.xz * 0.02) * 7.0);
-vec3 glassColor = texel.rgb * mix(0.55, 1.5, pane);
-glassColor = mix(glassColor, vec3(0.34, 0.31, 0.25), step(0.74, pane) * 0.55);
-diffuseColor.rgb = mix(texel.rgb, glassColor, glass) * mix(vec3(1.0), vTint, paint);
-// Kusam tipis yang tidak berulang per ubin, lebih pekat di dekat atap.
-float grime = valueNoise(vec2(dot(vSurfacePos.xz, vec2(0.7, 0.7)), vSurfacePos.y * 0.35)) * 0.6 + valueNoise(vSurfacePos.xz * 0.9 + vSurfacePos.y * vec2(0.15, 0.1)) * 0.4;
-diffuseColor.rgb *= mix(0.87, 1.05, grime);
+vec3 toEye = cameraPosition - vSurfacePos;
+float eyeFar = length(toEye);
+bool upright = abs(vFace.y) < 0.3;
+// Arah kanan bila dinding dilihat dari luar.
+vec2 rightward = vec2(vFace.z, -vFace.x);
+float along = dot(vSurfacePos.xz, rightward);
+vec3 plain = texel.rgb * mix(vec3(1.0), vTint, paint);
+bool airy = vLayer == ${FACADE.warung}.0 || vLayer == ${FACADE.shutterHalf}.0 || vLayer == ${FACADE.arcade}.0 || vLayer == ${FACADE.garage}.0;
+float glazed = airy ? 0.0 : glass;
+vec3 room = vec3(0.0);
+float roomDepth = 0.5;
+vec2 cellId = floor(vLayerUv) + floor(vSeed * 97.0);
+float habit = hash21(cellId + 2.7);
+if (glass > 0.02 && upright && vLayer < ${FACADE.metal}.0) {
+  bool office = vLayer == ${FACADE.lobby}.0 || vLayer == ${FACADE.strip}.0 || vLayer == ${FACADE.curtain}.0 || vLayer == ${FACADE.mallPanel}.0;
+  bool shop = airy || vLayer == ${FACADE.shopGlass}.0;
+  float kind = office ? 4.0
+    : vLayer == ${FACADE.warung}.0 ? (habit < 0.6 ? 0.0 : 1.0)
+    : vLayer == ${FACADE.shutterHalf}.0 ? (habit < 0.5 ? 5.0 : 0.0)
+    : vLayer == ${FACADE.shopGlass}.0 ? (habit < 0.65 ? 2.0 : 0.0)
+    : vLayer == ${FACADE.arcade}.0 ? (habit < 0.5 ? 1.0 : 2.0)
+    : vLayer == ${FACADE.garage}.0 ? 5.0 : 3.0;
+  vec3 size = shop ? vec3(4.0, 3.6, 4.4) : office ? vec3(3.6, 3.6, 5.0) : vec3(3.3, 3.2, 3.4);
+  vec2 cell = fract(vLayerUv);
+  // Jauh dari kamera ruangan tinggal beberapa piksel, jadi cukup warnanya.
+  float nearby = 1.0 - smoothstep(55.0, 80.0, eyeFar);
+  room = vec3(0.3, 0.28, 0.25) * (0.7 + 0.6 * habit);
+  if (nearby > 0.0) {
+    vec3 ray = vec3(-dot(toEye.xz, rightward), -toEye.y, dot(toEye, vFace)) / eyeFar;
+    vec4 seen = roomAt(cell, ray, size, kind, log2(max(1.0, max(spread.x, spread.y) * 512.0)));
+    room = mix(room, seen.rgb, nearby);
+    roomDepth = mix(0.5, seen.a, nearby);
+  }
+  if (kind == 3.0) {
+    // Tirai: sebagian terbuka, sebagian tersibak, sebagian tertutup rapat.
+    float slit = habit < 0.3 ? 1.0 : habit < 0.72 ? 0.05 + 0.2 * fract(habit * 9.0) : 0.0;
+    float drape = step(slit, abs(cell.x - 0.5)) * step(0.0, 0.99 - slit);
+    float tone = fract(habit * 17.0);
+    vec3 cloth = tone < 0.4 ? vec3(0.8, 0.74, 0.6) : tone < 0.6 ? vec3(0.42, 0.52, 0.44) : tone < 0.78 ? vec3(0.62, 0.32, 0.27) : vec3(0.68, 0.72, 0.74);
+    float folds = 0.8 + 0.2 * sin(cell.x * 95.0) * (1.0 - smoothstep(14.0, 40.0, eyeFar));
+    room = mix(room, cloth * folds, drape);
+    roomDepth = mix(roomDepth, 0.0, drape);
+  } else if (office && vLayer != ${FACADE.lobby}.0) {
+    float blind = step(0.86 - 0.5 * step(0.35, habit) * fract(habit * 7.0), cell.y);
+    room = mix(room, vec3(0.66, 0.65, 0.6) * (0.86 + 0.14 * step(0.5, fract(cell.y * 60.0))), blind);
+    roomDepth = mix(roomDepth, 0.0, blind);
+  }
+}
+// Cuaca tropis: lelehan hujan, lembap di kaki tembok, dan plester yang lepas dari batanya.
+if (upright) {
+  vec4 patchy = texture(uNoise, vec2(along, vSurfacePos.y) / 23.0 + vSeed);
+  vec4 runs = texture(uNoise, vec2(along / 3.1, vSurfacePos.y / 38.0) + vSeed * 3.0);
+  float age = 0.35 + 0.65 * fract(vSeed * 13.0);
+  float exposed = vLayer < ${FACADE.metal}.0 || vLayer == ${FACADE.brick}.0 ? 1.0 : 0.25;
+  float runoff = smoothstep(0.5, 0.74, runs.g) * smoothstep(0.34, 0.62, patchy.r);
+  float damp = smoothstep(1.5, 0.1, vSurfacePos.y - 0.45 * patchy.b) * smoothstep(0.3, 0.6, patchy.g);
+  plain *= mix(vec3(1.0), vec3(0.56, 0.54, 0.48), runoff * age * 0.62 * exposed);
+  plain *= mix(vec3(1.0), vec3(0.5, 0.52, 0.42), damp * 0.72 * exposed);
+  plain *= mix(0.86, 1.07, patchy.a);
+  if (vLayer == ${FACADE.blank}.0 && paint > 0.5) {
+    float bare = smoothstep(0.0, 0.02, patchy.r + (texture(uNoise, vec2(along, vSurfacePos.y) / 5.0).b - 0.5) * 0.22 - mix(0.82, 0.69, age)) * step(0.45, age);
+    vec3 brick = texture(uLayers, vec3(along / 2.0, vSurfacePos.y / 2.0, ${FACADE.brick}.0)).rgb;
+    plain = mix(plain, mix(brick, vec3(0.3, 0.25, 0.2), 0.3) * 0.95, bare);
+  }
+} else if (vFace.y > 0.0) {
+  // Atap: lumut dan genteng yang menghitam.
+  vec4 moss = texture(uNoise, vSurfacePos.xz / 17.0 + vSeed);
+  plain *= mix(vec3(0.62, 0.64, 0.55), vec3(1.08), smoothstep(0.32, 0.6, moss.r * 0.7 + moss.b * 0.3));
+}
+vec3 indoors = room * (airy ? mix(0.6, 0.2, roomDepth) : mix(0.62, 0.2, sqrt(roomDepth)));
+diffuseColor.rgb = mix(plain, indoors, glass);
+`;
+
+/** Kaca memantul licin; dinding dan bilah pintu menangkap cahaya miring di dekat kamera. */
+const FACADE_NORMAL = /* glsl */ `
+#include <normal_fragment_maps>
+{
+  float relief = 1.0 - smoothstep(6.0, 30.0, eyeFar);
+  if (relief > 0.01) normal = mix(bumped(normal, dot(texel.rgb, vec3(0.5)) * (1.0 - glass), 0.022 * relief), normal, glazed);
+}
 `;
 
 /** Malam: jendela menyala acak, isi toko yang buka terlihat, dan papan nama berpendar. */
 const FACADE_GLOW = /* glsl */ `
 #include <emissivemap_fragment>
 if (uNight > 0.002) {
-  float fine = vLayer == ${FACADE.curtain}.0 || vLayer == ${FACADE.strip}.0 ? 3.0 : 1.0;
-  vec2 cell = floor(vLayerUv * fine) + floor(vSurfacePos.xz * 0.02) * 7.0;
-  float chance = hash21(cell + 3.7);
-  float kind = hash21(cell * 1.7 + 9.1);
-  vec3 bulb = kind < 0.6 ? vec3(1.0, 0.66, 0.34) : kind < 0.84 ? vec3(1.0, 0.86, 0.66) : vec3(0.74, 0.9, 1.0);
-  // Ruang di balik kaca: plafon terang, siluet perabot di bawah.
-  vec2 inside = fract(vLayerUv);
-  float shelf = 0.14 + 0.34 * hash21(vec2(floor(vLayerUv.x * 6.0) + chance * 40.0, floor(vLayerUv.y)));
-  float room = mix(0.3, 1.0, smoothstep(shelf - 0.02, shelf + 0.02, inside.y)) * mix(0.5, 1.1, inside.y) * (0.75 + 0.25 * valueNoise(vLayerUv * vec2(9.0, 5.0) + chance * 40.0));
-  if (vLayer >= ${FACADE.sign}.0) totalEmissiveRadiance += texel.rgb * vOpen * uNight * 0.95;
-  else if (vOpen > 0.5) totalEmissiveRadiance += (texel.rgb * (1.0 - paint) * 1.9 + bulb * glass * room * 0.42) * vec3(1.0, 0.88, 0.7) * uNight;
-  else totalEmissiveRadiance += bulb * glass * room * step(1.0 - uLit, chance) * (0.3 + 0.7 * fract(chance * 17.0)) * uNight * 0.62;
+  float chance = hash21(cellId * 1.3 + 3.7);
+  float mood = hash21(cellId * 1.7 + 9.1);
+  vec3 bulb = mood < 0.6 ? vec3(1.0, 0.66, 0.34) : mood < 0.84 ? vec3(1.0, 0.86, 0.66) : vec3(0.74, 0.9, 1.0);
+  if (vLayer >= ${FACADE.sign}.0 && vLayer < ${FACADE.brick}.0 || vLayer >= ${FACADE.banner}.0) totalEmissiveRadiance += texel.rgb * vOpen * uNight * 0.95;
+  else if (vOpen > 0.5) totalEmissiveRadiance += mix(texel.rgb * (1.0 - paint) * 0.8, room * bulb * mix(1.5, 1.0, roomDepth), glass) * vec3(1.0, 0.9, 0.74) * uNight;
+  else totalEmissiveRadiance += room * bulb * glass * step(1.0 - uLit, chance) * (0.3 + 0.7 * fract(chance * 17.0)) * uNight * 1.1;
 }
 `;
 
 /** Material standar yang mengambil warna dari texture array berdasarkan atribut `tint`. */
-function layeredMaterial(kind: "surface" | "facade", map: THREE.DataArrayTexture): THREE.MeshStandardMaterial {
+function layeredMaterial(kind: "surface" | "facade", map: THREE.DataArrayTexture, noise: THREE.Texture): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uLayers = { value: map };
+    shader.uniforms.uNoise = { value: noise };
     shader.vertexShader = (VERTEX_HEAD + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX_BODY}`);
     if (kind === "surface") {
       // Marka sedikit didekatkan ke kamera agar tidak berkedip dengan aspal di kejauhan.
       shader.vertexShader = shader.vertexShader.replace(
         "#include <project_vertex>",
-        `#include <project_vertex>\nif (vLayer == ${SURFACE.marking}.0) gl_Position.z -= 4e-6 * gl_Position.w;`,
+        `#include <project_vertex>\nif (vLayer == ${SURFACE.marking}.0 || vLayer == ${SURFACE.tactile}.0) gl_Position.z -= 4e-6 * gl_Position.w;\nelse if (vLayer == ${SURFACE.concrete}.0 && position.y < 0.02) gl_Position.z -= 2e-6 * gl_Position.w;`,
       );
     }
-    shader.fragmentShader = (FRAGMENT_HEAD + (kind === "surface" ? RIPPLE : "") + shader.fragmentShader)
-      .replace("#include <normal_fragment_maps>", kind === "surface" ? SURFACE_NORMAL : "#include <normal_fragment_maps>")
+    shader.fragmentShader = (FRAGMENT_HEAD + (kind === "surface" ? RIPPLE : ROOM) + shader.fragmentShader)
+      .replace("#include <normal_fragment_maps>", kind === "surface" ? SURFACE_NORMAL : FACADE_NORMAL)
       .replace("#include <lights_fragment_end>", kind === "surface" ? SURFACE_SHINE : "#include <lights_fragment_end>")
       .replace("#include <emissivemap_fragment>", kind === "facade" ? FACADE_GLOW : "#include <emissivemap_fragment>")
       .replace("#include <map_fragment>", kind === "surface" ? SURFACE_COLOR : FACADE_COLOR)
-      .replace("#include <roughnessmap_fragment>", `float roughnessFactor = ${kind === "surface" ? "mix(texel.a, mix(0.42, 0.045, puddle), wetUp * soft)" : "mix(0.86, 0.14, glass)"};`)
-      .replace("#include <metalnessmap_fragment>", `float metalnessFactor = ${kind === "surface" ? "0.0" : "glass * 0.35"};`);
+      .replace("#include <roughnessmap_fragment>", `float roughnessFactor = ${kind === "surface" ? "mix(texel.a, mix(0.42, 0.045, puddle), wetUp * soft)" : "mix(0.86, 0.1, glazed)"};`)
+      .replace("#include <metalnessmap_fragment>", `float metalnessFactor = ${kind === "surface" ? "0.0" : "glazed * 0.1"};`);
   };
   material.customProgramCacheKey = () => `layered-${kind}`;
   return material;
@@ -232,14 +364,16 @@ export interface WorldMaterials {
   dispose(): void;
 }
 
-export function createWorldMaterials(streetNames: string[], anisotropy: number, city: CityLight): WorldMaterials {
+/** `sharp` memakai tekstur dinding 512 px; tanpa itu 256 px untuk perangkat lemah. */
+export function createWorldMaterials(streetNames: string[], anisotropy: number, city: CityLight, sharp = true): WorldMaterials {
   const time = { value: 0 };
   const surfaceMap = createSurfaceTexture(anisotropy);
-  const facadeMap = createFacadeTexture(anisotropy);
+  const facadeMap = createFacadeTexture(anisotropy, sharp ? 512 : 256);
+  const noise = createNoiseTexture();
   const signs = createStreetSignAtlas(streetNames, anisotropy);
   const materials = {
-    surface: layeredMaterial("surface", surfaceMap),
-    facade: layeredMaterial("facade", facadeMap),
+    surface: layeredMaterial("surface", surfaceMap, noise),
+    facade: layeredMaterial("facade", facadeMap, noise),
     water: waterMaterial(time),
     trees: [foliageMaterial("shade", time), foliageMaterial("tabebuya", time), foliageMaterial("palm", time)],
     lamp: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }),
@@ -252,7 +386,7 @@ export function createWorldMaterials(streetNames: string[], anisotropy: number, 
     time,
     dispose() {
       for (const m of [materials.surface, materials.facade, materials.water, materials.lamp, materials.street, ...materials.trees]) m.dispose();
-      for (const t of [surfaceMap, facadeMap, signs.texture, ...materials.trees.map((m) => m.map)]) t?.dispose();
+      for (const t of [surfaceMap, facadeMap, noise, signs.texture, ...materials.trees.map((m) => m.map)]) t?.dispose();
     },
   };
 }

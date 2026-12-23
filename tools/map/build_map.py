@@ -25,7 +25,7 @@ from shapely.geometry import Polygon  # noqa: E402
 from shapely.ops import unary_union  # noqa: E402
 
 from sbymap import buildings as bld  # noqa: E402
-from sbymap import export, markings, osm, props, roads, routes, surfaces, traffic  # noqa: E402
+from sbymap import export, markings, osm, props, roads, routes, surfaces, traffic, yards  # noqa: E402
 from sbymap.projection import LocalProjection  # noqa: E402
 
 ROOT = HERE.parent.parent
@@ -58,13 +58,20 @@ def main() -> None:
     marks = markings.build_markings(data, all_roads, surf.asphalt, surf.junctions, area, _stop_lines(graph, signals))
     centers = {b.landmark: (b.ring.centroid.x, b.ring.centroid.y) for b in built if b.landmark}
     furniture = props.build_props(data, all_roads, surf.sidewalk, surf.asphalt, surf.junctions, [b.ring for b in built], centers, boundary)
+    occupied = [(i[0], i[1]) for key in ("trees", "lamps", "signs", "furniture") for i in furniture[key]] + [(p[1], p[2]) for p in furniture["parked"]]
+    forecourt = yards.pave_forecourts(surf, built)
+    tactile = yards.guiding_path(all_roads, surf, occupied, [b.ring for b in built])
+    plots = yards.build_yards(all_roads, surf, built, boundary, occupied)
+    for key in ("furniture", "trees", "parked"):
+        furniture[key] += getattr(plots, key)
+    log(f"Halaman: {forecourt.area:.0f} m2 pelataran, {len(plots.fences)} ruas pagar, {len(plots.furniture)} isi halaman, {len(plots.trees)} pohon, {len(plots.parked)} motor, {tactile.area / 0.3:.0f} m ubin pemandu")
     bridges = props.footbridges(data, area)
     log(f"Properti: {len(furniture['trees'])} pohon, {len(furniture['lamps'])} lampu, {len(furniture['signs'])} papan nama, {len(bridges)} JPO, {len(furniture['furniture'])} perabot, {len(furniture['wires'])} bentang kabel, {len(furniture['parked'])} kendaraan parkir")
     places = traffic.build_places(data, graph, boundary)
     log(f"Lalu lintas: {len(signals['junctions'])} simpang berlampu, {len(signals['heads'])} pendekatan, {len(places)} tempat bernama")
 
     size = cfg["chunkSize"]
-    chunks = export.build_chunks(area, size, surf, marks, built, furniture, bridges)
+    chunks = export.build_chunks(area, size, surf, marks, built, furniture, bridges, forecourt, tactile, plots.fences)
     route_list = []
     for spec in cfg["routes"]:
         pts = [tuple(map(float, proj.to_local(lon, lat))) for lon, lat in spec["waypoints"]]

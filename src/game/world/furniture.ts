@@ -1,13 +1,16 @@
 import type { ChunkData } from "../geo/mapTypes";
 import { AD_LAYERS, FACADE, FURNITURE, LIT, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER } from "./layers";
 import { WHITE, type MeshBuilder, type Rgb } from "./meshBuilder";
+import { addCable } from "./facadeDetail";
+import { Stand } from "./Stand";
+import { addYardItem } from "./yardProps";
 
 const CM = 0.01;
 const STEEL: Rgb = [128, 134, 136];
 const DARK: Rgb = [38, 40, 42];
 const CONCRETE: Rgb = [188, 184, 176];
 const WOOD: Rgb = [134, 88, 52];
-const LEAF: Rgb = [70, 104, 46];
+const LEAF: Rgb = [128, 164, 84];
 const CART_COLORS: Rgb[] = [[36, 96, 158], [186, 52, 40], [40, 122, 82], [226, 168, 44], [218, 214, 202]];
 const TARPS: Rgb[] = [[34, 92, 168], [214, 92, 36], [32, 128, 96], [200, 44, 52]];
 const STOOLS: Rgb[] = [[204, 44, 40], [36, 92, 180], [36, 140, 84]];
@@ -17,85 +20,6 @@ const pick = (seed: number, salt: number) => {
   return v - Math.floor(v);
 };
 const choose = <T,>(list: readonly T[], seed: number, salt: number): T => list[Math.floor(pick(seed, salt) * list.length)];
-
-/**
- * Bingkai lokal satu benda: `f` mengarah ke jalan, `s` menyusuri trotoar.
- * Semua ukuran dalam meter dari permukaan trotoar.
- */
-class Stand {
-  readonly fx: number;
-  readonly fz: number;
-
-  constructor(readonly mesh: MeshBuilder, readonly x: number, readonly z: number, angle: number, readonly y = RAISED_Y) {
-    this.fx = Math.cos(angle);
-    this.fz = Math.sin(angle);
-  }
-
-  at(f: number, y: number, s: number): [number, number, number] {
-    return [this.x + this.fx * f - this.fz * s, this.y + y, this.z + this.fz * f + this.fx * s];
-  }
-
-  /** Balok dengan setengah ukuran (depan, tinggi, samping). */
-  box(f: number, y: number, s: number, hf: number, hy: number, hs: number, color: Rgb, layer: number = FACADE.metal): void {
-    const [x, cy, z] = this.at(f, y, s);
-    this.mesh.box(x, cy, z, this.fx, this.fz, hf, hy, hs, color, layer, y - hy > 0.25);
-  }
-
-  post(f: number, s: number, y0: number, y1: number, r: number, color: Rgb, sides = 6): void {
-    const [x, , z] = this.at(f, 0, s);
-    this.mesh.cylinder(x, this.y + y0, this.y + y1, z, r, sides, color, FACADE.metal);
-  }
-
-  /** Bidang dua sisi; titik sudut (f, y, s) berurutan melingkar. */
-  sheet(points: [number, number, number][], color: Rgb, layer: number = FACADE.metal, uv: [number, number, number, number] = [0, 0, 0.5, 0.5], back = true): void {
-    const p = points.map((q) => this.at(...q)) as [number, number, number][];
-    const u = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]];
-    const v = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const len = Math.hypot(n[0], n[1], n[2]) || 1;
-    const normal = [n[0] / len, n[1] / len, n[2] / len] as const;
-    this.mesh.quad(p[0], p[1], p[2], p[3], normal, uv, color, layer);
-    if (back) this.mesh.quad(p[1], p[0], p[3], p[2], [-normal[0], -normal[1], -normal[2]], uv, color, layer);
-  }
-
-  /** Roda pipih yang menggelinding searah `f` (`along`) atau searah `s`. */
-  wheel(f: number, s: number, r: number, along = true): void {
-    const sides = 10;
-    const rim = (a: number, k: number, w: number): [number, number, number] => (along ? [f + Math.cos(a) * r * k, r + Math.sin(a) * r * k, s + w] : [f + w, r + Math.sin(a) * r * k, s + Math.cos(a) * r * k]);
-    for (let i = 0; i < sides; i++) {
-      const [a, b] = [(i / sides) * 6.2832, ((i + 1) / sides) * 6.2832];
-      this.sheet([rim(a, 1, 0), rim(b, 1, 0), rim(b, 0.84, 0), rim(a, 0.84, 0)], DARK);
-      this.sheet([rim(a, 1, -0.025), rim(b, 1, -0.025), rim(b, 1, 0.025), rim(a, 1, 0.025)], DARK, FACADE.metal, undefined, false);
-      if (i % 2 === 0) this.sheet([rim(a, 0.84, 0), rim(a + 0.05, 0.84, 0), rim(a + 0.3, 0.06, 0), rim(a, 0.06, 0)], STEEL);
-    }
-  }
-
-  /** Semak atau buah: bola bersudut kasar. */
-  blob(f: number, y: number, s: number, r: number, color: Rgb, squash = 0.8): void {
-    const { mesh } = this;
-    const base = mesh.vertexCount;
-    const rows = 4;
-    const sides = 7;
-    for (let j = 0; j <= rows; j++) {
-      const e = (j / rows - 0.5) * Math.PI;
-      for (let i = 0; i <= sides; i++) {
-        const a = (i / sides) * Math.PI * 2;
-        const [nf, ny, ns] = [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)];
-        // Kedua kutub harus satu titik agar kulitnya tertutup.
-        const wobble = j === 0 || j === rows ? r : r * (0.88 + 0.24 * pick(i % sides, j + r));
-        const [x, py, z] = this.at(f + nf * wobble, y + ny * wobble * squash, s + ns * wobble);
-        mesh.vertex(x, py, z, this.fx * nf - this.fz * ns, ny, this.fz * nf + this.fx * ns, 0.5, 0.5, color, FACADE.metal, 0.62 + 0.38 * (j / rows));
-      }
-    }
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < sides; i++) {
-        const k = base + j * (sides + 1) + i;
-        mesh.triangle(k, k + sides + 1, k + 1);
-        mesh.triangle(k + 1, k + sides + 1, k + sides + 2);
-      }
-    }
-  }
-}
 
 /** UV satu papan nama toko. */
 export function signUv(id: number): { layer: number; uv: [number, number, number, number] } {
@@ -110,6 +34,13 @@ function utilityPole(p: Stand, seed: number): void {
   p.box(0, 8.1, 0, 0.05, 0.05, 0.85, STEEL);
   for (const s of [-0.72, 0, 0.72]) p.post(0, s, 8.15, 8.33, 0.045, [150, 92, 60], 5);
   p.box(0.02, 6.35, 0, 0.07, 0.16, 0.16, DARK);
+  // Gulungan sisa kabel internet yang digantung begitu saja di tiang.
+  const coils = Math.floor(pick(seed, 60) * 3.4);
+  for (let k = 0; k < coils; k++) {
+    const [y, r, s] = [5.75 - k * 0.3, 0.17 + pick(seed, 61 + k) * 0.09, (pick(seed, 66 + k) - 0.5) * 0.12];
+    const ring = (i: number, q: number): [number, number, number] => [0.17 + k * 0.012, y + Math.sin((i / 10) * 6.2832) * r * q, s + Math.cos((i / 10) * 6.2832) * r * q];
+    for (let i = 0; i < 10; i++) p.sheet([ring(i, 1), ring(i + 1, 1), ring(i + 1, 0.72), ring(i, 0.72)], DARK);
+  }
   if (pick(seed, 1) < 0.22) {
     p.post(0.42, 0, 6.5, 7.5, 0.3, [142, 148, 146], 9);
     p.box(0.2, 6.9, 0, 0.24, 0.05, 0.06, STEEL);
@@ -129,8 +60,15 @@ function cart(p: Stand, seed: number, shops: number[]): void {
   p.box(0, 0.78, 0, 0.36, 0.32, 0.8, body);
   p.box(0, 1.12, 0, 0.42, 0.025, 0.88, WOOD);
   // Etalase kaca: rangka tipis dengan isi berwarna.
-  p.box(-0.05, 1.42, 0, 0.26, 0.27, 0.66, [120, 134, 138], FACADE.metal);
-  p.sheet([[0.215, 1.2, 0.62], [0.215, 1.2, -0.62], [0.215, 1.64, -0.62], [0.215, 1.64, 0.62]], WHITE, FACADE.warung + LIT, [0.08, 0.12, 0.92, 0.72], false);
+  // Etalasenya hanya di satu sisi, jadi penjualnya terlihat dari jalan.
+  p.box(-0.05, 1.36, 0.32, 0.24, 0.21, 0.46, [120, 134, 138], FACADE.metal);
+  p.sheet([[0.195, 1.18, 0.74], [0.195, 1.18, -0.1], [0.195, 1.54, -0.1], [0.195, 1.54, 0.74]], WHITE, FACADE.warung + LIT, [0.11, 0.17, 0.62, 0.36], false);
+  // Panci, botol kecap, dan tumpukan mangkuk di papan kerja.
+  p.post(-0.08, -0.5, 1.14, 1.36, 0.17, [168, 172, 174], 10);
+  p.post(-0.08, -0.5, 1.36, 1.38, 0.18, [196, 200, 200], 10);
+  p.post(0.24, -0.22, 1.14, 1.34, 0.032, [58, 28, 18], 6);
+  p.post(0.24, -0.31, 1.14, 1.32, 0.032, [182, 38, 28], 6);
+  p.post(0.2, -0.74, 1.14, 1.27, 0.075, [236, 234, 226], 8);
   for (const [f, s] of [[0.38, 0.8], [0.38, -0.8], [-0.34, 0.8], [-0.34, -0.8]]) p.post(f, s, 1.1, 2.08, 0.018, STEEL, 4);
   p.sheet([[0.75, 2.0, 1.02], [0.75, 2.0, -1.02], [-0.5, 2.2, -1.02], [-0.5, 2.2, 1.02]], tarp);
   p.sheet([[0.76, 1.74, 0.98], [0.76, 1.74, -0.98], [0.76, 2.0, -0.98], [0.76, 2.0, 0.98]], WHITE, layer + LIT, uv, false);
@@ -167,7 +105,7 @@ function bench(p: Stand): void {
 function planter(p: Stand, seed: number): void {
   p.box(0, 0.26, 0, 0.3, 0.26, 0.62, CONCRETE, FACADE.blank);
   p.box(0, 0.53, 0, 0.33, 0.025, 0.65, [214, 210, 200], FACADE.blank);
-  for (let i = 0; i < 3; i++) p.blob((pick(seed, 50 + i) - 0.5) * 0.12, 0.66 + pick(seed, i) * 0.12, (i - 1) * 0.36, 0.34, [LEAF[0] + i * 12, LEAF[1] + i * 10, LEAF[2]], 0.7);
+  for (let i = 0; i < 3; i++) p.blob((pick(seed, 50 + i) - 0.5) * 0.12, 0.66 + pick(seed, i) * 0.12, (i - 1) * 0.36, 0.34, [LEAF[0] + i * 12, LEAF[1] + i * 10, LEAF[2]], 0.7, FACADE.leaf);
   const bloom = choose([[226, 86, 120], [240, 176, 52], [236, 236, 226]] as Rgb[], seed, 8);
   for (let i = 0; i < 9; i++) p.blob((pick(seed, 20 + i) - 0.5) * 0.5, 0.8 + pick(seed, 30 + i) * 0.12, (i - 4) * 0.13, 0.055, bloom, 1);
 }
@@ -254,8 +192,8 @@ function becak(p: Stand, seed: number): void {
 }
 
 /** Perabot trotoar satu chunk. `poles` menerima x, z, jari-jari, tinggi untuk collider. */
-export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[], shops: number[], vendors: number[]): void {
-  data.furniture.forEach(([xc, zc, angle, kind], i) => {
+export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[], shops: number[], vendors: number[], posts: number[]): void {
+  data.furniture.forEach(([xc, zc, angle, kind, half = 0], i) => {
     const x = xc * CM;
     const z = zc * CM;
     const seed = xc * 0.013 + zc * 0.0071 + i;
@@ -264,6 +202,13 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
       const [px, , pz] = p.at(f, 0, s);
       poles.push(px, pz, r, h);
     };
+    /** Seseorang di titik ini; `toward` 1 menghadap jalan, -1 membelakanginya. */
+    const post = (f: number, s: number, toward: 1 | -1, seat: boolean) => {
+      const [px, , pz] = p.at(f, 0, s);
+      posts.push(px, pz, Math.atan2(p.fx * toward, p.fz * toward), seat ? 1 : 0);
+    };
+    mesh.seed = pick(seed, 99);
+    if (addYardItem(p, kind, seed, half, shops, solid, post)) return;
     switch (kind) {
       case FURNITURE.utilityPole:
         utilityPole(p, seed);
@@ -271,6 +216,9 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
       case FURNITURE.cart:
         cart(p, seed, shops);
         vendors.push(x, z);
+        post(-0.62, -0.42, 1, false);
+        if (pick(seed, 70) < 0.55) post(-0.95 - pick(seed, 42) * 0.25, 0.6, 1, true);
+        else if (pick(seed, 71) < 0.5) post(-0.75, 1.15, 1, false);
         solid(0.42, 1.6, 0, -0.42);
         return solid(0.42, 1.6, 0, 0.42);
       case FURNITURE.bin:
@@ -301,34 +249,20 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
         return solid(0.25, 1, 0, -0.8);
     }
   });
+  mesh.seed = 0;
   for (const [x0, z0, x1, z1] of data.wires) addWires(mesh, x0 * CM, z0 * CM, x1 * CM, z1 * CM);
 }
 
-/** Tiga kabel listrik dan satu ikat kabel telepon yang melendut di antara tiang. */
+/** Tiga kabel listrik di atas, lalu beberapa ikat kabel internet yang melendut berbeda-beda. */
 function addWires(mesh: MeshBuilder, x0: number, z0: number, x1: number, z1: number): void {
   const len = Math.hypot(x1 - x0, z1 - z0);
   if (len < 1) return;
   const nx = -(z1 - z0) / len;
   const nz = (x1 - x0) / len;
-  const strands: [number, number, number, number][] = [[-0.72, 8.36, 0.012, 0.32], [0, 8.36, 0.012, 0.38], [0.72, 8.36, 0.012, 0.35], [0.08, 6.38, 0.032, 0.62], [-0.05, 6.22, 0.018, 0.85]];
-  const steps = 7;
-  for (const [side, height, r, sag] of strands) {
-    const base = mesh.vertexCount;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const drop = sag * (len / 32) * 4 * t * (1 - t);
-      const x = x0 + (x1 - x0) * t + nx * side;
-      const y = RAISED_Y + height - drop;
-      const z = z0 + (z1 - z0) * t + nz * side;
-      // Penampang segitiga cukup untuk kabel setipis ini.
-      for (const [a, b] of [[0, 1], [0.87, -0.5], [-0.87, -0.5]]) mesh.vertex(x + nx * a * r, y + b * r, z + nz * a * r, nx * a, b, nz * a, 0.5, 0.5, [24, 25, 26], FACADE.metal);
-    }
-    for (let i = 0; i < steps; i++) {
-      for (let k = 0; k < 3; k++) {
-        const [a, b] = [base + i * 3 + k, base + i * 3 + ((k + 1) % 3)];
-        mesh.triangle(a, b, a + 3);
-        mesh.triangle(b, b + 3, a + 3);
-      }
-    }
-  }
+  const seed = Math.abs(x0 * 3.1 + z0 * 1.7);
+  const strands: [side: number, height: number, r: number, sag: number][] = [[-0.72, 8.36, 0.012, 0.32], [0, 8.36, 0.012, 0.38], [0.72, 8.36, 0.012, 0.35], [0.08, 6.42, 0.032, 0.55], [-0.05, 6.3, 0.018, 0.74]];
+  for (let i = 0; i < 4; i++) strands.push([(i - 1.5) * 0.09, 6.52 - i * 0.07, 0.009 + pick(seed, i) * 0.012, 0.42 + pick(seed, 10 + i) * 0.42]);
+  strands.forEach(([side, height, r, sag], i) => {
+    addCable(mesh, [x0 + nx * side, RAISED_Y + height, z0 + nz * side], [x1 + nx * side, RAISED_Y + height, z1 + nz * side], r, sag * (len / 32), i < 5 ? 7 : 5);
+  });
 }

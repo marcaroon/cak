@@ -8,7 +8,7 @@ import { RoadGraph } from "@/game/geo/roadGraph";
 import type { Pose } from "@/game/vehicle/VehicleSim";
 import { buildChunkGeometry, offsetLine } from "@/game/world/chunkGeometry";
 import { chunkDistance, planChunks, type ChunkRect } from "@/game/world/chunkPlan";
-import { AD_LAYERS, FACADE, FACADE_LAYERS, FURNITURE, LIT, SIGN_LAYERS, SURFACE_LAYERS, SURFACE_TILE } from "@/game/world/layers";
+import { AD_LAYERS, BANNER_LAYERS, FACADE, FACADE_LAYERS, FURNITURE, LIT, SIGN_LAYERS, SURFACE_LAYERS, SURFACE_TILE } from "@/game/world/layers";
 import type { MeshArrays } from "@/game/world/meshBuilder";
 import { formatDelta, formatDistance, formatTime } from "@/lib/format";
 import { chunk, graphFile, manifest, route } from "./realMap";
@@ -81,7 +81,7 @@ describe("geometri chunk asli", () => {
       const { uv, tint, index } = buildChunkGeometry(chunk(id), manifest.waterLevel).buildings;
       for (let i = 0; i < index.length; i += 3) {
         const layer = tint[index[i] * 4 + 3] & ~LIT;
-        const written = (layer >= FACADE.sign && layer < FACADE.sign + SIGN_LAYERS) || (layer >= FACADE.ads && layer < FACADE.ads + AD_LAYERS);
+        const written = (layer >= FACADE.sign && layer < FACADE.sign + SIGN_LAYERS) || (layer >= FACADE.ads && layer < FACADE.ads + AD_LAYERS) || (layer >= FACADE.banner && layer < FACADE.banner + BANNER_LAYERS);
         if (!written) continue;
         const [a, b, c] = [index[i] * 2, index[i + 1] * 2, index[i + 2] * 2];
         // Sudut disusun berlawanan jarum jam dari depan, jadi luas UV yang negatif berarti cermin.
@@ -92,13 +92,16 @@ describe("geometri chunk asli", () => {
     expect(checked).toBeGreaterThan(200);
   });
   it("setiap jenis perabot jalan punya bentuk yang benar dan tiang yang bisa ditabrak", () => {
-    const empty: ChunkData = { ...chunk("0_0"), asphalt: { v: [], i: [] }, paving: { v: [], i: [] }, sidewalk: { v: [], i: [] }, ground: { v: [], i: [] }, green: { v: [], i: [] }, water: { v: [], i: [] }, markings: { v: [], i: [] }, kerbs: [], ramps: [], banks: [], buildings: [], trees: [], lamps: [], signs: [], furniture: [], wires: [], footbridges: [] };
+    const empty: ChunkData = { ...chunk("0_0"), asphalt: { v: [], i: [] }, paving: { v: [], i: [] }, sidewalk: { v: [], i: [] }, ground: { v: [], i: [] }, green: { v: [], i: [] }, water: { v: [], i: [] }, markings: { v: [], i: [] }, yard: { v: [], i: [] }, tactile: { v: [], i: [] }, fences: [], kerbs: [], ramps: [], banks: [], buildings: [], trees: [], lamps: [], signs: [], furniture: [], wires: [], footbridges: [] };
     for (const [name, kind] of Object.entries(FURNITURE)) {
-      const g = buildChunkGeometry({ ...empty, furniture: [[1000, 2000, 0.7, kind]] }, manifest.waterLevel);
+      const g = buildChunkGeometry({ ...empty, furniture: [[1000, 2000, 0.7, kind, 1.6]] }, manifest.waterLevel);
       checkMesh(g.buildings, FACADE_LAYERS, LIT);
       expect(g.buildings.index.length, name).toBeGreaterThan(30);
       expect(g.poles.length, name).toBeGreaterThanOrEqual(4);
       expect(g.vendors.length, name).toBe(kind === FURNITURE.cart ? 2 : 0);
+      // Penjual dan pembeli hanya di gerobak dan tenda, sejangkauan tangan darinya.
+      expect(g.posts.length > 0, name).toBe(kind === FURNITURE.cart || kind === FURNITURE.tent);
+      for (let i = 0; i < g.posts.length; i += 4) expect(Math.hypot(g.posts[i] - 10, g.posts[i + 1] - 20)).toBeLessThan(2.2);
       // Benda berada di tempatnya, di atas trotoar, dan tidak lebih lebar dari wajarnya.
       const { position } = g.buildings;
       for (let i = 0; i < position.length; i += 3) {

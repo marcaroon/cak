@@ -78,7 +78,7 @@ def grid(area: Polygon, size: float) -> list[tuple[int, int]]:
             if shape.intersects(box(cx * size, cz * size, (cx + 1) * size, (cz + 1) * size))]
 
 
-def build_chunks(area, size, surfaces, markings, buildings, props, bridges) -> dict[str, dict]:
+def build_chunks(area, size, surfaces, markings, buildings, props, bridges, yard, tactile, fences) -> dict[str, dict]:
     by_chunk = defaultdict(lambda: defaultdict(list))
 
     def bucket(x: float, z: float) -> tuple[int, int]:
@@ -90,6 +90,8 @@ def build_chunks(area, size, surfaces, markings, buildings, props, bridges) -> d
     for key in ("trees", "lamps", "signs", "furniture", "wires"):
         for item in props[key]:
             by_chunk[bucket(item[0], item[1])][key].append(item)
+    for item in fences:
+        by_chunk[bucket(item[2], item[3])]["fences"].append(item)
     for line in bridges:
         by_chunk[bucket(*line[len(line) // 2])]["bridges"].append(line)
     edge = surfaces.asphalt.boundary.difference(area.boundary.buffer(0.3))
@@ -104,6 +106,8 @@ def build_chunks(area, size, surfaces, markings, buildings, props, bridges) -> d
         data: dict = {"id": chunk_id(cx, cz), "origin": [ox, oz]}
         for name in ("asphalt", "paving", "sidewalk", "ground", "green", "water"):
             data[name] = triangulate([p for p in polygons(getattr(surfaces, name).intersection(cell)) if p.area > 0.01], ox, oz)
+        for name, shape in (("yard", yard), ("tactile", tactile)):
+            data[name] = triangulate([p for p in polygons(shape.intersection(cell)) if p.area > 0.01], ox, oz)
         data["markings"] = triangulate([p for p in polygons(markings.intersection(cell)) if p.area > 0.01], ox, oz)
         on_road = prep(surfaces.asphalt.intersection(cell.buffer(1)))
         for name, source in (("kerbs", kerb), ("ramps", ramp)):
@@ -113,7 +117,8 @@ def build_chunks(area, size, surfaces, markings, buildings, props, bridges) -> d
         data["trees"] = [[round((t[0] - ox) * CM), round((t[1] - oz) * CM), t[2], t[3]] for t in own["trees"]]
         data["lamps"] = [[round((t[0] - ox) * CM), round((t[1] - oz) * CM), t[2], t[3]] for t in own["lamps"]]
         data["signs"] = [[round((t[0] - ox) * CM), round((t[1] - oz) * CM), t[2], t[3]] for t in own["signs"]]
-        data["furniture"] = [[round((t[0] - ox) * CM), round((t[1] - oz) * CM), t[2], t[3]] for t in own["furniture"]]
+        data["furniture"] = [[round((t[0] - ox) * CM), round((t[1] - oz) * CM), *t[2:]] for t in own["furniture"]]
+        data["fences"] = [[f[0], f[1], *(round((v - o) * CM) for v, o in zip(f[2:], (ox, oz, ox, oz)))] for f in own["fences"]]
         data["wires"] = [[round((v - o) * CM) for v, o in zip(w, (ox, oz, ox, oz))] for w in own["wires"]]
         data["footbridges"] = [[round((v - o) * CM) for p in line for v, o in zip(p, (ox, oz))] for line in own["bridges"]]
         chunks[data["id"]] = data

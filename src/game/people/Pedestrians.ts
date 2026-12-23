@@ -5,7 +5,16 @@ import { SidewalkNet, type Placed, type SidewalkSpot } from "./SidewalkNet";
 import { swivel } from "./swivel";
 import { wrapAngle } from "./Walker";
 
-export type CitizenState = "walk" | "stand" | "talk" | "dodge" | "guest";
+export type CitizenState = "walk" | "stand" | "talk" | "dodge" | "guest" | "post";
+
+/** Tempat tetap seseorang di kaki lima: penjual di balik gerobak atau pembeli di bangku. */
+export interface Post {
+  key: string;
+  x: number;
+  z: number;
+  yaw: number;
+  seat: boolean;
+}
 
 export interface Citizen {
   id: number;
@@ -26,6 +35,7 @@ export interface Citizen {
   turn: number;
   /** Titik yang sedang dilihat; null memandang ke depan. */
   gaze: { x: number; y: number; z: number } | null;
+  seated: boolean;
 }
 
 interface Mind extends Citizen {
@@ -46,6 +56,8 @@ interface Mind extends Citizen {
   glance: number;
   bored: number;
   sight: { x: number; y: number; z: number };
+  /** Penjaga gerobak dan pembelinya; null untuk pejalan kaki. */
+  post: Post | null;
 }
 
 export interface CarThreat {
@@ -81,10 +93,12 @@ export const TALK_RANGE = 2.6;
 const GLANCE = 5.5;
 /** Tinggi mata dari telapak. */
 const EYES = 1.6;
+/** Penjual muncul dan hilang pada jarak ini, meter. */
+const POSTS = { hidden: 34, forget: 80 };
 /** Laju putar badan (rad/detik) dan percepatannya. */
 const TURN = { calm: 3.4, startled: 9, push: 24, jump: 90 };
 
-const still = () => ({ spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 } });
+const still = () => ({ spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, post: null });
 
 export class Pedestrians {
   readonly list: Mind[] = [];
@@ -92,6 +106,10 @@ export class Pedestrians {
   target = 10;
   /** Banyaknya model warga yang sudah dimuat. */
   looks = 0;
+  /** Model yang punya gerak duduk. */
+  readonly sitters: number[] = [];
+  /** Penjual dan pembeli yang seharusnya ada di sekitar pemain. */
+  posts: readonly Post[] = [];
   readonly net: SidewalkNet;
   private nextId = 0;
   private spawnWait = 0;
@@ -190,15 +208,43 @@ export class Pedestrians {
       if (c.state === "guest") continue;
       if (Math.hypot(c.x - focus.x, c.z - focus.z) > FORGET || !this.ready(c.x, c.z)) this.list.splice(i, 1);
     }
-    let residents = this.list.filter((c) => c.state !== "guest").length;
+    this.keepPosts(focus);
+    let residents = this.list.filter((c) => c.state !== "guest" && !c.post).length;
     for (let i = this.list.length - 1; residents > this.target && i >= 0; i--) {
-      if (this.list[i].state === "guest") continue;
+      if (this.list[i].state === "guest" || this.list[i].post) continue;
       this.list.splice(i, 1);
       residents--;
     }
     this.spawnWait -= dt;
     if (this.looks > 0 && residents < this.target && this.spawnWait <= 0) this.spawnWait = this.spawn(focus) ? 0.12 : 0.04;
     for (const c of this.list) this.step(c, dt, focus);
+  }
+
+  /** Isi gerobak yang kosong; orangnya baru muncul di luar pandangan atau dari jauh. */
+  private keepPosts(focus: CrowdFocus): void {
+    const wanted = new Set(this.posts.map((p) => p.key));
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const { post, x, z } = this.list[i];
+      if (post && !wanted.has(post.key) && Math.hypot(x - focus.x, z - focus.z) > POSTS.hidden) this.list.splice(i, 1);
+    }
+    if (this.looks === 0) return;
+    for (const post of this.posts) {
+      if (this.list.some((c) => c.post?.key === post.key)) continue;
+      const dx = post.x - focus.x;
+      const dz = post.z - focus.z;
+      const away = Math.hypot(dx, dz);
+      if (away > POSTS.forget || !this.ready(post.x, post.z)) continue;
+      if (away < POSTS.hidden && dx * focus.viewX + dz * focus.viewZ > away * 0.35) continue;
+      const looks = post.seat ? this.sitters : Array.from({ length: this.looks }, (_, i) => i);
+      const spot = this.net.beside(post.x, post.z);
+      if (!looks.length || !spot) continue;
+      const y = this.ground(post.x, post.z, 0.3);
+      const [near] = this.net.lateral(spot.edge);
+      this.list.push({
+        id: this.nextId++, look: looks[Math.floor(this.random() * looks.length)], x: post.x, y, z: post.z, yaw: post.yaw, speed: 0, state: "post", gesture: null, size: 0.96 + this.random() * 0.05,
+        spot, lateral: near, shift: 0, pace: 1.1, timer: 0, check: this.random() * 0.3, floor: y, corner: this.net.corner(spot, near), away: { x: 0, z: 0 }, face: post.yaw, goal: null, ...still(), post, seated: post.seat,
+      });
+    }
   }
 
   private step(c: Mind, dt: number, focus: CrowdFocus): void {
@@ -217,17 +263,31 @@ export class Pedestrians {
       case "stand":
         face = c.face;
         if (c.timer <= 0) {
-          c.state = "walk";
+          c.state = c.post ? "post" : "walk";
           c.timer = 20 + this.random() * 40;
         } else if (!c.gesture && this.random() < dt * 0.09) c.gesture = this.random() < 0.7 ? "look" : "shrug";
         break;
       case "talk":
         face = c.face;
         if (c.timer <= 0) {
-          c.state = "walk";
+          c.state = c.post ? "post" : "walk";
           c.timer = 25 + this.random() * 30;
         }
         break;
+      case "post": {
+        // Kembali ke tempatnya bila tadi menghindar atau terdorong.
+        const { x, z, yaw, seat } = c.post!;
+        const off = Math.hypot(x - c.x, z - c.z);
+        c.seated = seat && off < 0.3;
+        if (off > (c.seated ? 0.3 : 0.4)) {
+          face = Math.atan2(x - c.x, z - c.z);
+          want = 1.2;
+          break;
+        }
+        face = yaw;
+        if (!c.seated && !c.gesture && this.random() < dt * 0.12) c.gesture = this.random() < 0.6 ? "listen" : "look";
+        break;
+      }
       case "guest":
         if (c.goal && Math.hypot(c.goal.x - c.x, c.goal.z - c.z) > 0.25) {
           face = Math.atan2(c.goal.x - c.x, c.goal.z - c.z);
@@ -399,6 +459,7 @@ export class Pedestrians {
     c.away.x = uz * s * flip + ux * 0.15;
     c.away.z = -ux * s * flip + uz * 0.15;
     c.state = "dodge";
+    c.seated = false;
     c.timer = DODGE_TIME;
     c.gesture = null;
   }
@@ -409,9 +470,16 @@ export class Pedestrians {
     const dz = c.z - player.z;
     const d = Math.hypot(dx, dz);
     if (d >= BODY || d < 0.01) return;
-    if (this.obstacle(c.x, c.z, dx / d, dz / d, 0.35)) return;
-    c.x += (dx / d) * (BODY - d);
-    c.z += (dz / d) * (BODY - d);
+    // Bila di belakangnya ada pagar atau pot, ia menyingkir ke samping.
+    for (const turn of [0, 0.8, -0.8, 1.5, -1.5]) {
+      const [ux, uz] = [(dx * Math.cos(turn) - dz * Math.sin(turn)) / d, (dx * Math.sin(turn) + dz * Math.cos(turn)) / d];
+      if (this.obstacle(c.x, c.z, ux, uz, 0.35)) continue;
+      const lean = dx * ux + dz * uz;
+      const step = Math.sqrt(lean * lean + BODY * BODY - d * d) - lean;
+      c.x += ux * step;
+      c.z += uz * step;
+      return;
+    }
   }
 
   /** Jaminan terakhir: warga tidak pernah berada di dalam badan mobil. */
@@ -460,7 +528,8 @@ export class Pedestrians {
     const c = citizen as Mind;
     c.state = "talk";
     c.timer = seconds;
-    c.face = Math.atan2(from.x - c.x, from.z - c.z);
-    c.gesture = this.random() < 0.65 ? "wave" : "listen";
+    // Yang duduk cukup menoleh.
+    c.face = c.seated ? c.yaw : Math.atan2(from.x - c.x, from.z - c.z);
+    if (!c.seated) c.gesture = this.random() < 0.65 ? "wave" : "listen";
   }
 }

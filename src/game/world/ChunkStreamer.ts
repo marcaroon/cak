@@ -8,7 +8,9 @@ import type { FixedLights } from "./CityLight";
 import type { ChunkGeometry } from "./chunkGeometry";
 import { chunkDistance, planChunks, type ChunkRect, type Focus } from "./chunkPlan";
 import type { WorldMaterials } from "./materials";
+import type { Post } from "../people/Pedestrians";
 import type { MeshArrays } from "./meshBuilder";
+import { meshAttributes } from "./meshAttributes";
 import type { PropGeometries } from "./propGeometry";
 import { planting, Scatter, type Planting } from "./Scatter";
 import type { Visibility } from "./Visibility";
@@ -144,6 +146,19 @@ export class ChunkStreamer {
       }
     }
     return best;
+  }
+
+  /** Penjual dan pembeli kaki lima dalam `range` meter, yang terdekat dulu. */
+  postsNear(x: number, z: number, range: number, count: number): Post[] {
+    const found: { post: Post; d: number }[] = [];
+    for (const { geometry: { id, origin, posts } } of this.live.values()) {
+      for (let i = 0; i < posts.length; i += 4) {
+        const [px, pz] = [posts[i] + origin[0], posts[i + 1] + origin[1]];
+        const d = Math.hypot(px - x, pz - z);
+        if (d < range) found.push({ d, post: { key: `${id}/${i}`, x: px, z: pz, yaw: posts[i + 2], seat: posts[i + 3] > 0 } });
+      }
+    }
+    return found.sort((a, b) => a.d - b.d).slice(0, count).map((f) => f.post);
   }
 
   /** Kemajuan chunk dalam radius tertentu, untuk layar pemuatan. */
@@ -314,12 +329,7 @@ export class ChunkStreamer {
   private addPatches(chunk: LiveChunk, m: MeshArrays, cells: Float32Array, material: THREE.Material, casts: boolean, order: number): void {
     if (!m.index.length) return;
     const [ox, oz] = chunk.geometry.origin;
-    const attributes = {
-      position: new THREE.BufferAttribute(m.position, 3),
-      normal: new THREE.BufferAttribute(m.normal, 4, true),
-      uv: new THREE.BufferAttribute(m.uv, 2),
-      tint: new THREE.BufferAttribute(m.tint, 4, true),
-    };
+    const attributes = meshAttributes(m);
     const index = new THREE.BufferAttribute(m.position.length / 3 < 65536 ? Uint16Array.from(m.index) : m.index, 1);
     for (const cell of readCells(cells)) {
       const g = new THREE.BufferGeometry();

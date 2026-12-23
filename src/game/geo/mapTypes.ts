@@ -34,6 +34,10 @@ export interface ChunkData {
   green: FlatMesh;
   water: FlatMesh;
   markings: FlatMesh;
+  /** Pelataran semen di depan toko dan kantor. */
+  yard: FlatMesh;
+  /** Jalur ubin pemandu di trotoar. */
+  tactile: FlatMesh;
   /** Tepi aspal bertrotoar. Aspal berada di sisi (-dz, dx) dari arah garis. */
   kerbs: number[][];
   /** Tepi aspal di mulut gang: kerb diturunkan menjadi bidang miring. */
@@ -43,8 +47,10 @@ export interface ChunkData {
   trees: [number, number, number, number][];
   lamps: [number, number, number, number][];
   signs: [number, number, number, string][];
-  /** Perabot jalan: x, z, sudut, jenis (lihat FURNITURE di world/layers.ts). */
-  furniture: [number, number, number, number][];
+  /** Perabot jalan: x, z, sudut, jenis (lihat FURNITURE di world/layers.ts), dan setengah lebar untuk gapura. */
+  furniture: [number, number, number, number, number?][];
+  /** Ruas pagar: jenis (lihat FENCE), warna 0..1, x0, z0, x1, z1. */
+  fences: [number, number, number, number, number, number][];
   /** Bentang kabel antar tiang utilitas: x0, z0, x1, z1. */
   wires: [number, number, number, number][];
   footbridges: number[][];

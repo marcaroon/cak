@@ -4,6 +4,7 @@ import { WALL_GROUPS } from "../core/collisionGroups";
 import type { MapManifest } from "../geo/mapTypes";
 import { FACADE } from "./layers";
 import { MeshBuilder, type Rgb } from "./meshBuilder";
+import { meshAttributes } from "./meshAttributes";
 
 const ORANGE: Rgb = [226, 92, 28];
 const CREAM: Rgb = [240, 236, 226];
@@ -68,10 +69,7 @@ export class BoundaryWalls {
     }
     const m = blocks.build();
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(m.position, 3));
-    g.setAttribute("normal", new THREE.BufferAttribute(m.normal, 4, true));
-    g.setAttribute("uv", new THREE.BufferAttribute(m.uv, 2));
-    g.setAttribute("tint", new THREE.BufferAttribute(m.tint, 4, true));
+    for (const [name, a] of Object.entries(meshAttributes(m))) g.setAttribute(name, a);
     g.setIndex(new THREE.BufferAttribute(m.index, 1));
     const wall = new THREE.Mesh(g, facade);
     wall.receiveShadow = true;

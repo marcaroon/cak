@@ -282,6 +282,50 @@ describe("warga di trotoar", () => {
     expect(dodged).toBe(true);
   });
 
+  it("penjual dan pembeli tinggal di tempatnya, menghindar bila perlu, lalu kembali", async () => {
+    const city = await createCity();
+    for (const dx of [-90, 0, 90]) for (const dz of [-90, 0, 90]) city.ensure(spawn.x + dx, spawn.z + dz);
+    city.world.step();
+    const crowd = new Pedestrians(RAPIER, city.world, graph, () => true, seeded(5));
+    crowd.looks = 7;
+    crowd.sitters.push(0, 2, 4, 6);
+    crowd.target = 0;
+    const random = seeded(9);
+    let spot = crowd.net.pick(spawn.x, spawn.z, 40, 60, random);
+    while (!spot) spot = crowd.net.pick(spawn.x, spawn.z, 40, 60, random);
+    const [near, far] = crowd.net.lateral(spot.edge);
+    const p = crowd.net.at(spot, spot.s, (near + far) / 2, { x: 0, z: 0, dx: 0, dz: 0 });
+    const at = { x: p.x, z: p.z };
+    crowd.posts = [{ key: "a", ...at, yaw: 1, seat: false }, { key: "b", x: at.x + p.dx * 2, z: at.z + p.dz * 2, yaw: -1, seat: true }];
+    const focus: CrowdFocus = { x: spawn.x, z: spawn.z, viewX: 0, viewZ: 1, player: null, car: { x: 9999, z: 0, yaw: 0, vx: 0, vz: 0 } };
+    const run = (seconds: number, f = focus) => {
+      for (let i = 0; i < seconds * 60; i++) crowd.update(1 / 60, f);
+    };
+    run(20);
+    expect(crowd.list.map((c) => c.state)).toEqual(["post", "post"]);
+    const [seller, guest] = crowd.list;
+    expect(Math.hypot(seller.x - at.x, seller.z - at.z)).toBeLessThan(0.1);
+    expect(seller.yaw).toBeCloseTo(1, 1);
+    expect([seller.seated, guest.seated]).toEqual([false, true]);
+    expect(crowd.sitters).toContain(guest.look);
+    // Yang duduk disapa tanpa memutar badannya.
+    crowd.greet(guest, { x: guest.x + 1, z: guest.z }, 1);
+    run(0.5);
+    expect(guest.seated).toBe(true);
+    expect(guest.yaw).toBeCloseTo(-1, 1);
+    run(1);
+    expect(guest.state).toBe("post");
+    // Terdorong pergi: kembali ke gerobaknya.
+    seller.x += p.dx * -1.5;
+    seller.z += p.dz * -1.5;
+    run(8);
+    expect(Math.hypot(seller.x - at.x, seller.z - at.z)).toBeLessThan(0.45);
+    // Gerobaknya sudah jauh: orangnya ikut hilang.
+    crowd.posts = [];
+    run(1);
+    expect(crowd.list.length).toBe(0);
+  });
+
   it("disapa dari dekat, berhenti, menoleh, lalu berjalan lagi", async () => {
     const city = await createCity();
     city.ensure(spawn.x, spawn.z);

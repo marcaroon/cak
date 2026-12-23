@@ -10,17 +10,19 @@ if (!existsSync(source)) {
   console.error("Sumber Rocketbox belum ada di tools/models/source/rocketbox. Daftar berkasnya ada di docs/CREDITS.md.");
   process.exit(2);
 }
-const NPC = ["--ratio", "0.55", "--cell", "512"];
+const NPC = ["--ratio", "0.8", "--cell", "1024", "--normal", "512", "--quality", "80"];
+// Warna kulit asli karakter ini jauh lebih pucat daripada kebanyakan warga Surabaya.
+const TAN = ["--tan", "0.7"];
 const JOBS = [
   ["clips"],
-  ["avatar", "Male_Adult_01", "player", "--cell", "1024", "--normal"],
-  ["avatar", "Male_Adult_09", "m1", ...NPC],
-  ["avatar", "Male_Adult_08", "m2", ...NPC],
+  ["avatar", "Male_Adult_01", "player", "--cell", "1024", "--normal", "1024"],
+  ["avatar", "Male_Adult_09", "m1", ...NPC, ...TAN],
+  ["avatar", "Male_Adult_08", "m2", ...NPC, ...TAN],
   ["avatar", "Male_Adult_17", "m3", ...NPC],
   ["avatar", "Male_Adult_15", "m4", ...NPC],
-  ["avatar", "Female_Adult_06", "f1", ...NPC],
-  ["avatar", "Female_Adult_03", "f2", ...NPC],
-  ["avatar", "Female_Adult_08", "f3", ...NPC],
+  ["avatar", "Female_Adult_06", "f1", ...NPC, ...TAN],
+  ["avatar", "Female_Adult_03", "f2", ...NPC, ...TAN],
+  ["avatar", "Female_Adult_08", "f3", ...NPC, ...TAN],
 ];
 let failed = false;
 const work = async () => {

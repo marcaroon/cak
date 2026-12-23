@@ -30,7 +30,7 @@ from sbymap.projection import LocalProjection  # noqa: E402
 from sbymap.surfaces import tile_index  # noqa: E402
 
 ROOT = HERE.parent.parent
-LAYERS = ("asphalt", "paving", "sidewalk", "ground", "green", "water")
+LAYERS = ("asphalt", "paving", "sidewalk", "ground", "yard", "green", "water")
 GEOD = Geod(ellps="WGS84")
 # Bangunan yang alasnya setinggi ini dilewati kendaraan dari bawah (bus 3,3 m).
 CLEARANCE = 4.5
@@ -129,7 +129,7 @@ def main() -> int:
     # 5. Permukaan: partisi penuh, sambungan chunk, winding.
     boundary = Polygon(manifest["boundary"])
     area = boundary.buffer(cfg["backdropMargin"], join_style="mitre")
-    total, flipped, counts, asphalt_tris, footprints, grounded, props = 0.0, 0, Counter(), [], [], [], []
+    total, flipped, counts, asphalt_tris, footprints, grounded, props, fences = 0.0, 0, Counter(), [], [], [], [], []
     seam: dict[str, dict] = {}
     for cid in manifest["chunks"]:
         c = json.loads((base / "chunks" / f"{cid}.json").read_text(encoding="utf-8"))
@@ -153,6 +153,7 @@ def main() -> int:
             if b.get("m", 0) < CLEARANCE * 100:
                 grounded.append(footprints[-1])
             counts["gedung"] += 1
+        fences += [LineString(np.array(f[2:], dtype=float).reshape(2, 2) / 100 + origin) for f in c["fences"]]
         for key in ("trees", "lamps", "signs", "furniture"):
             counts[key] += len(c[key])
             props += [Point(t[0] / 100 + origin[0], t[1] / 100 + origin[1]) for t in c[key]]
@@ -174,6 +175,9 @@ def main() -> int:
     building_tree = STRtree([p for _, p in footprints])
     inside = [p for p in props if any(footprints[i][1].buffer(-0.05).contains(p) for i in building_tree.query(p, predicate="intersects"))]
     check("Perabot jalan di dalam gedung", not inside, len(inside), "0")
+    counts["pagar"] = len(fences)
+    crossing = [f for f in fences if len(road_tiles.query(f, predicate="intersects")) or any(footprints[i][1].buffer(-0.05).intersects(f) for i in building_tree.query(f, predicate="intersects"))]
+    check("Pagar yang melintang di jalan atau menembus gedung", not crossing, len(crossing), "0")
     parked = [Point(x / 100, z / 100) for _, x, z, _ in graph["parked"]]
     on_road = sum(1 for p in parked if len(inner_tiles.query(p, predicate="intersects")))
     counts["parkir"] = len(parked)

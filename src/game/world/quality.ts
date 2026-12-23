@@ -11,6 +11,8 @@ export interface QualityProfile {
   viewDistance: number;
   /** Jumlah warga di sekitar pemain. */
   citizens: number;
+  /** Penjual dan pembeli kaki lima di sekitar pemain. */
+  keepers: number;
   /** Kendaraan warga yang berjalan, serta jarak dan jumlah kendaraan parkir. */
   traffic: number;
   parking: { range: number; count: number };
@@ -18,7 +20,7 @@ export interface QualityProfile {
 }
 
 export const QUALITY: Record<Quality, QualityProfile> = {
-  low: { label: "Rendah", dpr: 1, minDpr: 0.6, shadowMap: 0, shadowRange: 0, viewDistance: 300, citizens: 6, traffic: 24, parking: { range: 55, count: 30 }, antialias: false },
-  medium: { label: "Sedang", dpr: 1, minDpr: 0.7, shadowMap: 1024, shadowRange: 55, viewDistance: 430, citizens: 10, traffic: 40, parking: { range: 85, count: 60 }, antialias: true },
-  high: { label: "Tinggi", dpr: 1.75, minDpr: 0.85, shadowMap: 2048, shadowRange: 85, viewDistance: 680, citizens: 14, traffic: 56, parking: { range: 130, count: 110 }, antialias: true },
+  low: { label: "Rendah", dpr: 1, minDpr: 0.6, shadowMap: 0, shadowRange: 0, viewDistance: 300, citizens: 6, keepers: 3, traffic: 24, parking: { range: 55, count: 30 }, antialias: false },
+  medium: { label: "Sedang", dpr: 1, minDpr: 0.7, shadowMap: 1024, shadowRange: 55, viewDistance: 430, citizens: 12, keepers: 8, traffic: 40, parking: { range: 85, count: 60 }, antialias: true },
+  high: { label: "Tinggi", dpr: 1.75, minDpr: 0.85, shadowMap: 2048, shadowRange: 85, viewDistance: 680, citizens: 18, keepers: 14, traffic: 56, parking: { range: 130, count: 110 }, antialias: true },
 };

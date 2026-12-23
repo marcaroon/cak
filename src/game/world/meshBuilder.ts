@@ -1,6 +1,6 @@
 export interface MeshArrays {
   position: Float32Array;
-  /** Empat byte per vertex (yang terakhir kosong) agar rata 4 byte di GPU. */
+  /** Empat byte per vertex: arah, lalu nomor acak bangunannya (0..127). */
   normal: Int8Array;
   uv: Float32Array;
   /** RGB warna cat, A nomor lapisan texture array. */
@@ -20,6 +20,8 @@ export class MeshBuilder {
   private uv: number[] = [];
   private tint: number[] = [];
   private index: number[] = [];
+  /** Nomor acak 0..1 untuk vertex berikutnya, supaya tiap bangunan punya noda dan isi sendiri. */
+  seed = 0;
 
   get vertexCount(): number {
     return this.position.length / 3;
@@ -27,7 +29,7 @@ export class MeshBuilder {
 
   vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, color: Rgb, layer: number, shade = 1): number {
     this.position.push(x, y, z);
-    this.normal.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127), 0);
+    this.normal.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127), Math.floor(this.seed * 127));
     this.uv.push(u, v);
     this.tint.push(color[0] * shade, color[1] * shade, color[2] * shade, layer);
     return this.position.length / 3 - 1;

@@ -1,6 +1,6 @@
 {
   "mapId": "surabaya-pusat",
-  "version": "2026.12.23-3",
+  "version": "2026.12.23-4",
   "title": "Surabaya Pusat: koridor Tunjungan",
   "crs": "EPSG:32749",
   "origin": { "lon": 112.7371, "lat": -7.256 },

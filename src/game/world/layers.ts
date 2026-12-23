@@ -11,8 +11,12 @@ export const SURFACE = {
   marking: 5,
   kerb: 6,
   concrete: 7,
+  /** Pelataran semen dan ubin di depan bangunan. */
+  yard: 8,
+  /** Ubin pemandu kuning untuk tunanetra. */
+  tactile: 9,
 } as const;
-export const SURFACE_LAYERS = 8;
+export const SURFACE_LAYERS = 10;
 
 /** Ukuran satu ubin tekstur dalam meter. Harus membagi habis ukuran chunk agar sambungan antar chunk menyatu. */
 export const SURFACE_TILE: Record<keyof typeof SURFACE, number> = {
@@ -24,6 +28,8 @@ export const SURFACE_TILE: Record<keyof typeof SURFACE, number> = {
   marking: 4,
   kerb: 2,
   concrete: 4,
+  yard: 4,
+  tactile: 2,
 };
 
 export const FACADE = {
@@ -53,15 +59,27 @@ export const FACADE = {
   metal: 23,
   sign: 24,
   ads: 32,
+  brick: 35,
+  /** Isi ruangan yang terlihat dari balik kaca, lihat ROOM_LAYERS. */
+  inside: 36,
+  /** Kain spanduk: tenda kaki lima, gapura, dan ucapan. */
+  banner: 42,
+  /** Daun rapat untuk pagar hidup dan tanaman pot. */
+  leaf: 45,
 } as const;
 /** Tiap lapisan papan nama memuat empat papan bertumpuk, dan tiap lapisan reklame dua. */
 export const SIGN_LAYERS = 8;
 export const SIGNS_PER_LAYER = 4;
 export const AD_LAYERS = 3;
-export const FACADE_LAYERS = FACADE.ads + AD_LAYERS;
+/** Toko kelontong, warung makan, toko kain, ruang tamu, kantor, bengkel. */
+export const ROOM_LAYERS = 6;
+export const BANNER_LAYERS = 3;
+export const FACADE_LAYERS = FACADE.leaf + 1;
 
 /** Jenis perabot jalan; nomornya sama dengan tools/map/sbymap/props.py. */
-export const FURNITURE = { utilityPole: 0, cart: 1, bin: 2, bench: 3, planter: 4, shelter: 5, stopSign: 6, noParking: 7, billboard: 8, becak: 9 } as const;
+export const FURNITURE = { utilityPole: 0, cart: 1, bin: 2, bench: 3, planter: 4, shelter: 5, stopSign: 6, noParking: 7, billboard: 8, becak: 9, tent: 10, pots: 11, crates: 12, laundry: 13, flag: 14, banner: 15, gateway: 16, banana: 17, weeds: 18 } as const;
+/** Jenis pagar; nomornya sama dengan tools/map/sbymap/yards.py. */
+export const FENCE = { bars: 0, wall: 1, hedge: 2, zinc: 3 } as const;
 
 /** Ditambahkan ke nomor lapisan fasad yang menyala pada malam hari. */
 export const LIT = 128;

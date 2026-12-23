@@ -1,6 +1,6 @@
 """Siapkan karakter dan animasi Microsoft Rocketbox (MIT) untuk web.
 
-    node tools/models/run-blender.mjs people avatar <Nama> <keluaran> [--ratio 0.5] [--cell 768] [--normal]
+    node tools/models/run-blender.mjs people avatar <Nama> <keluaran> [--ratio 0.5] [--cell 1024] [--normal 512] [--quality 84] [--tan 0.8]
     node tools/models/run-blender.mjs people clips
     node tools/models/build-people.mjs      # semuanya, berjalan paralel
 
@@ -71,6 +71,10 @@ def pixels(path, size):
     image.pixels.foreach_get(data)
     data = data.reshape(h, w, 4)
     k = 1024 if size >= 1024 else 512
+    # Sumber yang lebih kecil dari sel atlas digandakan dulu, bukan dipotong habis.
+    if min(h, w) < k:
+        data = data.repeat(max(1, k // h), axis=0).repeat(max(1, k // w), axis=1)
+        h, w = data.shape[:2]
     data = data[: h // k * k, : w // k * k].reshape(k, h // k, k, w // k, 4)
     alpha = data[..., 3:4]
     weight = alpha.sum(axis=(1, 3))
@@ -88,6 +92,18 @@ def save(array, path, quality):
     image.file_format = "WEBP"
     image.save(quality=quality)
     print(f"{path.name}: {w}x{h}, {path.stat().st_size / 1024:.0f} KB")
+
+
+def tan(rgb, amount):
+    """Gelapkan warna kulit menjadi sawo matang. Kain dan rambut dikenali dari rona dan kejenuhannya."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    spread = np.maximum(r - b, 1e-4)
+    ramp = lambda v, a, z: np.clip((v - a) / (z - a), 0, 1)  # noqa: E731
+    hue = (g - b) / spread * 60
+    full = spread / np.maximum(r, 1e-4)
+    skin = (r > g) & (g > b)
+    weight = skin * ramp(hue, 6, 13) * ramp(hue, 38, 32) * ramp(full, 0.14, 0.24) * ramp(full, 0.72, 0.6) * ramp(r, 0.3, 0.5)
+    return rgb * (1 - weight[..., None] * (1 - np.array([0.86, 0.79, 0.7])) * amount)
 
 
 def bleed(rgb, alpha, steps=6):
@@ -123,7 +139,7 @@ def face_out(body, rig, first):
     me.normals_split_custom_set(normals)
 
 
-def avatar(source, target, ratio, cell, normal):
+def avatar(source, target, ratio, cell, normal, quality, skin):
     rig = load(SOURCE / "avatars" / source / f"{source}.fbx")
     for o in list(bpy.data.objects):
         if o.type == "EMPTY":
@@ -169,13 +185,17 @@ def avatar(source, target, ratio, cell, normal):
             c[..., :3] = bleed(c[..., :3], c[..., 3])
         else:
             c[..., 3] = 1
+            if skin:
+                c[..., :3] = tan(c[..., :3], skin)
         sheets.append(c)
-        flat = np.zeros_like(c)
+        if not normal:
+            continue
+        flat = np.zeros((normal, normal, 4), dtype=np.float32)
         flat[..., :] = (0.5, 0.5, 1, 1)
         bump = find(kind, "normal")
-        bumps.append(pixels(bump, cell) if bump else flat)
+        bumps.append(pixels(bump, normal) if bump else flat)
         bumps[-1][..., 3] = 1
-    save(np.concatenate(sheets, axis=1), OUT / f"{target}.webp", 84)
+    save(np.concatenate(sheets, axis=1), OUT / f"{target}.webp", quality)
     if normal:
         save(np.concatenate(bumps, axis=1), OUT / f"{target}-normal.webp", 80)
 
@@ -287,4 +307,4 @@ if args[0] == "clips":
     clips()
 else:
     option = lambda name, default: type(default)(args[args.index(name) + 1]) if name in args else default  # noqa: E731
-    avatar(args[1], args[2], option("--ratio", 1.0), option("--cell", 1024), "--normal" in args)
+    avatar(args[1], args[2], option("--ratio", 1.0), option("--cell", 1024), option("--normal", 0), option("--quality", 84), option("--tan", 0.0))

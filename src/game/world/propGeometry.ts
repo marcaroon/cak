@@ -30,7 +30,7 @@ class PropBuilder {
       const d = s.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t, Math.sin(ang));
       const uu = 0.02 + (k / sides) * u;
       this.push(a.x + d.x * ra, a.y + d.y * ra, a.z + d.z * ra, d.x, d.y, d.z, uu, 0, color);
-      this.push(b.x + d.x * rb, b.y + d.y * rb, b.z + d.z * rb, d.x, d.y, d.z, uu, Math.min(1, len / 4), color);
+      this.push(b.x + d.x * rb, b.y + d.y * rb, b.z + d.z * rb, d.x, d.y, d.z, uu, Math.min(1, len / 3.2), color);
     }
     for (let k = 0; k < sides; k++) {
       const q = base + k * 2;
@@ -92,27 +92,42 @@ interface CanopySpec {
   size: number;
   seed: number;
   trunk: number;
+  /** Banyaknya gumpalan daun; tajuk nyata tidak pernah bulat sempurna. */
+  lobes: number;
 }
 
-function broadleaf({ height, radius, flat, cards, size, seed, trunk }: CanopySpec, detailed: boolean): THREE.BufferGeometry {
+function broadleaf({ height, radius, flat, cards, size, seed, trunk, lobes }: CanopySpec, detailed: boolean): THREE.BufferGeometry {
   const b = new PropBuilder();
   const rnd = seeded(seed);
   const crown = new THREE.Vector3(0, height, 0);
   const fork = new THREE.Vector3((rnd() - 0.5) * 0.4, height * 0.46, (rnd() - 0.5) * 0.4);
-  b.tube(new THREE.Vector3(), fork, trunk, trunk * 0.72, detailed ? 7 : 4, 1, 0.2);
+  // Pangkal batang melebar di atas akar.
+  const foot = fork.clone().multiplyScalar(0.13);
+  if (detailed) b.tube(new THREE.Vector3(), foot, trunk * 1.6, trunk * 1.04, 9, 0.9, 0.22);
+  b.tube(detailed ? foot : new THREE.Vector3(), fork, trunk * (detailed ? 1.04 : 1), trunk * 0.72, detailed ? 9 : 4, 1, 0.22);
+  const clumps = Array.from({ length: lobes }, (_, i) => {
+    if (!i) return { at: new THREE.Vector3(0, height + radius * flat * 0.42, 0), r: radius * 0.56 };
+    const a = (i / (lobes - 1)) * 6.2832 + rnd() * 0.7;
+    const d = radius * (0.5 + rnd() * 0.16);
+    return { at: new THREE.Vector3(Math.cos(a) * d, height + (rnd() - 0.55) * radius * flat * 0.7, Math.sin(a) * d), r: radius * (0.42 + rnd() * 0.13) };
+  });
   const limbs = detailed ? 5 : 2;
   for (let i = 0; i < limbs; i++) {
     const a = (i / limbs) * 6.28 + rnd();
     b.tube(fork, new THREE.Vector3(Math.cos(a) * radius * 0.55, height * (0.86 + rnd() * 0.16), Math.sin(a) * radius * 0.55), trunk * 0.5, trunk * 0.16, detailed ? 5 : 3, 0.9, 0.2);
   }
   for (let i = 0; i < cards; i++) {
-    // Sebaran bola emas supaya kanopi merata, lalu diacak sedikit.
-    const y = 1 - (2 * (i + 0.5)) / cards;
+    // Sebaran bola emas di tiap gumpalan supaya merata, lalu diacak sedikit.
+    const clump = clumps[i % lobes];
+    const j = Math.floor(i / lobes);
+    const y = 1 - (2 * (j + 0.5)) / Math.ceil(cards / lobes);
     const r = Math.sqrt(1 - y * y);
-    const a = i * 2.39996 + rnd() * 0.5;
-    const k = 0.62 + rnd() * 0.38;
-    const at = new THREE.Vector3(Math.cos(a) * r * radius * k, height + y * radius * flat * k, Math.sin(a) * r * radius * k);
-    leafCard(b, crown, at, size * (0.8 + rnd() * 0.45), rnd, 0.72 + 0.34 * ((y + 1) / 2) + rnd() * 0.1);
+    const a = j * 2.39996 + i + rnd() * 0.5;
+    const k = clump.r * (0.66 + rnd() * 0.36);
+    const at = clump.at.clone().add(new THREE.Vector3(Math.cos(a) * r * k, y * k * (0.45 + flat * 0.55), Math.sin(a) * r * k));
+    // Bagian bawah dan dalam tajuk lebih gelap.
+    const lift = THREE.MathUtils.clamp((at.y - height) / (radius * flat * 1.6) + 0.5, 0, 1);
+    leafCard(b, crown.clone().lerp(clump.at, 0.45), at, size * (0.8 + rnd() * 0.45), rnd, 0.6 + 0.48 * lift + rnd() * 0.12);
   }
   return b.build();
 }
@@ -196,11 +211,11 @@ export interface PropGeometries {
 }
 
 export function createPropGeometries(): PropGeometries {
-  const shade = { height: 6.6, radius: 3.5, flat: 0.62, seed: 1777, trunk: 0.23 };
-  const tabebuya = { height: 5.2, radius: 2.4, flat: 0.72, seed: 4242, trunk: 0.13 };
+  const shade = { height: 6.6, radius: 3.5, flat: 0.62, seed: 1777, trunk: 0.23, lobes: 8 };
+  const tabebuya = { height: 5.2, radius: 2.4, flat: 0.72, seed: 4242, trunk: 0.13, lobes: 7 };
   const trees = [
-    { near: broadleaf({ ...shade, cards: 64, size: 2.5 }, true), far: broadleaf({ ...shade, cards: 16, size: 4.2 }, false) },
-    { near: broadleaf({ ...tabebuya, cards: 52, size: 1.65 }, true), far: broadleaf({ ...tabebuya, cards: 14, size: 2.7 }, false) },
+    { near: broadleaf({ ...shade, cards: 96, size: 1.95 }, true), far: broadleaf({ ...shade, cards: 24, size: 3.2 }, false) },
+    { near: broadleaf({ ...tabebuya, cards: 77, size: 1.32 }, true), far: broadleaf({ ...tabebuya, cards: 21, size: 2.1 }, false) },
     { near: palm(true), far: palm(false) },
   ];
   const lamps = [armLamp(), classicLamp()];

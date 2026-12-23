@@ -1,5 +1,5 @@
 {
-  "mapVersion": "2026.12.23-3",
+  "mapVersion": "2026.12.23-4",
   "snapshot": "2026-12-23T03:33:21Z",
   "checks": [
     {
@@ -90,6 +90,12 @@
       "criterion": "0"
     },
     {
+      "check": "Pagar yang melintang di jalan atau menembus gedung",
+      "pass": true,
+      "value": 0,
+      "criterion": "0"
+    },
+    {
       "check": "Kendaraan parkir di atas aspal",
       "pass": true,
       "value": 0,
@@ -124,13 +130,14 @@
     }
   ],
   "counts": {
-    "segitiga": 62686,
+    "segitiga": 71321,
     "gedung": 11107,
-    "trees": 1162,
+    "trees": 1204,
     "lamps": 1348,
     "signs": 84,
-    "furniture": 954,
-    "parkir": 1519,
+    "furniture": 4711,
+    "pagar": 708,
+    "parkir": 2822,
     "lampu lalu lintas": 23
   },
   "absoluteAccuracy": {

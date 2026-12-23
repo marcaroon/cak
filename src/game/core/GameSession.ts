@@ -98,6 +98,8 @@ export class GameSession {
   readonly env: Environment;
   /** Jumlah warga yang diinginkan saat ramai. */
   citizens = 0;
+  /** Penjual dan pembeli kaki lima terbanyak di sekitar pemain. */
+  keepers = 0;
   readonly input = new InputManager();
   readonly audio = new GameAudio();
   readonly camera: ChaseCamera;
@@ -279,6 +281,7 @@ export class GameSession {
     const late = hour < 4.5 || hour >= 22.5;
     const rush = (hour >= 6 && hour < 8.5) || (hour >= 16 && hour < 19);
     if (this.traffic) this.traffic.target = Math.round(this.density * (late ? 0.4 : rush ? 1.12 : 0.92) * (1 - sky.rain * 0.18));
+    this.people.posts = this.options.streamer.postsNear(this.viewer.x, this.viewer.z, 64, Math.round(this.keepers * (late ? 0.5 : 1)));
     this.people.target = Math.round(this.citizens * (late ? 0.4 : 1) * (1 - Math.min(0.7, sky.rain * 1.1)));
   }
 

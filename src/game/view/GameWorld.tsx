@@ -112,7 +112,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const crowd = new CrowdView(session, assets.motions);
     const jobs = new JobView(session, crowd);
     city.apply(jobs.props);
-    const feet = new FootShadows(3 + Math.max(...Object.values(QUALITY).map((q) => q.citizens)));
+    const feet = new FootShadows(3 + Math.max(...Object.values(QUALITY).map((q) => q.citizens + q.keepers)));
     city.apply(player.rig.root);
     crowd.prepare = (person) => city.apply(person);
     root.add(signals.group, ghost.root, skids.mesh, route.group, blob.mesh, player.rig.root, crowd.group, feet.mesh, jobs.group);
@@ -154,6 +154,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       const q = QUALITY[useSettings.getState().quality];
       streamer.viewDistance = q.viewDistance;
       session.citizens = q.citizens;
+      session.keepers = q.keepers;
       crowd.shadows = q.shadowMap > 0;
       if (fleet) {
         fleet.shadows = q.shadowMap > 0;
