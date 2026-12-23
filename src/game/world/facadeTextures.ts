@@ -1,6 +1,5 @@
-import type * as THREE from "three";
 import { AD_LAYERS, BANNER_LAYERS, FACADE, FACADE_LAYERS, SIGN_LAYERS, SIGNS_PER_LAYER } from "./layers";
-import { arrayTexture, GLASS, Pen, PLAIN, TINTED } from "./pen";
+import { GLASS, Pen, PLAIN, TINTED } from "./pen";
 import { ADS, BANNERS, drawAd, drawBanner, drawSign, SIGN_WORDS } from "./signArt";
 
 /**
@@ -169,7 +168,7 @@ const PACKS = [[4, 68, 44], [8, 62, 50], [42, 78, 54], [46, 70, 62], [28, 64, 50
 const HOLE = "#1c1a18";
 
 /** Tekstur 512 px dipakai di semua kualitas selain rendah. */
-export function createFacadeTexture(anisotropy: number, size = 512): THREE.DataArrayTexture {
+export function paintFacades(size: number): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(size * size * 4 * FACADE_LAYERS);
   const layer = (index: number, draw: (p: Mason) => void, grain = 9) => {
     const p = new Mason(size, 700 + index);
@@ -210,7 +209,7 @@ export function createFacadeTexture(anisotropy: number, size = 512): THREE.DataA
       for (let i = 0; i < 26; i++) p.fade(i / 26, 0, 1 / 26, 1, `rgba(0,0,0,${p.rnd() * 0.16})`, "rgba(255,255,255,.05)", true);
     }, 5);
   }
-  return arrayTexture(data, size, FACADE_LAYERS, anisotropy);
+  return data;
 }
 
 type Layer = (index: number, draw: (p: Mason) => void, grain?: number) => void;

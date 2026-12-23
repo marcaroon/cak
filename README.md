@@ -112,7 +112,7 @@ $env:BLENDER_PATH = "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe
 npm run models:build
 ```
 
-Berkas sumber orang berukuran 520 MB dan tidak ikut dalam proyek kecuali di komputer yang sudah mengunduhnya. Daftarnya ada di [docs/CREDITS.md](docs/CREDITS.md). Hasil jadinya, 3,6 MB, sudah ada di `public/models/people`.
+Berkas sumber orang berukuran 520 MB dan tidak ikut dalam proyek kecuali di komputer yang sudah mengunduhnya. Daftarnya ada di [docs/CREDITS.md](docs/CREDITS.md). Hasil jadinya, 6 MB, sudah ada di `public/models/people`.
 
 ## Susunan kode
 

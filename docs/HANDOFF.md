@@ -1,9 +1,9 @@
 # Serah terima
 
 **Tanggal:** 23 Desember 2026
-**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, dan Garasi. Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
+**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), serta detail kota (K8). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Tulisan di layar harus kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
-**Git:** K1, C0, dan C1 sudah digabung ke `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Git:** K1, C0, dan C1 sudah digabung ke `master`. K2 dan K8 ada di cabang `claude/k8-detail-kota` dan menunggu persetujuan pemilik untuk digabung. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Rincian C0 dan C1 ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -15,13 +15,17 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Fisika mobil, transmisi otomatis, drift | `src/game/vehicle/VehicleSim.ts`, `Drivetrain.ts`, `config.ts` |
 | Alur per frame, jeda, pemulihan, mode | `src/game/core/GameSession.ts` |
 | Streaming chunk dan collider | `src/game/world/ChunkStreamer.ts`, `chunkGeometry.ts`, `chunkColliders.ts` |
-| Tampilan jalan, fasad, langit | `src/game/world/materials.ts`, `textures.ts`, `sky.ts` |
+| Tampilan jalan, fasad, langit | `src/game/world/materials.ts`, `sky.ts` |
+| Gambar tekstur kota di Web Worker | `src/game/world/cityTextures.ts`, `paint.worker.ts`, `facadeTextures.ts`, `surfaceTextures.ts`, `signArt.ts` |
+| Pagar, tenda, pot, spanduk, gapura, AC, balkon, talang | `src/game/world/yardProps.ts`, `facadeDetail.ts`, `tools/map/sbymap/yards.py` |
 | Kejar Waktu, checkpoint, GPS | `src/game/modes/TimeTrial.ts`, `gates.ts`, `RouteTracker.ts` |
 | Rekor dan ghost lokal | `src/game/modes/records.ts`, `ghost.ts` |
 | Halaman awal, HUD, peta, sentuh | `src/components` |
 | Turun, jalan, naik mobil | `src/game/people/OnFoot.ts`, `Walker.ts`, `FootCamera.ts` |
 | Warga di trotoar dan percakapan | `src/game/people/SidewalkNet.ts`, `Pedestrians.ts`, `dialog.ts` |
 | Animasi orang | `src/game/people/PersonRig.ts`, `motion.ts`, `limbIk.ts`, `src/game/view/PlayerView.ts` |
+| Telapak terkunci, langkah berputar, kepala menoleh | `src/game/people/Footing.ts`, `gait.ts`, `swivel.ts` |
+| Penjual dan pembeli di kaki lima | `Pedestrians.keepPosts`, `src/game/view/CrowdView.ts` |
 | Lalu lintas, lampu merah, kendaraan parkir | `src/game/traffic/Traffic.ts`, `LaneNet.ts`, `Signals.ts`, `src/game/view/FleetView.ts` |
 | Motor dan kendaraan pinjaman | `src/game/vehicle/Garage.ts`, `config.ts` |
 | Jam, matahari, cuaca BMKG | `src/game/env`, `src/lib/weather.ts`, `src/app/api/cuaca/route.ts` |
@@ -43,18 +47,18 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 158 lulus |
+| `npm test` | 166 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus |
-| `npm run map:validate` | 19 lulus |
+| `npm run map:validate` | 20 lulus |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 23 lulus setelah K1 dan C1 digabung |
+| `npm run test:e2e` | 23 lulus di cabang K8 |
 | `npm run perf` | 60 FPS median di tiga kualitas, juga malam hujan, 1080p, Iris Xe |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
 
 ## Peta
 
-- Snapshot OSM 2026-12-23T03:33:21Z, versi peta `2026.12.23-3`, origin 691787 E 9197584 N (EPSG:32749).
+- Snapshot OSM 2026-12-23T03:33:21Z, versi peta `2026.12.23-4`, origin 691787 E 9197584 N (EPSG:32749).
 - Diimpor 4,02 km², dapat dimainkan 2,83 km² dengan 24,2 km jalan inti.
 - Akurasi absolut belum terverifikasi.
 - Perkiraan: tinggi 10.826 dari 11.107 gedung, lebar sebagian jalan, waktu lampu merah, dan semua trotoar, marka, pohon, perabot jalan, serta lampu jalan. Medan datar. Aturannya di `docs/MAP-DATA.md`.
@@ -71,6 +75,9 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Merek di reklame, gerobak, dan toko adalah rekaan.**
 - **Fasad khas berwarna per titik, bukan per bahan.** Delapan gedung berbagi enam bahan di satu berkas, jadi warnanya bebas tanpa menambah draw call. Bahan bernama `glass` dan `lamp` menyala pada malam hari.
 - **Google Street View tidak dipakai sebagai rujukan** karena pedomannya melarang menjiplak bentuk dari citranya. Rujukannya Mapillary dan Wikimedia Commons, daftarnya di `docs/CREDITS.md`.
+- **Isi ruangan di balik kaca adalah gambar semu di shader** (`roomAt` di `materials.ts`). Tidak ada geometri tambahan, dan di atas 80 m tinggal satu warna.
+- **Noda, retak, dan plester lepas dihitung di shader dari satu tekstur derau**, dengan benih per gedung di byte keempat normal (`meshAttributes.ts`), supaya gedung yang teksturnya sama tetap berbeda.
+- **Kota disembunyikan selama memuat.** Bila ikut digambar, tiap shader ditunggu satu per satu dan halaman berhenti sekitar empat detik. Sekarang semuanya disusun bersamaan lewat `compileAsync` (`warmUp` di `GameWorld.tsx`).
 - **Tekstur kota dan suara dibuat saat runtime.** Tidak ada urusan lisensi dan unduhan tetap kecil.
 - **Orang memakai Microsoft Rocketbox (MIT)**, bukan model buatan sendiri, atas permintaan pemilik. Semua avatar memakai rangka yang sama sehingga satu berkas animasi melayani semuanya.
 - **Kecepatan klip mengikuti kecepatan badan** agar kaki tidak meluncur. Waktu animasi diatur oleh `PersonRig`, bukan oleh `AnimationMixer`.
@@ -102,6 +109,8 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Tes browser bersamaan.** Tiga browser sekaligus di kualitas sedang pernah gagal dengan `ERR_INSUFFICIENT_RESOURCES`. Karena itu `openPlay` memakai kualitas rendah.
 - **NaN di suasana.** Satu angka cuaca yang hilang menghitamkan seluruh gambar 3D. Laporan dari server diperiksa oleh `isReport` di `src/game/env/liveWeather.ts`; kolom baru di `WeatherReport` harus ikut diperiksa di sana.
 - **Cuaca di tes.** Selalu tiruan lewat `steady`, supaya hasil tidak bergantung pada cuaca dan jam sungguhan.
+- **Alpha tekstur fasad.** 255 berarti ikut warna cat, 128 polos, 0 kaca. Gambar baru yang lupa mengisi dasarnya akan tampil sebagai lubang hitam.
+- **Lapisan fasad.** Nomornya dititipkan di alpha `tint` bersama penanda `LIT` (128), jadi paling banyak 128 lapisan.
 - **Model yang baru muncul.** Benda dengan shader baru harus lewat `rehearse` di `GameWorld.tsx`. Tanpa itu permainan tersendat lebih dari 100 ms.
 - **Benda baru di kota.** Harus ikut disaring lewat `Visibility`, dan bayangannya tetap dihitung walaupun bendanya di luar layar.
 - **Fasad baru.** Tambahkan kuncinya di `facades` pada `tools/map/config.json`, bangun ulang peta, lalu buat fungsi bernama sama di `tools/models/facades.py`. `tests/unit/facades.test.ts` memeriksa letaknya terhadap denah dan jalan.

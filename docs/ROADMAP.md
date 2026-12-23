@@ -13,6 +13,8 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 - Turun dan naik mobil dengan pintu yang terbuka, jalan, lari, lompat, dan kamera bahu
 - Tujuh model warga yang berjalan di trotoar, menghindari mobil, dan bisa disapa dalam bahasa Suroboyoan
 - Keterangan sejarah di Siola dan Hotel Majapahit
+- Orang yang mulai, berhenti, dan berbalik dengan langkah yang wajar, telapak yang mengikuti trotoar, dan kepala yang menoleh
+- Bangunan dengan isi ruangan di balik kaca, noda hujan, AC, balkon, dan talang; halaman dengan pagar, tenda kaki lima, pot, spanduk, dan gapura
 - Delapan fasad khas Tunjungan yang dibuat dari foto rujukan, dari jembatan Tunjungan Romansa sampai Monumen Pers
 - Lalu lintas enam jenis kendaraan yang berhenti di 23 simpang berlampu, dan kamera ETLE untuk pemain
 - Motor dan mobil parkir yang bisa dipinjam
@@ -26,10 +28,7 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 
 | Perbaikan | Alasan | Ukuran |
 | --- | --- | --- |
-| Animasi mulai, berhenti, dan berbalik | Sekarang badan langsung berputar. Ini pembeda terbesar antara "bisa jalan" dan "terasa GTA" | Sedang |
-| Telapak kaki menyesuaikan kerb dan tangga | Rocketbox sudah punya tulangnya, dan IK dua tulang sudah ada di kode | Kecil |
-| Kepala warga menoleh ke pemain | Murah, tetapi membuat orang terasa sadar | Kecil |
-| Warga punya kegiatan: duduk di kafe, menunggu, mengobrol berdua, memotret | Orang yang hanya lewat cepat terasa seperti hiasan | Sedang |
+| Warga punya kegiatan: menunggu, mengobrol berdua, memotret | Penjual dan pembeli kaki lima sudah ada; sisanya masih hanya lewat | Sedang |
 | Pilihan jawaban saat menyapa | Pintu masuk untuk misi | Sedang |
 | Pilih karakter dan pakaian pemain | Tujuh model lain sudah siap dipakai | Kecil |
 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Untuk pemain yang hafal jalan dan untuk merekam video | Kecil |

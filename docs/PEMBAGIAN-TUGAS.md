@@ -21,7 +21,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K1 | Fasad Tunjungan yang bisa dikenali, 5 sampai 8 gedung | Claude | Foto rujukan dari pemilik, atau izin memakai foto berlisensi bebas | selesai |
 | C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | siap |
 | C3 | Pilihan jawaban saat menyapa warga | Codex | C1 | siap |
-| K2 | Gerak orang: mulai, berhenti, berbalik, telapak kaki di kerb, kepala menoleh | Claude | K1 | siap |
+| K2 | Gerak orang: mulai, berhenti, berbalik, telapak kaki di kerb, kepala menoleh | Claude | K1 | selesai di `claude/k2-gerak-orang`, menunggu digabung |
 | K3 | Warga punya kegiatan: duduk, menunggu, mengobrol, memotret | Claude | K2 | siap |
 | K4 | Halte bernama di data peta | Claude | K1 | siap |
 | C4 | Naik angkot dan Suroboyo Bus sebagai penumpang | Codex | K4 | menunggu K4 |
@@ -30,6 +30,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K5 | Menyetel setir, rem, kamera, kepadatan, dan suara | Claude | Catatan pemilik setelah menyetir 10 menit | menunggu pemilik |
 | K6 | Perbaikan untuk ponsel | Claude | Hasil FPS dari ponsel pemilik | menunggu pemilik |
 | K7 | Rekaman suara asli berlisensi bebas | Claude | Izin mengunduh tiap berkas | menunggu pemilik |
+| K8 | Detail bangunan, halaman, jalan, pohon, dan orang di seluruh kota | Claude | K2 | selesai di `claude/k8-detail-kota`, menunggu digabung |
 | C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
 
 Yang bisa berjalan bersamaan: C0 dan C1 dengan K1, lalu C2 dan C3 dengan K2. Memperluas peta belum boleh dikerjakan siapa pun; syaratnya ada di `docs/ROADMAP.md`.
@@ -89,6 +90,13 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 23 Desember 2026, K8, Claude, di cabang `claude/k8-detail-kota` (berisi K2 juga). Yang perlu diketahui Codex:
+  - Versi peta naik ke `2026.12.23-4`, jadi rekor Kejar Waktu lama tidak terpakai. Wilayahnya tidak berubah.
+  - `FURNITURE`, `FENCE`, `SURFACE`, dan `FACADE` di `world/layers.ts` bertambah di ujung; nomor lama tetap. Lapisan fasad harus di bawah 128.
+  - `textures.ts` dipecah: `pen.ts` (alat gambar dan derau), `facadeTextures.ts` (dinding, toko, isi ruangan), `signArt.ts` (papan, reklame, spanduk).
+  - `Citizen` punya `seated` dan keadaan baru `post` untuk penjual dan pembeli. K3 bisa melanjutkan dari sana.
+  - Pagar, pot, tenda, dan gapura punya collider. `summon` di Garasi sudah menghindari tiang dan tembok, jadi tidak perlu diubah.
+- 23 Desember 2026, K2, Claude: gerak orang selesai di `claude/k2-gerak-orang`. `PersonRig.move` menggantikan pengaturan posisi langsung untuk orang yang dekat, dan `Walker.pace` adalah laju nyata untuk langkah kaki. C6 bisa dimulai setelah cabang ini digabung.
 - 23 Desember 2026, perbaikan, Claude: temuan Codex tentang respons cuaca `{}` sudah diperbaiki dan digabung ke `master`. Laporan yang tidak lengkap diabaikan, cuaca tetap cerah, dan permintaan diulang tiga menit kemudian.
 - 23 Desember 2026, C0 dan C1, Claude: `codex/c1-garasi` digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru.
   - Git hanya menandai tiga dokumen, tetapi ada satu bentrok yang tidak terlihat: bahan fasad K1 bernama `paint`, sama dengan cat kendaraan yang dicari tes Garasi. Bahan fasad diganti menjadi `plaster`. Nama `paint` hanya untuk cat kendaraan.

@@ -64,7 +64,11 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     root.add(city.group);
 
     const streets = [...new Set(assets.map.graph.edges.filter((e) => !e.c.startsWith("service")).map((e) => assets.map.graph.names[e.n]))].filter(Boolean);
-    const materials = createWorldMaterials(streets, Math.min(8, gl.capabilities.getMaxAnisotropy()), city);
+    const materials = createWorldMaterials(streets, Math.min(8, gl.capabilities.getMaxAnisotropy()), city, useSettings.getState().quality !== "low");
+    let painted = false;
+    materials.ready.then(() => (painted = true), (error: unknown) => {
+      if (!closed) useGame.setState({ phase: "error", error: `Tekstur kota gagal dibuat: ${error instanceof Error ? error.message : error}` });
+    });
     const props = createPropGeometries();
 
     // Satu lantai besar menjamin mobil tidak pernah jatuh ke ruang kosong.
@@ -123,11 +127,32 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
      * kemunculan pertama warga atau kendaraan menahan layar lebih dari 100 ms.
      */
     const stage: { object: THREE.Object3D; done: () => void }[] = [];
+    const compile = (object: THREE.Object3D) => {
+      // Shader bergantung pada jumlah lampu, dan three hanya menghitung lampu yang tampak.
+      const shown = root.visible;
+      root.visible = true;
+      const ready = gl.compileAsync(object, camera, scene);
+      root.visible = shown;
+      return ready;
+    };
+    /**
+     * Kota disembunyikan sampai semua shadernya siap. Bila ikut digambar selama
+     * memuat, tiap shader ditunggu satu per satu dan halaman berhenti sekitar
+     * empat detik; disusun sekaligus, driver mengerjakannya bersamaan.
+     */
+    root.visible = false;
+    let warmth: "cold" | "warming" | "warm" = "cold";
+    const warmUp = () => {
+      if (warmth !== "cold") return;
+      warmth = "warming";
+      void compile(scene).catch(() => {}).then(() => (warmth = "warm"));
+    };
     const rehearse = async (object: THREE.Object3D) => {
-      await gl.compileAsync(object, camera, scene);
+      await compile(object);
       if (!closed) await new Promise<void>((done) => stage.push({ object, done }));
     };
     const drawRehearsal = () => {
+      if (warmth !== "warm") return;
       const next = stage.shift();
       if (!next) return;
       const { object, done } = next;
@@ -140,6 +165,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       const guest = object.parent === null && object !== scene;
       if (guest) root.add(object);
       if (object !== scene) for (const o of [streamer.group, boundary.group]) show(o, false);
+      show(root, true);
       object.traverse((o) => show(o, true));
       gl.render(scene, camera);
       for (const [o, visible, culled] of before.reverse()) [o.visible, o.frustumCulled] = [visible, culled];
@@ -248,12 +274,15 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         useGame.setState({ phase: "error", error: `${streamer.failed}. Periksa koneksi, lalu coba lagi.` });
         return;
       }
-      if (ready < total || compiling) return;
+      // Satu potongan kota sudah cukup untuk mengenali semua bahan.
+      if (ready > 0) warmUp();
+      if (ready < total || !painted || compiling) return;
       compiling = true;
       useGame.setState({ loading: { done: ASSET_PARTS + total, total: ASSET_PARTS + total, label: "Menghangatkan mesin" } });
       void rehearse(scene).catch(() => {}).then(() => {
         if (closed) return;
         begun = true;
+        root.visible = true;
         session.begin();
         onReady(session);
         // Warga menyusul di latar; permainan tetap jalan bila unduhannya gagal.

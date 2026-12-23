@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-3`.
+Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, cabang `claude/k8-detail-kota`.
 
 ## Ringkasan
 
@@ -8,11 +8,11 @@ Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-3`.
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 158 dari 158 lulus |
+| Tes unit (Vitest) | 166 dari 166 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus |
-| Validasi peta | 19 dari 19 lulus |
+| Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 23 dari 23 lulus setelah K1 dan C1 digabung |
+| Tes browser (Playwright, Chrome 159) | 23 dari 23 lulus di cabang K8 |
 
 ## Garasi
 
@@ -44,6 +44,7 @@ Angka di bawah dihitung oleh `npm run map:validate`. Hasil lengkapnya di `docs/m
 | Gedung yang memotong jalur mobil | 0 | 0 |
 | Pohon, lampu, papan, perabot, atau kendaraan parkir di atas aspal | 0 | 0 |
 | Perabot jalan di dalam gedung | 0 | 0 |
+| Pagar yang melintang di jalan atau menembus gedung | 0 | 0 |
 | Garis henti lampu merah di luar aspal | 0 | 0 |
 | Tempat misi lebih dari 120 m dari ruas jalannya | 0 | 0 |
 
@@ -106,7 +107,32 @@ Diperiksa di peta asli dengan fisika yang sama seperti game (`tests/unit/people.
 - warga berada di trotoar pada minimal 86 % sampel selama satu menit di tiga lokasi; sisanya mulut gang dan jalan masuk
 - warga menghindari mobil 50 km/jam yang datang lurus dan tidak pernah berada di dalam badan mobil
 
+- penjual dan pembeli tinggal di tempatnya, hanya di dekat gerobak dan tenda, dan tetap bisa disapa
+
 Posisi duduk, langkah, dan arah wajah delapan karakter diperiksa lewat tangkapan layar.
+
+### Gerak orang (K2)
+
+Pergeseran terbesar telapak yang seharusnya diam, diukur oleh `tests/unit/footing.test.ts` dengan rangka dan klip asli:
+
+| Gerakan | Sebelum | Sesudah |
+| --- | --- | --- |
+| Mulai jalan | 63 cm | 4 cm |
+| Berhenti dari jalan | 103 cm | 6 cm |
+| Berhenti dari lari | 81 cm | 2 cm |
+| Berbalik lalu jalan | 83 cm | 10 cm |
+| Lari lalu berbalik arah | 85 cm | 8 cm |
+| Berputar di tempat | 94 cm | 3 cm |
+| Naik trotoar | 273 cm | 13 cm |
+
+Telapak yang masuk ke dalam trotoar turun dari 10,4 cm menjadi 0,5 cm. Angkanya dari simulasi tanpa grafis; luwes atau tidaknya gerak itu belum dinilai pemain.
+
+## Detail kota (K8)
+
+Dua belas titik tetap di peta dipotret sebelum dan sesudah pada siang hari, lalu sebagian diulang pada sore, malam, malam hujan, dan hujan petir. Penilaiannya dengan mata, tanpa membandingkan dengan foto lapangan titik demi titik.
+
+- Pelataran, pagar, dan isi halaman tidak ada yang berada di aspal atau di dalam gedung (validasi peta).
+- Letak pagar, pohon, dan barang di halaman adalah aturan dan acakan, **bukan** keadaan sebenarnya di alamat itu.
 
 ## Lalu lintas, kendaraan, dan narik
 
@@ -148,6 +174,25 @@ Tabel di atas diukur sebelum fasad khas ditambahkan. Sesudahnya, 32 pasang gamba
 Celah di antara gedung yang lebih sempit dari sekitar 4 piksel bisa luput.
 
 ## Performa
+
+### Sesudah detail kota (K8)
+
+| | Rendah, siang | Sedang, siang | Sedang, malam hujan | Tinggi, malam hujan |
+| --- | --- | --- | --- | --- |
+| FPS median (sasaran 60) | 59,9 | 59,9 | 59,9 | 59,9 |
+| Waktu frame P95 | 16,8 ms | 16,8 ms | 16,8 ms | 16,8 ms |
+| Frame terburuk | 49,8 ms | 33,5 ms | 50,0 ms | 49,9 ms |
+| Frame di atas 33 ms | 1 | 3 | 4 | 7 |
+| Draw call, terbanyak | 208 | 316 | 321 | 403 |
+| Segitiga, terbanyak | 258 ribu | 445 ribu | 435 ribu | 545 ribu |
+| Kendaraan di sekitar pemain, terbanyak | 41 | 63 | 60 | 122 |
+| Unduhan sampai bisa menyetir (sasaran ≤ 15 MB) | 5,9 MB | 6,0 MB | 6,0 MB | 6,4 MB |
+| Unduhan selama pengukuran | 10,2 MB | 10,4 MB | 10,4 MB | 10,8 MB |
+| Waktu sampai bisa menyetir, server lokal | 5,8 dtk | 6,8 dtk | 7,0 dtk | 6,7 dtk |
+
+Dibanding `master`, segitiga terbanyak bertambah sepertiga sampai separuh dan unduhan sampai bisa menyetir bertambah 0,2 sampai 0,5 MB. FPS median tidak berubah, tetapi frame yang tersendat sedikit lebih banyak: 1 sampai 7 frame di atas 33 ms per 32 detik.
+
+Detail ini sempat menaikkan waktu siap dari sekitar 6 menjadi 9,5 detik. Penyebabnya kompilasi shader yang ditunggu satu per satu (3,9 detik) dan tekstur yang digambar di thread utama (1,2 detik). Sesudah kompilasi dibuat bersamaan dan tekstur dipindah ke Web Worker, waktunya 5,8 sampai 7,0 detik, sedikit lebih lama daripada `master` (5,4 sampai 6,4 detik).
 
 ### Sesudah K1 dan C1 digabung
 
@@ -209,6 +254,7 @@ Yang perlu diperhatikan:
 
 ## Belum diuji
 
+- **Kemiripan suasana oleh orang Surabaya.** Detail K8 dibuat dari ciri umum kota, belum dinilai warga atau pemilik.
 - **Kemiripan fasad oleh orang yang mengenal Tunjungan.** Baru dibandingkan dengan foto. Beberapa foto berumur bertahun-tahun, jadi warna atau papan nama hari ini bisa berbeda.
 - **Ponsel dan tablet fisik.** Kontrol sentuh hanya diuji lewat emulasi Chrome. Sasaran 30 FPS di ponsel belum diukur.
 - **Firefox, Safari, dan Edge.**

@@ -1,5 +1,3 @@
-import * as THREE from "three";
-
 export const TINTED = 255;
 export const PLAIN = 128;
 export const GLASS = 0;
@@ -22,7 +20,9 @@ export class Pen {
   readonly rnd: () => number;
 
   constructor(readonly size: number, seed: number) {
+    // Di Web Worker tidak ada `document`; perintah gambarnya sama.
     const make = () => {
+      if (typeof document === "undefined") return new OffscreenCanvas(size, size).getContext("2d", { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
       const c = document.createElement("canvas");
       c.width = c.height = size;
       return c.getContext("2d", { willReadFrequently: true })!;
@@ -119,25 +119,11 @@ export class Pen {
   }
 }
 
-export function arrayTexture(data: Uint8Array<ArrayBuffer>, size: number, layers: number, anisotropy: number): THREE.DataArrayTexture {
-  const t = new THREE.DataArrayTexture(data, size, size, layers);
-  t.format = THREE.RGBAFormat;
-  t.type = THREE.UnsignedByteType;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = anisotropy;
-  t.needsUpdate = true;
-  return t;
-}
-
 /**
  * Derau yang menyambung di tepinya, dipakai shader untuk noda, retak, dan lumut.
  * R dan G bergumpal besar, A sedang, B berbutir halus.
  */
-export function createNoiseTexture(size = 256): THREE.DataTexture {
+export function paintNoise(size: number): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(size * size * 4);
   const channels: [cells: number, octaves: number][] = [[4, 6], [4, 6], [32, 3], [8, 5]];
   channels.forEach(([cells, octaves], c) => {
@@ -169,11 +155,5 @@ export function createNoiseTexture(size = 256): THREE.DataTexture {
     // Diregangkan sedikit karena jumlah beberapa oktaf berkumpul di tengah.
     for (let i = 0; i < sum.length; i++) data[i * 4 + c] = Math.min(255, Math.max(0, ((sum[i] / total - 0.5) * 1.5 + 0.5) * 255));
   });
-  const t = new THREE.DataTexture(data, size, size);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true;
-  t.needsUpdate = true;
-  return t;
+  return data;
 }

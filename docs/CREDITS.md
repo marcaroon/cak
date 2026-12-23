@@ -17,7 +17,8 @@ Cuaca dari [BMKG](https://www.bmkg.go.id/data/prakiraan-cuaca), prakiraan untuk 
 | Tiang, kabel, gerobak, halte, reklame, bangku, lampu lalu lintas | Dibentuk saat chunk dimuat, `src/game/world/furniture.ts` dan `src/game/view/SignalView.ts` |
 | Siola dan Majapahit (`siola.glb`, `majapahit.glb`) | Blender, `tools/models/landmarks.py`, di atas denah OSM |
 | Delapan fasad khas Tunjungan (`tunjungan.glb`) | Blender, `tools/models/facades.py` dan `facade_kit.py`, di atas denah OSM. Teksturnya dibuat dengan rumus, bukan dari foto |
-| Tekstur jalan, fasad, papan toko, langit, pohon | Digambar saat game dimuat, `src/game/world` |
+| Tekstur jalan, fasad, isi toko, papan toko, spanduk, langit, pohon | Digambar saat game dimuat, `src/game/world` |
+| Pagar, tenda, pot, gapura, jemuran, bendera, unit AC, balkon | Dibentuk saat chunk dimuat, `src/game/world/yardProps.ts` dan `facadeDetail.ts` |
 | Suara mesin, ban, klakson, hujan, guntur, burung, jangkrik, penjual keliling | Disintesis dengan Web Audio, `src/game/audio` |
 | Gambar halaman awal | Tangkapan layar game, `tools/capture-hero.mjs` |
 
@@ -62,7 +63,7 @@ Semua orang memakai [Microsoft Rocketbox](https://github.com/microsoft/Microsoft
 | `f1`, `f2`, `f3` | Female_Adult_06, 03, 08 |
 | `clips.bin` | 13 animasi `m_*` dan 9 animasi `f_*`, daftarnya di `tools/models/people.py` |
 
-Perubahan: tekstur digabung dan diperkecil, segitiga warga dikurangi, tulang wajah dilebur ke kepala, dan arah permukaan helai rambut diperbaiki. Berkas sumber disimpan di `tools/models/source/rocketbox` (520 MB, diabaikan Git): isi tiap avatar di `avatars/<Nama>/`, animasi `.max.fbx` di `animations/`, dan `LICENSE.md`.
+Perubahan: tekstur digabung dan diperkecil (warga 1024 px dengan peta relief 512 px), warna kulit `m1`, `m2`, `f1`, `f2`, dan `f3` digelapkan sedikit, segitiga warga dikurangi, tulang wajah dilebur ke kepala, dan arah permukaan helai rambut diperbaiki. Berkas sumber disimpan di `tools/models/source/rocketbox` (520 MB, diabaikan Git): isi tiap avatar di `avatars/<Nama>/`, animasi `.max.fbx` di `animations/`, dan `LICENSE.md`.
 
 ## Rujukan keterangan gedung
 

@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import type { CityLight } from "./CityLight";
 import { FACADE, LIT, SURFACE } from "./layers";
-import { createFacadeTexture } from "./facadeTextures";
-import { createNoiseTexture } from "./pen";
-import { createFoliageTexture, createStreetSignAtlas, createSurfaceTexture, type StreetSignAtlas } from "./textures";
+import { createCityTextures } from "./cityTextures";
+import { createFoliageTexture, createStreetSignAtlas, type StreetSignAtlas } from "./textures";
 
 const VERTEX_HEAD = /* glsl */ `
 attribute vec4 tint;
@@ -361,19 +360,19 @@ export interface WorldMaterials {
   street: THREE.MeshStandardMaterial;
   signs: StreetSignAtlas;
   time: { value: number };
+  /** Tekstur jalan dan dinding sudah selesai digambar. */
+  ready: Promise<void>;
   dispose(): void;
 }
 
 /** `sharp` memakai tekstur dinding 512 px; tanpa itu 256 px untuk perangkat lemah. */
 export function createWorldMaterials(streetNames: string[], anisotropy: number, city: CityLight, sharp = true): WorldMaterials {
   const time = { value: 0 };
-  const surfaceMap = createSurfaceTexture(anisotropy);
-  const facadeMap = createFacadeTexture(anisotropy, sharp ? 512 : 256);
-  const noise = createNoiseTexture();
+  const painted = createCityTextures(anisotropy, sharp ? 512 : 256);
   const signs = createStreetSignAtlas(streetNames, anisotropy);
   const materials = {
-    surface: layeredMaterial("surface", surfaceMap, noise),
-    facade: layeredMaterial("facade", facadeMap, noise),
+    surface: layeredMaterial("surface", painted.surface, painted.noise),
+    facade: layeredMaterial("facade", painted.facade, painted.noise),
     water: waterMaterial(time),
     trees: [foliageMaterial("shade", time), foliageMaterial("tabebuya", time), foliageMaterial("palm", time)],
     lamp: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }),
@@ -384,9 +383,10 @@ export function createWorldMaterials(streetNames: string[], anisotropy: number, 
     ...materials,
     signs,
     time,
+    ready: painted.ready,
     dispose() {
       for (const m of [materials.surface, materials.facade, materials.water, materials.lamp, materials.street, ...materials.trees]) m.dispose();
-      for (const t of [surfaceMap, facadeMap, noise, signs.texture, ...materials.trees.map((m) => m.map)]) t?.dispose();
+      for (const t of [painted, signs.texture, ...materials.trees.map((m) => m.map)]) t?.dispose();
     },
   };
 }

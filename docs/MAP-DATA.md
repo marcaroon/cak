@@ -8,7 +8,7 @@
 | Snapshot | 2026-12-23T03:33:21Z |
 | Berkas | `tools/map/raw/tunjungan.osm.json` (20,5 MB, tidak dikirim ke browser) |
 | Kueri | `tools/map/query.overpassql` |
-| Versi peta | `2026.12.23-3` |
+| Versi peta | `2026.12.23-4` |
 | Lisensi | ODbL 1.0, © OpenStreetMap contributors |
 
 SHA-256 snapshot tersimpan di `manifest.json` bersama batas wilayah, origin, dan statistik. Game hanya membaca hasil di `public/maps`; tidak ada kueri ke layanan peta saat bermain.
@@ -25,9 +25,11 @@ Data dari Pemkot Surabaya, DEMNAS, atau survei lapangan belum dipakai.
 | Gedung | 11.108 |
 | Chunk | 79, masing-masing 256 × 256 m |
 | Lampu lalu lintas | 23 simpang |
-| Tempat parkir | 1.519 |
-| Perabot jalan | 954, ditambah 1.162 pohon dan 1.348 lampu jalan |
-| Ukuran | 3,92 MB |
+| Tempat parkir | 2.822 |
+| Perabot jalan dan isi halaman | 4.711, ditambah 1.204 pohon dan 1.348 lampu jalan |
+| Pagar | 708 ruas |
+| Pelataran di depan bangunan | 85.406 m² |
+| Ukuran | 4,43 MB |
 
 Area mencakup Tunjungan, Embong Malang, Blauran, Praban, Genteng Kali, Gubernur Suryo, Yos Sudarso, dan Ketabang Kali. Batasnya mengikuti jaringan jalan agar rute bisa diputar secara legal. Di game, batas tampak sebagai pagar dan garis jingga di peta besar.
 
@@ -76,6 +78,13 @@ Periode tiap foto berbeda (2010-an sampai 2026), jadi tampilannya bukan keadaan 
 **Lampu lalu lintas:** simpangnya dari OSM. Letak tiang, garis henti, pembagian fase, dan lamanya hijau (dengan kuning dan jeda merah semua) dibuat oleh pipeline, bukan data Dinas Perhubungan.
 
 **Tempat misi:** 74 tempat bernama dari OSM, seperti restoran, hotel, dan stasiun. Permainan memakai 66 di antaranya, yang bisa dicapai dari jaringan jalan tanpa melanggar arah.
+
+**Halaman** dibuat oleh `tools/map/sbymap/yards.py` dari denah OSM dengan aturan dan acakan yang tetap, bukan hasil survei:
+
+- `yard`: tanah di antara trotoar dan muka toko, kantor, atau gedung publik menjadi pelataran semen. Luasnya diambil dari `ground`, jadi jumlah semua permukaan tetap sama
+- `fences`: pagar di tepi persil rumah dan gedung publik dengan celah gerbang, serta pagar seng di sebagian tanah kosong
+- `tactile`: ubin pemandu kuning di trotoar jalan utama, putus di simpang dan di sekitar tiang
+- `furniture`: pot, dagangan, tenda kaki lima, jemuran, tiang bendera, spanduk, gapura di mulut gang, rumpun pisang, dan ilalang
 
 **Sepenuhnya perkiraan:** trotoar, marka, kerb, gang yang melandai, pohon, lampu jalan, tiang dan kabel, gerobak, halte, reklame, rambu, kendaraan parkir, papan nama toko, warna gedung, dan lebar sungai yang tidak memiliki poligon (26 m).
 
