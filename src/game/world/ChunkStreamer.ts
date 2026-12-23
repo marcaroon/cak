@@ -151,16 +151,19 @@ export class ChunkStreamer {
   }
 
   /** Penjual dan pembeli kaki lima dalam `range` meter, yang terdekat dulu. */
-  postsNear(x: number, z: number, range: number, count: number): Post[] {
+  postsNear(x: number, z: number, range: number, count: { trade: number; idle: number }, raining: boolean): Post[] {
     const found: { post: Post; d: number }[] = [];
     for (const { geometry: { id, origin, posts } } of this.live.values()) {
       for (let i = 0; i < posts.length; i += 4) {
         const [px, pz] = [posts[i] + origin[0], posts[i + 1] + origin[1]];
         const d = Math.hypot(px - x, pz - z);
-        if (d < range) found.push({ d, post: { key: `${id}/${i}`, x: px, z: pz, yaw: posts[i + 2], seat: posts[i + 3] > 0 } });
+        // Bangku tanpa atap kosong saat hujan.
+        const idle = posts[i + 3] >> 1;
+        if (d < range && !(raining && idle === 1)) found.push({ d, post: { key: `${id}/${i}`, x: px, z: pz, yaw: posts[i + 2], seat: posts[i + 3] % 2 > 0, idle: idle > 0 } });
       }
     }
-    return found.sort((a, b) => a.d - b.d).slice(0, count).map((f) => f.post);
+    const near = found.sort((a, b) => a.d - b.d).map((f) => f.post);
+    return [...near.filter((p) => !p.idle).slice(0, count.trade), ...near.filter((p) => p.idle).slice(0, count.idle)];
   }
 
   /** Kemajuan chunk dalam radius tertentu, untuk layar pemuatan. */

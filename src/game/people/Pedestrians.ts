@@ -5,15 +5,19 @@ import { SidewalkNet, type Placed, type SidewalkSpot } from "./SidewalkNet";
 import { swivel } from "./swivel";
 import { wrapAngle } from "./Walker";
 
-export type CitizenState = "walk" | "stand" | "talk" | "dodge" | "guest" | "post";
+export type CitizenState = "walk" | "stand" | "talk" | "chat" | "dodge" | "guest" | "post";
+/** Yang dilakukan tangannya dengan ponsel. */
+export type PhoneUse = "photo" | "scroll";
 
-/** Tempat tetap seseorang di kaki lima: penjual di balik gerobak atau pembeli di bangku. */
+/** Tempat tetap seseorang: penjual di balik gerobak, pembeli di bangku, atau orang yang duduk dan menunggu. */
 export interface Post {
   key: string;
   x: number;
   z: number;
   yaw: number;
   seat: boolean;
+  /** Benar untuk bangku taman dan halte: orangnya bersantai, bukan berjualan atau makan. */
+  idle?: boolean;
 }
 
 export interface Citizen {
@@ -36,6 +40,7 @@ export interface Citizen {
   /** Titik yang sedang dilihat; null memandang ke depan. */
   gaze: { x: number; y: number; z: number } | null;
   seated: boolean;
+  phone: PhoneUse | null;
 }
 
 interface Mind extends Citizen {
@@ -58,6 +63,12 @@ interface Mind extends Citizen {
   sight: { x: number; y: number; z: number };
   /** Penjaga gerobak dan pembelinya; null untuk pejalan kaki. */
   post: Post | null;
+  /** Lawan mengobrol sesama warga. */
+  partner: Mind | null;
+  /** Sisa waktu sebelum orang di bangku berganti kegiatan. */
+  busy: number;
+  /** Jeda sebelum mau berhenti mengobrol dengan orang yang berpapasan. */
+  aloof: number;
 }
 
 export interface CarThreat {
@@ -92,13 +103,17 @@ export const TALK_RANGE = 2.6;
 /** Pejalan kaki yang lewat sedekat ini dilirik sebentar. */
 const GLANCE = 5.5;
 /** Tinggi mata dari telapak. */
-const EYES = 1.6;
+const EYES = { stand: 1.6, sit: 1.24 };
+/** Jarak berdiri dua orang yang mengobrol. */
+const CHAT = 1.05;
+/** Bangunan terkenal dipotret dari jarak ini. */
+const SIGHT = { min: 14, max: 110 };
 /** Penjual muncul dan hilang pada jarak ini, meter. */
 const POSTS = { hidden: 34, forget: 80 };
 /** Laju putar badan (rad/detik) dan percepatannya. */
 const TURN = { calm: 3.4, startled: 9, push: 24, jump: 90 };
 
-const still = () => ({ spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, post: null });
+const still = () => ({ spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, phone: null, post: null, partner: null, busy: 0, aloof: 0 });
 
 export class Pedestrians {
   readonly list: Mind[] = [];
@@ -110,6 +125,8 @@ export class Pedestrians {
   readonly sitters: number[] = [];
   /** Penjual dan pembeli yang seharusnya ada di sekitar pemain. */
   posts: readonly Post[] = [];
+  /** Bangunan yang pantas dipotret. */
+  sights: readonly { x: number; z: number }[] = [];
   readonly net: SidewalkNet;
   private nextId = 0;
   private spawnWait = 0;
@@ -154,16 +171,70 @@ export class Pedestrians {
     for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.obstacle(p.x, p.z, ux, uz, 0.4)) return false;
     const y = this.ground(p.x, p.z, 0.3);
     if (y < 0.05) return false;
-    const stand = this.random() < 0.22;
-    const used = this.list.map((c) => c.look);
-    // Wajah yang paling jarang terlihat didahulukan.
-    const look = Array.from({ length: this.looks }, (_, i) => i).sort((a, b) => used.filter((u) => u === a).length - used.filter((u) => u === b).length || this.random() - 0.5)[0];
-    this.list.push({
-      id: this.nextId++, look, x: p.x, y, z: p.z, yaw: Math.atan2(p.dx, p.dz), speed: 0, state: stand ? "stand" : "walk", gesture: null, size: 0.96 + this.random() * 0.07,
-      spot, lateral, shift: 0, pace: 1.05 + this.random() * 0.5, timer: stand ? 6 + this.random() * 14 : 12 + this.random() * 40, check: this.random() * 0.3, floor: y,
-      corner: this.net.corner(spot, lateral), away: { x: 0, z: 0 }, face: Math.atan2(-p.dz * spot.side, p.dx * spot.side), goal: null, ...still(),
-    });
+    const c = this.resident(spot, lateral, p, y);
+    if (this.random() >= 0.3) return true;
+    if (this.random() < 0.55 || !this.accompany(c, p)) this.rest(c);
     return true;
+  }
+
+  /** Wajah yang paling jarang terlihat, terutama di sekitar titik ini, supaya orang kembar tidak bersebelahan. */
+  private freshFace(looks: readonly number[], x: number, z: number): number {
+    const seen = looks.map((look) => {
+      let n = this.random();
+      for (const c of this.list) if (c.look === look) n += Math.hypot(c.x - x, c.z - z) < 12 ? 20 : 1;
+      return { look, n };
+    });
+    return seen.reduce((a, b) => (b.n < a.n ? b : a)).look;
+  }
+
+  private resident(spot: SidewalkSpot, lateral: number, p: Placed, y: number): Mind {
+    const look = this.freshFace(Array.from({ length: this.looks }, (_, i) => i), p.x, p.z);
+    const c: Mind = {
+      id: this.nextId++, look, x: p.x, y, z: p.z, yaw: Math.atan2(p.dx, p.dz), speed: 0, state: "walk", gesture: null, size: 0.96 + this.random() * 0.07,
+      spot, lateral, shift: 0, pace: 1.05 + this.random() * 0.5, timer: 12 + this.random() * 40, check: this.random() * 0.3, floor: y,
+      corner: this.net.corner(spot, lateral), away: { x: 0, z: 0 }, face: Math.atan2(-p.dz * spot.side, p.dx * spot.side), goal: null, ...still(),
+    };
+    this.list.push(c);
+    return c;
+  }
+
+  /** Munculkan kenalan di sebelahnya; keduanya sudah mengobrol saat terlihat. */
+  private accompany(c: Mind, p: Placed): boolean {
+    const s = c.spot.s + CHAT;
+    if (s > this.net.length(c.spot.edge) - c.corner.cut || this.obstacle(c.x, c.z, p.dx, p.dz, CHAT + 0.4)) return false;
+    const q = this.net.at(c.spot, s, c.lateral, { x: 0, z: 0, dx: 0, dz: 0 });
+    const y = this.ready(q.x, q.z) ? this.ground(q.x, q.z, 0.3) : 0;
+    if (y < 0.05) return false;
+    const o = this.resident({ ...c.spot, s }, c.lateral, q, y);
+    o.yaw = wrapAngle(c.yaw + Math.PI);
+    this.converse(c, o);
+    return true;
+  }
+
+  private converse(a: Mind, b: Mind): void {
+    const timer = 14 + this.random() * 26;
+    for (const [c, o] of [[a, b], [b, a]]) {
+      c.partner = o;
+      c.state = "chat";
+      c.timer = timer;
+      c.aloof = timer + 60;
+    }
+  }
+
+  /** Selesai dengan yang tadi: kembali ke bangku, ke obrolan, atau berjalan lagi. */
+  private resume(c: Mind, rest: number): void {
+    c.phone = null;
+    const o = c.partner;
+    if (c.post) c.state = "post";
+    else if (o?.state === "chat" && o.partner === c && this.list.includes(o)) {
+      c.state = "chat";
+      c.timer = o.timer;
+      return;
+    } else {
+      c.state = "walk";
+      c.partner = null;
+    }
+    c.timer = rest;
   }
 
   /**
@@ -241,7 +312,7 @@ export class Pedestrians {
       const y = this.ground(post.x, post.z, 0.3);
       const [near] = this.net.lateral(spot.edge);
       this.list.push({
-        id: this.nextId++, look: looks[Math.floor(this.random() * looks.length)], x: post.x, y, z: post.z, yaw: post.yaw, speed: 0, state: "post", gesture: null, size: 0.96 + this.random() * 0.05,
+        id: this.nextId++, look: this.freshFace(looks, post.x, post.z), x: post.x, y, z: post.z, yaw: post.yaw, speed: 0, state: "post", gesture: null, size: 0.96 + this.random() * 0.05,
         spot, lateral: near, shift: 0, pace: 1.1, timer: 0, check: this.random() * 0.3, floor: y, corner: this.net.corner(spot, near), away: { x: 0, z: 0 }, face: post.yaw, goal: null, ...still(), post, seated: post.seat,
       });
     }
@@ -249,6 +320,7 @@ export class Pedestrians {
 
   private step(c: Mind, dt: number, focus: CrowdFocus): void {
     c.timer -= dt;
+    c.aloof -= dt;
     this.watchCar(c, focus.car);
     let want = 0;
     let face = c.yaw;
@@ -262,18 +334,27 @@ export class Pedestrians {
       }
       case "stand":
         face = c.face;
-        if (c.timer <= 0) {
-          c.state = c.post ? "post" : "walk";
-          c.timer = 20 + this.random() * 40;
-        } else if (!c.gesture && this.random() < dt * 0.09) c.gesture = this.random() < 0.7 ? "look" : "shrug";
+        if (c.timer <= 0) this.resume(c, 20 + this.random() * 40);
+        else if (!c.phone && !c.gesture && this.random() < dt * 0.09) c.gesture = this.random() < 0.7 ? "look" : "shrug";
         break;
       case "talk":
         face = c.face;
-        if (c.timer <= 0) {
-          c.state = c.post ? "post" : "walk";
-          c.timer = 25 + this.random() * 30;
-        }
+        if (c.timer <= 0) this.resume(c, 25 + this.random() * 30);
         break;
+      case "chat": {
+        const o = c.partner;
+        // Disela pemain bukan alasan pergi; ia menunggu temannya selesai bicara.
+        if (!o || c.timer <= 0 || (o.state !== "chat" && o.state !== "talk") || !this.list.includes(o)) {
+          c.partner = null;
+          this.resume(c, 20 + this.random() * 40);
+          break;
+        }
+        face = Math.atan2(o.x - c.x, o.z - c.z);
+        if (Math.hypot(o.x - c.x, o.z - c.z) > CHAT + 0.25) want = 0.7;
+        // Bergantian bicara tiap beberapa detik.
+        else if (!c.gesture && Math.floor(c.timer / 4.5) % 2 === (c.id < o.id ? 0 : 1) && this.random() < dt * 0.4) c.gesture = this.random() < 0.7 ? "listen" : "shrug";
+        break;
+      }
       case "post": {
         // Kembali ke tempatnya bila tadi menghindar atau terdorong.
         const { x, z, yaw, seat } = c.post!;
@@ -285,7 +366,8 @@ export class Pedestrians {
           break;
         }
         face = yaw;
-        if (!c.seated && !c.gesture && this.random() < dt * 0.12) c.gesture = this.random() < 0.6 ? "listen" : "look";
+        if (c.post!.idle) this.linger(c, dt);
+        else if (!c.seated && !c.gesture && this.random() < dt * 0.12) c.gesture = this.random() < 0.6 ? "listen" : "look";
         break;
       }
       case "guest":
@@ -348,19 +430,21 @@ export class Pedestrians {
       c.sight.z = z;
       c.gaze = c.sight;
     };
-    if (c.state === "talk" && player) aim(player.x, c.floor + EYES, player.z);
+    if (c.state === "talk" && player) aim(player.x, c.floor + EYES.stand, player.z);
     else if (c.state === "guest") c.gaze = null;
     else if (c.state === "dodge" || (c.state === "stand" && c.gesture === "shrug")) aim(car.x, c.floor + 1, car.z);
     else if (c.glance > 0) return;
     else {
       c.gaze = null;
-      if (!player || c.bored > 0) return;
+      if (c.phone === "scroll") aim(c.x + Math.sin(c.yaw) * 0.42, c.floor + (c.seated ? 0.85 : 1.15), c.z + Math.cos(c.yaw) * 0.42);
+      else if (c.partner) aim(c.partner.x, c.partner.floor + (c.partner.seated ? EYES.sit : EYES.stand), c.partner.z);
+      if (!player || c.bored > 0 || c.phone === "photo") return;
       const dx = player.x - c.x;
       const dz = player.z - c.z;
       const d = Math.hypot(dx, dz);
       // Hanya yang datang dari depan atau samping; orang tidak melihat ke belakang.
       if (d > GLANCE || dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw) < d * 0.1) return;
-      aim(player.x, c.floor + EYES, player.z);
+      aim(player.x, c.floor + EYES.stand, player.z);
       c.glance = 1.2 + this.random() * 1.8;
       c.bored = c.glance + 5 + this.random() * 8;
     }
@@ -378,13 +462,33 @@ export class Pedestrians {
     }
   }
 
+  /** Berhenti sejenak: memotret bangunan terkenal, membaca pesan, atau melihat jalan. */
   private rest(c: Mind): void {
     c.state = "stand";
-    c.timer = 5 + this.random() * 9;
+    c.timer = 6 + this.random() * 12;
+    const sight = this.sights.map((s) => ({ s, d: Math.hypot(s.x - c.x, s.z - c.z) })).filter(({ d }) => d > SIGHT.min && d < SIGHT.max).sort((a, b) => a.d - b.d)[0]?.s;
+    if (sight && this.random() < 0.55) {
+      c.phone = "photo";
+      c.face = Math.atan2(sight.x - c.x, sight.z - c.z);
+      return;
+    }
     const p = this.net.at(c.spot, c.spot.s, c.lateral, this.p);
     // Menghadap jalan, membelakangi gedung.
     c.face = Math.atan2(-p.dz * c.spot.side, p.dx * c.spot.side) + (this.random() - 0.5);
-    c.gesture = "look";
+    if (this.random() < 0.5) c.phone = "scroll";
+    else c.gesture = "look";
+  }
+
+  /** Kegiatan orang di bangku dan halte: membaca pesan, menoleh ke teman sebangku, atau menunggu bus. */
+  private linger(c: Mind, dt: number): void {
+    c.busy -= dt;
+    if (c.partner && !this.list.includes(c.partner)) c.partner = null;
+    if (c.busy > 0) return;
+    c.busy = 5 + this.random() * 12;
+    c.partner = this.list.find((o) => o !== c && o.post?.idle && Math.hypot(o.x - c.x, o.z - c.z) < 1.5) ?? null;
+    if (this.random() < 0.5) c.partner = null;
+    c.phone = !c.partner && this.random() < 0.65 ? "scroll" : null;
+    if (!c.partner && !c.phone && !c.seated) c.gesture = "look";
   }
 
   /** Titik sedikit di depan pada jalur trotoar. */
@@ -434,6 +538,14 @@ export class Pedestrians {
     if (focus.player && ahead(focus.player.x, focus.player.z) < 1.1) return 0;
     for (const o of this.list) {
       if (o === c || ahead(o.x, o.z) === Infinity) continue;
+      // Dua orang yang berpapasan kadang saling kenal.
+      if (o.state === "walk" && c.aloof <= 0 && o.aloof <= 0 && Math.cos(o.yaw - c.yaw) < -0.5) {
+        c.aloof = o.aloof = 25;
+        if (this.random() < 0.35) {
+          this.converse(c, o);
+          return 0;
+        }
+      }
       if (Math.abs(c.shift) < 0.1) c.shift = c.id % 2 ? 0.45 : -0.45;
       return 0.75;
     }
@@ -460,6 +572,8 @@ export class Pedestrians {
     c.away.z = -ux * s * flip + uz * 0.15;
     c.state = "dodge";
     c.seated = false;
+    c.phone = null;
+    c.partner = null;
     c.timer = DODGE_TIME;
     c.gesture = null;
   }
@@ -527,6 +641,7 @@ export class Pedestrians {
   greet(citizen: Citizen, from: { x: number; z: number }, seconds: number): void {
     const c = citizen as Mind;
     c.state = "talk";
+    c.phone = null;
     c.timer = seconds;
     // Yang duduk cukup menoleh.
     c.face = c.seated ? c.yaw : Math.atan2(from.x - c.x, from.z - c.z);

@@ -99,9 +99,22 @@ describe("geometri chunk asli", () => {
       expect(g.buildings.index.length, name).toBeGreaterThan(30);
       expect(g.poles.length, name).toBeGreaterThanOrEqual(4);
       expect(g.vendors.length, name).toBe(kind === FURNITURE.cart ? 2 : 0);
-      // Penjual dan pembeli hanya di gerobak dan tenda, sejangkauan tangan darinya.
-      expect(g.posts.length > 0, name).toBe(kind === FURNITURE.cart || kind === FURNITURE.tent);
-      for (let i = 0; i < g.posts.length; i += 4) expect(Math.hypot(g.posts[i] - 10, g.posts[i + 1] - 20)).toBeLessThan(2.2);
+      // Penjual dan pembeli selalu ada di gerobak dan tenda, sejangkauan tangan darinya.
+      const trade = kind === FURNITURE.cart || kind === FURNITURE.tent;
+      const rest = ({ [FURNITURE.bench]: 1, [FURNITURE.stopSign]: 1, [FURNITURE.shelter]: 2 } as Record<number, number>)[kind] ?? 0;
+      if (!rest) expect(g.posts.length > 0, name).toBe(trade);
+      // Di bangku, rambu bus, dan halte orangnya kadang ada, dan selalu ditandai sedang bersantai.
+      let people = 0;
+      for (let k = 0; k < 12; k++) {
+        const { posts } = buildChunkGeometry({ ...empty, furniture: [[1000 + k * 300, 2000, 0.7, kind, 1.6]] }, manifest.waterLevel);
+        people += posts.length / 4;
+        for (let i = 0; i < posts.length; i += 4) {
+          expect(Math.hypot(posts[i] - 10 - k * 3, posts[i + 1] - 20), name).toBeLessThan(2.2);
+          expect(posts[i + 3] >> 1, name).toBe(rest);
+        }
+      }
+      expect(people > 0, name).toBe(trade || rest > 0);
+      if (rest) expect(people, name).toBeLessThan(36);
       // Benda berada di tempatnya, di atas trotoar, dan tidak lebih lebar dari wajarnya.
       const { position } = g.buildings;
       for (let i = 0; i < position.length; i += 3) {

@@ -31,6 +31,7 @@ import { FootShadows } from "./FootShadows";
 import { JobView } from "./JobView";
 import { OWN_PAINT, paintOf } from "./paints";
 import { PlayerView } from "./PlayerView";
+import { PhoneView } from "./PhoneView";
 import { RiderView } from "./RiderView";
 import { RouteView } from "./RouteView";
 import { Showroom } from "./Showroom";
@@ -122,7 +123,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     };
     const showroom = (session.showroom = new Showroom(session, root, city, rapier, world));
     assets.wardrobe.onFit = (model) => showroom.person(model);
-    const crowd = new CrowdView(session, assets.motions);
+    const crowd = new CrowdView(session, assets.motions, new PhoneView(12, (m) => city.apply(m)));
     const riders = new RiderView(crowd, (m) => city.apply(m));
     const jobs = new JobView(session, crowd);
     city.apply(jobs.props);

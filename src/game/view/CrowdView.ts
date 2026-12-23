@@ -3,11 +3,15 @@ import type { GameSession } from "../core/GameSession";
 import { CITIZENS, disposePerson, loadPerson, type PersonModel } from "../people/models";
 import type { MotionLibrary } from "../people/motion";
 import { PersonRig } from "../people/PersonRig";
+import type { PhoneUse } from "../people/Pedestrians";
 import type { Visibility } from "../world/Visibility";
+import type { PhoneView } from "./PhoneView";
 
 /** Di luar jarak ini animasi cukup dihitung setiap frame kedua. */
 const FULL_RATE = 30;
 const SHADOW_RANGE = 32;
+/** Ponsel terlalu kecil untuk dilihat dari luar jarak ini. */
+const PHONE_RANGE = 26;
 /** Telapak kaki dan arah pandang dihitung hanya untuk warga sedekat ini. */
 const FOOTED = { on: 18, off: 21 };
 
@@ -20,14 +24,16 @@ export class CrowdView {
   /** Menyiapkan shader dan tekstur di balik layar sebelum orangnya muncul. */
   rehearse: (person: THREE.Object3D) => Promise<void> = () => Promise.resolve();
   private readonly models: PersonModel[] = [];
-  private readonly rigs = new Map<number, { rig: PersonRig; look: number; close: boolean }>();
+  private readonly rigs = new Map<number, { rig: PersonRig; look: number; close: boolean; phone: PhoneUse; lift: number }>();
   private readonly spare: PersonRig[][] = CITIZENS.map(() => []);
   private frame = 0;
   private closed = false;
   private readonly footed = { ground: (x: number, z: number) => this.session.player.ground(x, z, this.above), turn: 0 };
   private above = 0;
 
-  constructor(private readonly session: GameSession, private readonly motions: MotionLibrary) {}
+  constructor(private readonly session: GameSession, private readonly motions: MotionLibrary, private readonly phones: PhoneView | null = null) {
+    if (phones) this.group.add(phones.group);
+  }
 
   async load(): Promise<void> {
     for (const { id, sex } of CITIZENS) {
@@ -57,6 +63,7 @@ export class CrowdView {
     this.frame++;
     const { list } = this.session.people;
     const seen = new Set<number>();
+    this.phones?.begin();
     for (const c of list) {
       seen.add(c.id);
       let entry = this.rigs.get(c.id);
@@ -65,7 +72,7 @@ export class CrowdView {
         rig.root.scale.setScalar(c.size);
         rig.seated = c.seated ? 1 : 0;
         this.group.add(rig.root);
-        entry = { rig, look: c.look, close: false };
+        entry = { rig, look: c.look, close: false, phone: "scroll", lift: 0 };
         this.rigs.set(c.id, entry);
       }
       const { rig } = entry;
@@ -90,7 +97,12 @@ export class CrowdView {
         rig.root.rotation.y = c.yaw;
         if ((this.frame + c.id) % 2 === 0) rig.update(dt * 2, c.speed);
       }
+      const raise = c.phone !== null && far < PHONE_RANGE;
+      if (c.phone && entry.lift < 0.05) entry.phone = c.phone;
+      entry.lift = Math.min(1, Math.max(0, entry.lift + (raise && entry.phone === c.phone ? dt : -dt) * 1.8));
+      if (rig.root.visible && entry.lift > 0) this.phones?.hold(rig, entry.phone, c.yaw, THREE.MathUtils.smoothstep(entry.lift, 0, 1));
     }
+    this.phones?.end();
     for (const [id, { rig, look }] of this.rigs) {
       if (seen.has(id)) continue;
       this.group.remove(rig.root);
@@ -101,6 +113,7 @@ export class CrowdView {
 
   dispose(): void {
     this.closed = true;
+    this.phones?.dispose();
     for (const { rig } of this.rigs.values()) rig.dispose();
     for (const list of this.spare) for (const rig of list) rig.dispose();
     for (const model of this.models) disposePerson(model);

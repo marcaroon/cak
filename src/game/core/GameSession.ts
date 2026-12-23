@@ -200,6 +200,7 @@ export class GameSession {
     this.camera.preset = this.footCamera.preset = useSettings.getState().camera;
     this.player = new OnFoot(rapier, world, this.car);
     this.people = new Pedestrians(rapier, world, this.graph, (x, z) => options.streamer.solid(x, z), options.random);
+    this.people.sights = [...Object.values(map.manifest.landmarks), ...Object.values(map.manifest.facades)].map(([x, z]) => ({ x, z }));
     this.route = map.routes[0];
     this.tracker = new RouteTracker(this.route);
     this.trial = mode === "trial" ? new TimeTrial(this.route) : null;
@@ -286,8 +287,10 @@ export class GameSession {
     const late = hour < 4.5 || hour >= 22.5;
     const rush = (hour >= 6 && hour < 8.5) || (hour >= 16 && hour < 19);
     if (this.traffic) this.traffic.target = Math.round(this.density * (late ? 0.4 : rush ? 1.12 : 0.92) * (1 - sky.rain * 0.18));
-    this.people.posts = this.options.streamer.postsNear(this.viewer.x, this.viewer.z, 64, Math.round(this.keepers * (late ? 0.5 : 1)));
-    this.people.target = Math.round(this.citizens * (late ? 0.4 : 1) * (1 - Math.min(0.7, sky.rain * 1.1)));
+    const citizens = this.citizens * (late ? 0.4 : 1);
+    this.people.posts = this.options.streamer.postsNear(this.viewer.x, this.viewer.z, 64, { trade: Math.round(this.keepers * (late ? 0.5 : 1)), idle: Math.round(citizens * 0.4) }, sky.rain > 0.25);
+    // Yang duduk dan menunggu termasuk jatah warga, jadi beban gambarnya tetap.
+    this.people.target = Math.max(0, Math.round(citizens * (1 - Math.min(0.7, sky.rain * 1.1))) - this.people.posts.filter((p) => p.idle).length);
   }
 
   /** Dipanggil saat dunia di sekitar titik awal sudah siap. */

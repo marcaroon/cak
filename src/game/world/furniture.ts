@@ -202,10 +202,10 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
       const [px, , pz] = p.at(f, 0, s);
       poles.push(px, pz, r, h);
     };
-    /** Seseorang di titik ini; `toward` 1 menghadap jalan, -1 membelakanginya. */
-    const post = (f: number, s: number, toward: 1 | -1, seat: boolean) => {
+    /** Seseorang di titik ini; `toward` 1 menghadap jalan, -1 membelakanginya. `idle`: 1 bersantai, 2 bersantai di bawah atap. */
+    const post = (f: number, s: number, toward: 1 | -1, seat: boolean, idle = 0) => {
       const [px, , pz] = p.at(f, 0, s);
-      posts.push(px, pz, Math.atan2(p.fx * toward, p.fz * toward), seat ? 1 : 0);
+      posts.push(px, pz, Math.atan2(p.fx * toward, p.fz * toward), (seat ? 1 : 0) + idle * 2);
     };
     mesh.seed = pick(seed, 99);
     if (addYardItem(p, kind, seed, half, shops, solid, post)) return;
@@ -226,16 +226,20 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
         return solid(0.3, 1);
       case FURNITURE.bench:
         bench(p);
+        for (const [i, s] of [-0.36, 0.36].entries()) if (pick(seed, 72 + i) < 0.5) post(-0.02, s, 1, true, 1);
         return solid(0.35, 0.6);
       case FURNITURE.planter:
         planter(p, seed);
         return solid(0.42, 0.7);
       case FURNITURE.shelter:
         shelter(p, seed, shops);
+        for (const [i, s] of [-0.75, 0.05, 0.85].entries()) if (pick(seed, 72 + i) < 0.4) post(-0.33, s, 1, true, 2);
+        if (pick(seed, 76) < 0.6) post(0.3, pick(seed, 77) - 0.5, 1, false, 2);
         solid(0.08, 2.4, -0.62, -1.6);
         return solid(0.08, 2.4, -0.62, 1.6);
       case FURNITURE.stopSign:
         stopSign(p);
+        if (pick(seed, 72) < 0.55) post(-0.5, 0.7, 1, false, 1);
         return solid(0.06, 2.6);
       case FURNITURE.noParking:
         noParking(p);
