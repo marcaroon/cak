@@ -31,6 +31,7 @@ import { FootShadows } from "./FootShadows";
 import { JobView } from "./JobView";
 import { OWN_PAINT, paintOf } from "./paints";
 import { PlayerView } from "./PlayerView";
+import { RiderView } from "./RiderView";
 import { RouteView } from "./RouteView";
 import { Showroom } from "./Showroom";
 import { SignalView } from "./SignalView";
@@ -77,7 +78,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const boundary = new BoundaryWalls(rapier, world, manifest, materials.facade);
     root.add(boundary.group);
 
-    const landmarks = new Landmarks(assets, manifest, city);
+    const landmarks = new Landmarks(assets, manifest, city, materials.noise);
     root.add(landmarks.group);
 
     const streamer = new ChunkStreamer({ rapier, world, manifest, baseUrl: assets.map.baseUrl, materials, props, shade: city.shade, viewDistance: QUALITY[useSettings.getState().quality].viewDistance });
@@ -122,12 +123,13 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const showroom = (session.showroom = new Showroom(session, root, city, rapier, world));
     assets.wardrobe.onFit = (model) => showroom.person(model);
     const crowd = new CrowdView(session, assets.motions);
+    const riders = new RiderView(crowd, (m) => city.apply(m));
     const jobs = new JobView(session, crowd);
     city.apply(jobs.props);
     const feet = new FootShadows(3 + Math.max(...Object.values(QUALITY).map((q) => q.citizens + q.keepers)));
     city.apply(player.rig.root);
     crowd.prepare = (person) => city.apply(person);
-    root.add(signals.group, ghost.root, skids.mesh, route.group, blob.mesh, player.rig.root, crowd.group, feet.mesh, jobs.group);
+    root.add(signals.group, ghost.root, skids.mesh, route.group, blob.mesh, player.rig.root, crowd.group, riders.group, feet.mesh, jobs.group);
 
     /**
      * Gladi bersih: shader disusun tanpa menghentikan permainan, lalu objeknya
@@ -189,7 +191,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       streamer.viewDistance = q.viewDistance;
       session.citizens = q.citizens;
       session.keepers = q.keepers;
-      crowd.shadows = q.shadowMap > 0;
+      crowd.shadows = riders.shadows = q.shadowMap > 0;
       if (fleet) {
         fleet.shadows = q.shadowMap > 0;
         session.openStreets(q.traffic, q.parking);
@@ -207,9 +209,9 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     applyQuality();
     // Armada diunduh di latar sejak awal; bila terlambat, jalan terisi sesudah permainan mulai.
     const loadFleet = async () => {
-      const [traffic, riders] = await Promise.all([loadModel("vehicles/traffic"), loadModel("vehicles/riders")]);
+      const [traffic, bikers] = await Promise.all([loadModel("vehicles/traffic"), loadModel("vehicles/riders")]);
       if (closed) return;
-      fleet = new FleetView(fleetParts(traffic, riders));
+      fleet = new FleetView(fleetParts(traffic, bikers));
       city.apply(fleet.group);
       await rehearse(fleet.group);
       if (closed) return;
@@ -232,6 +234,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         await rehearse(understudy.root);
         if (closed) return;
         models.set(kind, model);
+        if (kind === "motor") riders.wear(model.getObjectByName("Helmet"));
         session.modelReady(kind);
       }
     };
@@ -364,7 +367,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         if (phase !== "paused" || staged) {
           signals.update(clock, !session.traffic);
           signals.night.value = night;
-          fleet?.update(session.traffic!, session.alpha, camera, view, clock);
+          riders.update(session.traffic, session.alpha, camera.position);
+          fleet?.update(session.traffic!, session.alpha, camera, view, clock, (a) => riders.holds(a));
         }
         ghost.root.visible = session.ghostVisible;
         if (session.ghostVisible) ghost.setPose(session.ghostPose);
@@ -407,6 +411,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         showroom.dispose();
         disposePerson(assets.wardrobe.active.model);
         jobs.dispose();
+        riders.dispose();
         crowd.dispose();
         feet.dispose();
         skids.dispose();

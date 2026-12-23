@@ -217,8 +217,8 @@ export class FleetView {
     return c;
   }
 
-  /** `alpha` adalah posisi waktu di antara dua langkah fisika. */
-  update(traffic: Traffic, alpha: number, camera: THREE.Camera, view: Visibility, clock: number): void {
+  /** `alpha` adalah posisi waktu di antara dua langkah fisika. `ridden`: pengendaranya sudah digambar RiderView. */
+  update(traffic: Traffic, alpha: number, camera: THREE.Camera, view: Visibility, clock: number, ridden: (a: Actor) => boolean): void {
     for (const b of this.batches.values()) b.begin();
     this.shades.begin();
     const flash = clock % 0.8 < 0.42 ? 1 : 0;
@@ -233,14 +233,14 @@ export class FleetView {
         const { size } = SPECS[a.kind];
         // Yang dekat selalu digambar karena bayangannya bisa jatuh ke layar.
         if (d > NEAR + size.l / 2 && !view.disc(pose.x, pose.z, size.l / 2 + 0.6, pose.y + size.h + 0.6)) continue;
-        this.draw(a, d < NEAR + size.l / 2, flash);
+        this.draw(a, d < NEAR + size.l / 2, flash, ridden);
       }
     }
     for (const b of this.batches.values()) b.end();
     this.shades.end();
   }
 
-  private draw(a: Actor, near: boolean, flash: number): void {
+  private draw(a: Actor, near: boolean, flash: number, ridden: (a: Actor) => boolean): void {
     const { pose, base, at, turn, one } = this;
     const { wheel, size, bike } = SPECS[a.kind];
     const c = this.look(a);
@@ -249,7 +249,7 @@ export class FleetView {
     // Nilai negatif mematikan semua lampu kendaraan yang parkir.
     const brake = a.state === "parked" ? -1 : a.braking ? 1 : 0;
     this.batches.get(a.kind + suffix)!.add(base, c.paint, c.helmet, brake, a.blink > 0 ? flash : 0, a.blink < 0 ? flash : 0);
-    if (a.rider) this.batches.get((a.rider === 1 ? "rider_m" : "rider_f") + suffix)!.add(base, c.jacket, c.helmet, 0, 0, 0);
+    if (a.rider && !ridden(a)) this.batches.get((a.rider === 1 ? "rider_m" : "rider_f") + suffix)!.add(base, c.jacket, c.helmet, 0, 0, 0);
     const wheels = this.batches.get(near ? (bike ? "motorwheel" : "wheel") : "wheel_far")!;
     const thick = near ? 1 : bike ? 0.55 : 1;
     for (const front of [true, false]) {

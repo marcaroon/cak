@@ -66,7 +66,7 @@ uniform vec3 uWall;
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 void main() {
   vec3 d = normalize(vDir);
-  vec3 sky = textureCube(uSky, vec3(-d.x, max(d.y, 0.004), d.z)).rgb;
+  vec3 sky = textureCube(uSky, vec3(d.x, max(d.y, 0.004), d.z)).rgb;
   sky = mix(sky, vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.05, 1.0, 0.94), 0.5);
   float turn = atan(d.z, d.x) / 6.2831853 * 34.0;
   float block = floor(turn);

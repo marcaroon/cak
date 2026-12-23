@@ -38,11 +38,6 @@ varying vec3 vSurfacePos;
 flat varying float vLayer;
 flat varying float vOpen;
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
-float valueNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
-}
 // Relief semu dari terang-gelap tekstur, supaya nat, bilah, dan kusen menangkap cahaya miring.
 vec3 bumped(vec3 normal, float height, float amount) {
   vec3 sx = dFdx(vSurfacePos), sy = dFdy(vSurfacePos);
@@ -65,7 +60,7 @@ float closeUp = 1.0 - smoothstep(5.0, 26.0, eyeFar);
 if (closeUp > 0.01) {
   vec4 fine = texture(uNoise, vSurfacePos.xz * 1.7);
   float grit = vLayer == ${SURFACE.asphalt}.0 ? texture(uNoise, vSurfacePos.zx * 6.3 + 0.21).b + texture(uNoise, vSurfacePos.xz * 14.0).g - 1.0 : 0.0;
-  texel.rgb *= 1.0 + ((fine.b - 0.5) * 0.35 + grit * 0.55 * (1.0 - smoothstep(3.0, 14.0, eyeFar))) * closeUp;
+  texel.rgb *= 1.0 + ((fine.b - 0.5) * 0.22 + grit * 0.36 * (1.0 - smoothstep(3.0, 14.0, eyeFar))) * closeUp;
 }
 diffuseColor.rgb = texel.rgb * vTint * mix(0.74, 1.2, macro);
 if (vLayer == ${SURFACE.asphalt}.0) {
@@ -102,6 +97,11 @@ if (vLayer == ${SURFACE.asphalt}.0) {
   float tuft = smoothstep(0.55, 0.62, mid.a * 0.6 + wide.g * 0.4 + ragged) * (1.0 - paved * 0.8);
   diffuseColor.rgb = mix(diffuseColor.rgb, weed, tuft);
   diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.03, 0.0, abs(paved - 0.5) - 0.4) * paved;
+} else if (vLayer == ${SURFACE.grass}.0) {
+  // Rumput lapangan: hijau tua bercampur kekuningan, dengan bagian yang gundul terinjak.
+  float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+  diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, 0.66) * mix(vec3(0.5, 0.56, 0.42), vec3(0.86, 0.76, 0.5), smoothstep(0.35, 0.7, wide.b * 0.6 + mid.r * 0.4));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.155, 0.1), 0.7 * smoothstep(0.62, 0.74, wide.g * 0.55 + mid.a * 0.45));
 } else if (vLayer == ${SURFACE.yard}.0 || vLayer == ${SURFACE.sidewalk}.0 || vLayer == ${SURFACE.paving}.0) {
   // Lumut dan noda di sela ubin, ubin yang pernah diganti, serta tetesan oli.
   float grubby = smoothstep(0.5, 0.75, mid.r * 0.6 + wide.a * 0.4);
@@ -111,11 +111,13 @@ if (vLayer == ${SURFACE.asphalt}.0) {
 // Aspal basah: lebih gelap, dengan genangan di cekungan yang memantulkan langit.
 float wetUp = uWet * smoothstep(0.6, 0.95, dot(normalize(vNormal), viewMatrix[1].xyz));
 float soft = vLayer == ${SURFACE.grass}.0 ? 0.25 : vLayer == ${SURFACE.ground}.0 ? 0.6 : 1.0;
-mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
-vec2 pp = turn * vSurfacePos.xz;
-float hollow = valueNoise(pp * 0.17 + 5.0) * 0.55 + valueNoise(turn * pp * 0.43) * 0.28 + valueNoise(pp * 1.3) * 0.17;
-float puddle = smoothstep(0.44, 0.76, hollow + uWet * 0.06) * wetUp * soft;
-diffuseColor.rgb *= mix(1.0, mix(0.62, 0.42, puddle), wetUp);
+float puddle = 0.0;
+if (wetUp > 0.001) {
+  vec2 pp = mat2(0.8, 0.6, -0.6, 0.8) * vSurfacePos.xz;
+  float hollow = texture(uNoise, pp / 24.0 + 0.13).r * 0.62 + mid.a * 0.24 + texture(uNoise, pp / 9.0).g * 0.14;
+  puddle = smoothstep(0.47, 0.66, hollow + uWet * 0.05) * wetUp * soft;
+  diffuseColor.rgb *= mix(1.0, mix(0.62, 0.42, puddle), wetUp);
+}
 `;
 
 const RIPPLE = /* glsl */ `
@@ -136,7 +138,7 @@ const SURFACE_NORMAL = /* glsl */ `
   // Butiran aspal dan nat ubin ikut menangkap cahaya miring di dekat kamera.
   float grainFade = (1.0 - smoothstep(4.0, 20.0, length(vViewPosition))) * (1.0 - 0.8 * wetUp);
   if (grainFade > 0.01) {
-    normal = bumped(normal, texel.r + texel.g, 0.012 * grainFade);
+    normal = bumped(normal, texel.r + texel.g, (vLayer == ${SURFACE.asphalt}.0 ? 0.006 : 0.012) * grainFade);
   }
 }
 if (uRain * wetUp > 0.01) {
@@ -191,7 +193,17 @@ bool upright = abs(vFace.y) < 0.3;
 // Arah kanan bila dinding dilihat dari luar.
 vec2 rightward = vec2(vFace.z, -vFace.x);
 float along = dot(vSurfacePos.xz, rightward);
-vec3 plain = texel.rgb * mix(vec3(1.0), vTint, paint);
+// Tiap gedung dicat pada tahun dan dengan kaleng yang berbeda.
+vec3 coat = vec3(fract(vSeed * 31.0), fract(vSeed * 57.0), fract(vSeed * 83.0)) - 0.5;
+vec3 plain = texel.rgb * mix(vec3(1.0), vTint * (1.0 + coat.x * 0.22 + coat.yzx * vec3(0.09, 0.05, 0.12)), paint);
+// Kaca duduk lebih dalam daripada tembok: ambang atas dan kusen samping membayanginya.
+float reveal = 0.0;
+if (glass > 0.5 && upright && eyeFar < 90.0) {
+  float lod = log2(max(1.0, max(spread.x, spread.y) * 512.0));
+  float lintel = step(0.3, textureLod(uLayers, vec3(vLayerUv + vec2(0.0, 0.032), vLayer), lod).a);
+  float jamb = step(0.3, textureLod(uLayers, vec3(vLayerUv - vec2(0.016, 0.0), vLayer), lod).a);
+  reveal = max(lintel, jamb * 0.6) * (1.0 - smoothstep(45.0, 90.0, eyeFar));
+}
 bool airy = vLayer == ${FACADE.warung}.0 || vLayer == ${FACADE.shutterHalf}.0 || vLayer == ${FACADE.arcade}.0 || vLayer == ${FACADE.garage}.0;
 float glazed = airy ? 0.0 : glass;
 vec3 room = vec3(0.0);
@@ -254,8 +266,9 @@ if (upright) {
   vec4 moss = texture(uNoise, vSurfacePos.xz / 17.0 + vSeed);
   plain *= mix(vec3(0.62, 0.64, 0.55), vec3(1.08), smoothstep(0.32, 0.6, moss.r * 0.7 + moss.b * 0.3));
 }
-vec3 indoors = room * (airy ? mix(0.6, 0.2, roomDepth) : mix(0.62, 0.2, sqrt(roomDepth)));
-diffuseColor.rgb = mix(plain, indoors, glass);
+// Siang hari isi ruangan jauh lebih gelap daripada jalan di luarnya.
+vec3 indoors = room * (airy ? mix(0.6, 0.2, roomDepth) : mix(0.62, 0.2, sqrt(roomDepth)) * mix(0.62, 1.0, uNight));
+diffuseColor.rgb = mix(plain, indoors, glass) * (1.0 - 0.6 * reveal);
 `;
 
 /** Kaca memantul licin; dinding dan bilah pintu menangkap cahaya miring di dekat kamera. */
@@ -265,6 +278,12 @@ const FACADE_NORMAL = /* glsl */ `
   float relief = 1.0 - smoothstep(6.0, 30.0, eyeFar);
   if (relief > 0.01) normal = mix(bumped(normal, dot(texel.rgb, vec3(0.5)) * (1.0 - glass), 0.022 * relief), normal, glazed);
 }
+`;
+
+/** Kaca jendela berlapis memantulkan langit dan gedung seberang lebih kuat daripada kaca polos. */
+const FACADE_SHINE = /* glsl */ `
+#include <lights_fragment_end>
+reflectedLight.indirectSpecular *= mix(1.0, mix(3.4, 1.4, uNight), glazed) * (1.0 - 0.7 * reveal);
 `;
 
 /** Malam: jendela menyala acak, isi toko yang buka terlihat, dan papan nama berpendar. */
@@ -296,7 +315,7 @@ function layeredMaterial(kind: "surface" | "facade", map: THREE.DataArrayTexture
     }
     shader.fragmentShader = (FRAGMENT_HEAD + (kind === "surface" ? RIPPLE : ROOM) + shader.fragmentShader)
       .replace("#include <normal_fragment_maps>", kind === "surface" ? SURFACE_NORMAL : FACADE_NORMAL)
-      .replace("#include <lights_fragment_end>", kind === "surface" ? SURFACE_SHINE : "#include <lights_fragment_end>")
+      .replace("#include <lights_fragment_end>", kind === "surface" ? SURFACE_SHINE : FACADE_SHINE)
       .replace("#include <emissivemap_fragment>", kind === "facade" ? FACADE_GLOW : "#include <emissivemap_fragment>")
       .replace("#include <map_fragment>", kind === "surface" ? SURFACE_COLOR : FACADE_COLOR)
       .replace("#include <roughnessmap_fragment>", `float roughnessFactor = ${kind === "surface" ? "mix(texel.a, mix(0.42, 0.045, puddle), wetUp * soft)" : "mix(0.86, 0.1, glazed)"};`)
@@ -318,12 +337,21 @@ function foliageMaterial(kind: "shade" | "tabebuya" | "palm", time: { value: num
       float swayAmount = smoothstep(2.0, 9.0, position.y) * 0.09;
       transformed.x += sin(uTime * 1.3 + swayPhase + position.y * 0.4) * swayAmount;
       transformed.z += cos(uTime * 1.05 + swayPhase * 1.7 + position.x * 0.5) * swayAmount;
+      // Tidak ada dua pohon yang hijaunya sama.
+      float breed = fract(sin(swayPhase * 91.7) * 4375.5);
+      vColor.rgb *= mix(vec3(0.74, 0.8, 0.72), vec3(1.08, 1.0, 0.86), breed);
       #endif`,
     );
+    // Matahari di balik tajuk menembus daun.
+    if (kind !== "palm") shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0
+    float through = pow(max(dot(-geometryViewDir, directLight.direction), 0.0), 3.0) + 0.12;
+    reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.05, 1.0, 0.45) * through * 0.4;
+    #endif`);
     // Normal kanopi dibuat membulat; jangan dibalik untuk sisi belakang daun.
     shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;");
   };
-  material.customProgramCacheKey = () => "foliage";
+  material.customProgramCacheKey = () => (kind === "palm" ? "foliage-palm" : "foliage");
   return material;
 }
 
@@ -361,6 +389,8 @@ export interface WorldMaterials {
   street: THREE.MeshStandardMaterial;
   signs: StreetSignAtlas;
   time: { value: number };
+  /** Derau empat kanal yang berulang mulus, untuk noda dan cuaca. */
+  noise: THREE.Texture;
   /** Tekstur jalan dan dinding sudah selesai digambar. */
   ready: Promise<void>;
   dispose(): void;
@@ -384,6 +414,7 @@ export function createWorldMaterials(streetNames: string[], anisotropy: number, 
     ...materials,
     signs,
     time,
+    noise: painted.noise,
     ready: painted.ready,
     dispose() {
       for (const m of [materials.surface, materials.facade, materials.water, materials.lamp, materials.street, ...materials.trees]) m.dispose();

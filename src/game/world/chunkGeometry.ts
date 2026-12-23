@@ -2,7 +2,7 @@ import { partition } from "./cells";
 import type { BuildingData, ChunkData, FlatMesh } from "../geo/mapTypes";
 import { addCompressor, addDish, addPipe, addRebar, addServiceDrops, addSideUnits, addUpperDepth, type Anchor, type Face } from "./facadeDetail";
 import { addFurniture, signUv } from "./furniture";
-import { FACADE, KERB_Y, LIT, MARKING_Y, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
+import { AD_LAYERS, FACADE, KERB_Y, LIT, MARKING_Y, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
 import { MeshBuilder, WHITE, type MeshArrays, type Rgb } from "./meshBuilder";
 import { paintSkyline } from "./skyline";
 import { addFences } from "./yardProps";
@@ -308,13 +308,13 @@ function describeFacade(b: BuildingData, height: number): Facade {
     case 2:
       return {
         wall: choose(OFFICE_TINTS, seed, 1), accent,
-        ground: [FACADE.lobby],
+        ground: choose<readonly number[]>([[FACADE.lobby], [FACADE.lobby], [FACADE.shopGlass, FACADE.lobby, FACADE.shopGlass], [FACADE.shopGlass, FACADE.shutterGrey, FACADE.shopGlass], [FACADE.arcade]], seed, 6),
         upper: b.l >= 8 ? choose([FACADE.curtain, FACADE.strip, FACADE.curtain], seed, 4) : choose([FACADE.strip, FACADE.windowAc, FACADE.windowPlain, FACADE.strip], seed, 4),
         groundHeight: b.l > 1 ? Math.min(4.5, floor * 1.25) : height,
         groundBay: 5, bay: 3.6,
       };
     case 3:
-      return { wall: choose(OFFICE_TINTS, seed, 1), accent, ground: [FACADE.lobby], upper: FACADE.mallPanel, groundHeight: Math.min(5, height * 0.35), groundBay: 6, bay: 8 };
+      return { wall: choose(OFFICE_TINTS, seed, 1), accent, ground: [FACADE.shopGlass, FACADE.lobby, FACADE.shopGlass, FACADE.blank], upper: FACADE.mallPanel, groundHeight: Math.min(5, height * 0.35), groundBay: 6, bay: 8 };
     case 4:
       return {
         wall: choose(PASTELS.slice(0, 5), seed, 1), accent,
@@ -459,7 +459,7 @@ function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base
   if (isFront && e.len > 2.8) {
     if (base < 1 && b.s < 3) anchors.push([face.mx + face.tx * e.len * 0.4, Math.min(top - 0.35, 5.9), face.mz + face.tz * e.len * 0.4, nx, nz]);
     addRelief(mesh, b, look, e, n, groundTop, top, side);
-    if (b.s === 1 || b.s === 2) addShopFront(mesh, b, look, e, n, groundTop, side, shops);
+    if (b.s === 1 || b.s === 2 || b.s === 3) addShopFront(mesh, b, look, e, n, groundTop, side, shops);
   }
 }
 
@@ -507,14 +507,15 @@ function addShopFront(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge,
   else if (b.s === 1 || pick(b.k, 12) < 0.5) {
     mesh.box(mx + n[0] * depth, y - 0.08, mz + n[2] * depth, tx, tz, e.len / 2 - 0.05, 0.07, depth, b.s === 1 ? look.accent : CONCRETE, FACADE.metal, true);
   }
-  if (b.s !== 1) return;
-  if (b.l > 1 && e.len > 3.4 && pick(b.k, 17 + side) < 0.34) addBladeSign(mesh, b, e, n, tx, tz, y, shops);
+  if (b.s === 3 && e.len > 14) addHoardings(mesh, b, e, n, tx, tz, y, side);
+  if (b.s === 2 && pick(b.k, 21) < 0.35) return;
+  if (b.s === 1 && b.l > 1 && e.len > 3.4 && pick(b.k, 17 + side) < 0.34) addBladeSign(mesh, b, e, n, tx, tz, y, shops);
   // Satu papan per petak, tidak selalu ada.
-  const slots = Math.max(1, Math.floor(e.len / 5));
+  const slots = Math.max(1, Math.floor(e.len / (b.s === 1 ? 5 : b.s === 2 ? 11 : 9)));
   for (let i = 0; i < slots; i++) {
     const r = pick(b.k, 30 + i + side * 7);
     if (r > 0.78) continue;
-    const width = Math.min(4.4, (e.len / slots) * 0.86);
+    const width = Math.min(b.s === 1 ? 4.4 : 5.6, (e.len / slots) * 0.86);
     const height = width / 4;
     const t = (i + 0.5) / slots - 0.5;
     const cx = mx + tx * e.len * t + n[0] * 0.16;
@@ -530,6 +531,26 @@ function addShopFront(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge,
     );
     // Tepi atas papan supaya tidak terlihat setipis kertas.
     mesh.quad([cx - tx * w, y0 + height, cz - tz * w], [cx + tx * w, y0 + height, cz + tz * w], [cx + tx * w - n[0] * 0.16, y0 + height, cz + tz * w - n[2] * 0.16], [cx - tx * w - n[0] * 0.16, y0 + height, cz - tz * w - n[2] * 0.16], [0, 1, 0], [0, 0, 1, 0.1], METAL, FACADE.metal);
+  }
+}
+
+/** Reklame besar di tembok pusat belanja, berbingkai besi dan disorot pada malam hari. */
+function addHoardings(mesh: MeshBuilder, b: BuildingData, e: Edge, n: readonly [number, number, number], tx: number, tz: number, y: number, side: number): void {
+  const top = b.h * CM;
+  const height = Math.min(5, top - y - 2.6);
+  if (height < 2.4) return;
+  const width = height * 2;
+  const count = Math.max(1, Math.floor(e.len / (width * 2.4)));
+  for (let i = 0; i < count; i++) {
+    if (pick(b.k, 120 + i + side * 11) > 0.7) continue;
+    const t = ((i + 0.5) / count - 0.5) * e.len;
+    const [cx, cz] = [(e.ax + e.bx) / 2 + tx * t + n[0] * 0.2, (e.az + e.bz) / 2 + tz * t + n[2] * 0.2];
+    const y0 = y + 1.7;
+    const id = Math.floor(pick(b.k, 130 + i + side * 11) * AD_LAYERS * 2);
+    const v0 = (id % 2) / 2;
+    const w = width / 2;
+    mesh.box(cx - n[0] * 0.08, y0 + height / 2, cz - n[2] * 0.08, tx, tz, w + 0.1, height / 2 + 0.1, 0.07, METAL, FACADE.metal, true);
+    mesh.quad([cx - tx * w, y0, cz - tz * w], [cx + tx * w, y0, cz + tz * w], [cx + tx * w, y0 + height, cz + tz * w], [cx - tx * w, y0 + height, cz - tz * w], n, [0.004, v0 + 0.004, 0.996, v0 + 0.496], WHITE, FACADE.ads + Math.floor(id / 2) + LIT);
   }
 }
 

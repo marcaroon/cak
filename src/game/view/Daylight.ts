@@ -79,10 +79,8 @@ export class Daylight {
     fog.far = q.viewDistance * 0.98 * Math.min(1, look.clarity + 0.12);
 
     const u = city.uniforms;
-    u.uSunward.value.copy(env.sun);
-    u.uHorizon.value.copy(look.horizon).multiplyScalar(1 + env.flash * 2.2);
-    u.uWarmth.value.copy(look.warm).multiplyScalar(look.warmPower);
-    u.uWarmSide.value = look.warmPower * 0.32;
+    u.uSkyCube.value = this.sky.texture.background;
+    u.uSkyGain.value = scene.backgroundIntensity;
     u.uMist.value = Math.min(1, (1 - look.clarity) * 1.6);
     u.uBounce.value.copy(look.keyColor).multiplyScalar(look.keyPower * Math.max(0, look.key.y) * 0.3);
     u.uNight.value = env.night;

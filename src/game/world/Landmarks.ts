@@ -3,8 +3,8 @@ import type { MapManifest } from "../geo/mapTypes";
 import type { CityLight } from "./CityLight";
 import type { Visibility } from "./Visibility";
 
-/** Gedung lebih jauh dari ini tidak lagi menjatuhkan bayangan ke dekat pemain. */
-const SHADOW_RANGE = 170;
+/** Gedung lebih jauh dari ini tidak masuk peta bayangan yang rinci; bayangannya datang dari SkyShade. */
+const SHADOW_RANGE = 105;
 
 export interface LandmarkModels {
   /** Satu berkas per gedung; kuncinya juga menjadi tempat yang bisa diceritakan warga. */
@@ -27,7 +27,7 @@ export class Landmarks {
   drawn = 0;
   private readonly stands: Stand[] = [];
 
-  constructor({ landmarks, facades }: LandmarkModels, manifest: Pick<MapManifest, "landmarks" | "facades">, city: CityLight) {
+  constructor({ landmarks, facades }: LandmarkModels, manifest: Pick<MapManifest, "landmarks" | "facades">, city: CityLight, noise: THREE.Texture | null = null) {
     for (const [id, model] of Object.entries(landmarks)) {
       const at = manifest.landmarks[id];
       if (at) this.places.push({ id, box: this.place(model.clone(), at) });
@@ -36,7 +36,7 @@ export class Landmarks {
       const at = manifest.facades[node.name];
       if (at) this.place(node.clone(), at);
     }
-    lightWindows(this.group);
+    finish(this.group, noise);
     city.apply(this.group);
   }
 
@@ -77,18 +77,37 @@ if (uNight > 0.002) {
 const NIGHT_LAMP = `#include <emissivemap_fragment>
 totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.9, 0.74) * uNight * 1.1;`;
 
+/** Bekas hujan, lumut, dan cat yang memudar; tanpa ini gedung khas tampak seperti maket baru. */
+const WEATHER = `#include <roughnessmap_fragment>
+{
+  vec3 p = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+  float level = step(0.7, abs(normalize(cross(dFdx(p), dFdy(p))).y));
+  vec4 patchy = texture2D(uNoise, mix(vec2(p.x + p.z, p.y), p.xz, level) / 19.0);
+  vec4 runs = texture2D(uNoise, vec2((p.x + p.z) / 2.7, p.y / 34.0));
+  float grime = smoothstep(0.5, 0.76, runs.g) * smoothstep(0.32, 0.62, patchy.r) * (1.0 - level);
+  float moss = level * smoothstep(0.42, 0.68, patchy.g * 0.6 + patchy.b * 0.4) * step(3.0, p.y);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.55, 0.47), grime * 0.55);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.46, 0.47, 0.42), moss * 0.8);
+  diffuseColor.rgb *= mix(0.82, 1.06, patchy.a);
+}`;
+
 /** Malam hari sebagian jendela menyala; bahan "lamp" (huruf, jam, lentera) menyala seluruhnya. */
-function lightWindows(buildings: THREE.Object3D): void {
+function finish(buildings: THREE.Object3D, noise: THREE.Texture | null): void {
   const done = new Set<THREE.Material>();
   buildings.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const m = o.material as THREE.MeshStandardMaterial;
     const chunk = m.name === "glass" ? NIGHT_GLASS : m.name === "lamp" ? NIGHT_LAMP : null;
-    if (!chunk || done.has(m)) return;
+    if (done.has(m)) return;
     done.add(m);
+    if (m.name === "glass") m.envMapIntensity = 1.6;
     m.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", chunk);
+      if (chunk) shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", chunk);
+      else if (noise) {
+        shader.uniforms.uNoise = { value: noise };
+        shader.fragmentShader = `uniform sampler2D uNoise;\n${shader.fragmentShader}`.replace("#include <roughnessmap_fragment>", WEATHER);
+      }
     };
-    m.customProgramCacheKey = () => `night-${m.name}`;
+    m.customProgramCacheKey = () => `landmark-${chunk ? m.name : "wall"}`;
   });
 }

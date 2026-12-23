@@ -82,22 +82,18 @@ if (uNight > 0.002) {
 const HAZE = /* glsl */ `
 #ifdef USE_FOG
 {
+  // Warna udaranya diambil dari langit tepat di belakang benda, jadi gedung jauh larut tanpa garis tepi.
   vec3 ray = cityP - cameraPosition;
-  float far = length(ray);
-  ray /= max(far, 0.001);
-  float x = clamp(far / fogFar, 0.0, 1.0);
-  float toSun = max(dot(ray, uSunward), 0.0);
-  vec3 air = uHorizon * (1.0 + uWarmSide * dot(normalize(ray.xz + 1e-5), normalize(uSunward.xz + 1e-5))) + uWarmth * pow(toSun, 7.0);
+  float x = clamp(length(ray) / fogFar, 0.0, 1.0);
+  vec3 air = textureCube(uSkyCube, ray).rgb * uSkyGain;
   gl_FragColor.rgb = mix(gl_FragColor.rgb, air, mix(x * x * x, x, uMist));
 }
 #endif
 #include <tonemapping_fragment>
 `;
 const HAZE_HEAD = /* glsl */ `
-uniform vec3 uSunward;
-uniform vec3 uHorizon;
-uniform vec3 uWarmth;
-uniform float uWarmSide;
+uniform samplerCube uSkyCube;
+uniform float uSkyGain;
 uniform float uMist;
 `;
 
@@ -269,11 +265,9 @@ export class CityLight {
     uClock: { value: 0 },
     /** Bagian jendela yang masih menyala; berkurang menjelang larut malam. */
     uLit: { value: 0.4 },
-    /** Warna udara di cakrawala dan arah matahari yang menghangatkannya. */
-    uSunward: { value: new THREE.Vector3(0, 1, 0) },
-    uHorizon: { value: new THREE.Color() },
-    uWarmth: { value: new THREE.Color() },
-    uWarmSide: { value: 0 },
+    /** Langit yang sedang tampil dan penguatnya saat kilat. */
+    uSkyCube: { value: null as THREE.CubeTexture | null },
+    uSkyGain: { value: 1 },
     /** 0 udara bersih, 1 kabut merata seperti saat hujan deras. */
     uMist: { value: 0 },
     ...this.shade.uniforms,

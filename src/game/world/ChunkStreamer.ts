@@ -22,8 +22,8 @@ const COLLIDER_IN = 110;
 const COLLIDER_OUT = 230;
 /** Pohon lebih jauh dari ini memakai versi ringan. */
 const TREE_LOD = 110;
-/** Gedung sampai jarak ini masih bisa membayangi jalan di layar. */
-const SHADOW_RANGE = 170;
+/** Gedung sampai jarak ini masuk peta bayangan yang rinci; yang lebih jauh dibayangi SkyShade. */
+const SHADOW_RANGE = 105;
 const MAX_PROPS = 1500;
 const REPLAN_MS = 200;
 const RETRY_MS = 6000;

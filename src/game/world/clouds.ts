@@ -81,7 +81,7 @@ float density(vec3 p, bool fine) {
   if (h < 0.0 || h > 1.0) return 0.0;
   // Hamparan besar menentukan di mana awan berkumpul; sisanya langit terbuka.
   float field = puffs(vec3(p.xz * 0.085 + 0.57, 0.21)).b * 0.62 + puffs(vec3(p.xz * 0.21 + 0.11, 0.63)).b * 0.38;
-  float gate = mix(0.82, 0.02, uClouds);
+  float gate = mix(0.88, 0.02, uClouds);
   float cover = smoothstep(gate - 0.14, gate + 0.12, field) * mix(0.98, 1.12, uClouds);
   if (cover <= 0.0) return 0.0;
   // Dasar rata dan puncak membulat, makin menyatu bila mendung.
@@ -110,7 +110,7 @@ vec4 cloudsAlong(vec3 d, float jitter) {
       for (int k = 1; k <= 4; k++) toward += density(p + uKey * 0.085 * float(k * k), k < 3) * (0.7 + 0.5 * float(k));
       float sunny = exp(-toward * 0.62) * 0.85 + 0.15 * exp(-toward * 0.1);
       float h = clamp((p.y - DECK) / THICK, 0.0, 1.0);
-      vec3 glow = uCloudDark * (0.36 + 0.62 * h) + uCloudLight * sunny * phase * uCloudPower;
+      vec3 glow = uCloudDark * (0.42 + 0.62 * h) + uCloudLight * sunny * phase * uCloudPower;
       float keep = exp(-m * step_ * 26.0);
       light += glow * clear * (1.0 - keep);
       clear *= keep;
