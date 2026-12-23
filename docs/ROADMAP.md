@@ -23,13 +23,8 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 - Narik: antar makanan dan penumpang dengan ongkos, tip, dan bintang
 - Suara kota yang berubah menurut jam, hujan, dan keramaian
 - HUD minimalis dengan pengaturan Layar bersih untuk menyembunyikan minimap dan informasi rutin
+- Warga yang mengobrol, memotret, membaca pesan, duduk, dan menunggu bus
 - Hanya yang terlihat kamera yang digambar, termasuk melewati gedung yang tertutup gedung lain. Ini modal utama untuk memperluas peta
-
-## Menyempurnakan ide yang sudah dibuat
-
-| Perbaikan | Alasan | Ukuran |
-| --- | --- | --- |
-| Warga punya kegiatan: menunggu, mengobrol berdua, memotret | Penjual dan pembeli kaki lima sudah ada; sisanya masih hanya lewat | Sedang |
 
 ## Urutan pengembangan sebelum peta diperluas
 
@@ -40,7 +35,9 @@ Lalu lintas, motor, cuaca, detail jalan, misi, dan suara kota sudah dikerjakan. 
 3. **Koridor Tunjungan yang bisa dikenali.** Delapan fasad pertama sudah ada. Lanjutannya: sisa sisi barat, ubin trotoar kotak-kotak, dan hiasan lampu di atas jalan.
 4. **Naik angkot dan Suroboyo Bus** sebagai penumpang, dengan rute dan halte.
 5. **Tur sejarah 10 November** sebagai misi bercerita di Majapahit dan sekitarnya.
-6. **Rekaman suara asli** berlisensi bebas untuk ambien dan percakapan, menggantikan sebagian suara sintetis.
+6. **Rekaman suara asli** berlisensi bebas, menggantikan sebagian suara sintetis. Calonnya di `docs/SUARA.md`.
+
+Pada 24 Desember 2026 pemilik meminta fitur baru ditahan dan tampilan didahulukan.
 
 ### Pengganti "wanted level"
 

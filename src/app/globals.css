@@ -370,7 +370,7 @@ body {
 
   .hud-text {
     /* Tepi rapat menjaga huruf kecil tetap terbaca di atas trotoar terang tanpa perlu kotak. */
-    text-shadow: 0 0 1.5px rgb(0 0 0 / 0.85), 0 1px 3px rgb(0 0 0 / 0.75), 0 0 14px rgb(0 0 0 / 0.6);
+    text-shadow: 0 0 2px rgb(0 0 0 / 0.95), 0 0 5px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.65);
   }
 
   .touch-pad {

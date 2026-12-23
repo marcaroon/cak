@@ -22,17 +22,20 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | selesai |
 | C3 | Pilihan jawaban saat menyapa warga | Codex | C1 | selesai |
 | K2 | Gerak orang: mulai, berhenti, berbalik, telapak kaki di kerb, kepala menoleh | Claude | K1 | selesai |
-| K3 | Warga punya kegiatan: duduk, menunggu, mengobrol, memotret | Claude | K2 | siap |
-| K4 | Halte bernama di data peta | Claude | K1 | siap |
+| K3 | Warga punya kegiatan: duduk, menunggu, mengobrol, memotret | Claude | K2 | selesai di `claude/k10-visual` |
+| K4 | Halte bernama di data peta | Claude | K1 | menunggu pemilik (ditunda 24 Desember; hasil sementara di `claude/k4-halte`) |
 | C4 | Naik angkot dan Suroboyo Bus sebagai penumpang | Codex | K4 | menunggu K4 |
 | C5 | Tur sejarah 10 November | Codex | C3, dan sumber sejarah yang disebutkan | menunggu sumber sejarah |
 | C6 | Pilih karakter dan pakaian pemain | Codex | K2 | selesai |
-| K5 | Menyetel setir, rem, kamera, kepadatan, dan suara | Claude | Catatan pemilik setelah menyetir 10 menit | menunggu pemilik |
-| K6 | Perbaikan untuk ponsel | Claude | Hasil FPS dari ponsel pemilik | menunggu pemilik |
-| K7 | Rekaman suara asli berlisensi bebas | Claude | Izin mengunduh tiap berkas | menunggu pemilik |
+| K5 | Menyetel setir, rem, kamera, kepadatan, dan suara | Claude | Catatan pemilik setelah menyetir 10 menit | diperiksa; rasanya menunggu pemilik |
+| K6 | Perbaikan untuk ponsel | Claude | Hasil FPS dari ponsel pemilik | diperiksa; ponsel fisik menunggu pemilik |
+| K7 | Rekaman suara asli berlisensi bebas | Claude | Izin mengunduh tiap berkas | menunggu pemilik; daftarnya di `docs/SUARA.md` |
 | K8 | Detail bangunan, halaman, jalan, pohon, dan orang di seluruh kota | Claude | K2 | selesai |
 | K9 | Semua menu dan layar mengikuti gaya GTA VI, panduan tampilan untuk kedua agen | Claude | C6, permintaan pemilik | selesai |
+| K10 | Tampilan lebih realistis: langit, cahaya, gedung, jalan, kendaraan, orang, dan tombol sentuh | Claude | Permintaan pemilik | selesai di `claude/k10-visual` |
 | C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
+
+**Arahan pemilik, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu. Fokusnya tampilan dan UI/UX. K3, K5, K6, dan K7 tetap boleh dilanjutkan; C4, C5, C7, dan K4 ditahan.
 
 Yang bisa berjalan bersamaan: C0 dan C1 dengan K1, lalu C2 dan C3 dengan K2. Memperluas peta belum boleh dikerjakan siapa pun; syaratnya ada di `docs/ROADMAP.md`.
 
@@ -91,6 +94,13 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 24 Desember 2026, K3, K5, K6, dan K10, Claude: selesai di `claude/k10-visual`, **belum digabung** ke `master`. K7 baru sampai daftar calon rekaman. Yang perlu diketahui Codex:
+  - Berkas Codex yang berubah: `globals.css` (bayangan huruf, `touch-pad`, `touch-stick`), `TouchControls.tsx` (ikon tanpa kotak, pedal di kanan bawah; semua `data-testid` tetap), `Hud.tsx` (`Speed` menerima `touch`), `Overlays.tsx` (petunjuk putar ponsel bisa diketuk untuk layar penuh), `Landing.tsx`, `PlayScreen.tsx`, dan `settingsStore.ts`. `src/lib/device.ts` adalah berkas baru.
+  - Kunjungan pertama dari ponsel mulai di kualitas rendah. Pilihan yang sudah tersimpan tidak berubah.
+  - Rasio piksel kanvas dihitung oleh `resolution()` di `world/quality.ts`. Jangan memakai `QUALITY[...].dpr` langsung.
+  - `VEHICLE_CONFIG_ID` naik ke `hatch-2`, jadi rekor Kejar Waktu lama tidak terpakai.
+  - `Citizen` punya keadaan baru `chat` dan kolom `phone`. `Post` punya `idle`, dan `ChunkStreamer.postsNear` menerima pilihan `{ trade, idle }` serta `raining`.
+  - Matahari dipasang langsung di scene oleh `Daylight`. Jangan memindahkannya ke kelompok yang bisa disembunyikan; alasannya di `docs/HANDOFF.md`.
 - 23 Desember 2026, C2, C3, C6, dan K9, Claude: digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`.
 - 23 Desember 2026, K9, Claude: pemilik menolak menu Karakter yang berkotak dan meminta semua tampilan mengikuti gaya GTA VI. Aturannya kini ada di `docs/PANDUAN-TAMPILAN.md` dan berlaku untuk kedua agen. Cabang `claude/k9-tampilan` berangkat dari `codex/c6-karakter`. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `src/app/globals.css`, `page.tsx`, `kredit/page.tsx`, semua menu di `src/components`, serta `Hud.tsx`, `PlayScreen.tsx`, dan `CityMap.tsx`. Aturan main dan kunci penyimpanan tidak berubah.

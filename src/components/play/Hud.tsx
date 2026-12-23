@@ -16,7 +16,7 @@ function Speed({ touch }: { touch: boolean }) {
   return (
     <p className="hud-text flex items-baseline gap-1.5 leading-none" data-testid="speed">
       <span className="text-2xl font-semibold tabular-nums" data-testid="kmh">{kmh}</span>
-      <span className={`font-medium ${touch ? "text-base text-white/90" : "text-xs text-white/80"}`}>km/jam</span>
+      <span className={`font-medium ${touch ? "text-base text-white" : "text-xs text-white/80"}`}>km/jam</span>
       <span className={`pl-1 font-semibold text-amber ${touch ? "text-lg" : "text-sm"}`} data-testid="gear" aria-label={`Gigi ${gear}`}>{gear}</span>
     </p>
   );

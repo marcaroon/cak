@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan semua tugas sampai K9 yang sudah ada di `master`.
+Dijalankan pada 24 Desember 2026 di cabang `claude/k10-visual` (K3, K5, K6, dan K10), peta versi `2026.12.23-4`. Cabang itu belum digabung ke `master`.
 
 ## Ringkasan
 
@@ -8,11 +8,42 @@ Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan semua tugas 
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 178 dari 178 lulus |
-| Tes pipeline (pytest) | 10 dari 10 lulus, diulang saat meninjau C2 dan C3 |
+| Tes unit (Vitest) | 191 dari 191 lulus |
+| Tes pipeline (pytest) | 10 dari 10 lulus, diulang saat meninjau C2 dan C3; pipeline tidak berubah |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
 | Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 |
+
+## Tampilan lebih realistis (K10)
+
+Yang berubah: bayangan seluruh kota dan sudut gelap di antara gedung, awan bervolume, kabut yang mengambil warna langit, warna film, cat mobil berpernis, pantulan kaca, muka toko, noda dinding, warna aspal dan rumput, pengendara motor bertekstur, dan cahaya lampu jalan pada bodi kendaraan.
+
+- Titik kamera yang sama dipotret sebelum dan sesudah: siang, sore, malam, dan malam hujan. Penilaiannya dengan mata. **Kemiripan dengan Surabaya belum dinilai pemilik.**
+- Waktu GPU naik sekitar 1 sampai 1,8 ms per frame dibanding versi lama, diukur bergantian di halaman yang sama. Pengukuran itu dilakukan sebelum fasad, pengendara, dan kabut selesai.
+- **Sendatan di awal permainan.** Pengukuran malam hujan menemukan tiga frame di atas 33 ms, terlama 83 ms. Lima shader bayangan ternyata selalu disusun ulang sesudah permainan mulai. Setelah diperbaiki, tidak ada shader yang disusun terlambat dalam 14 detik pertama, siang maupun malam hujan.
+
+## Kegiatan warga (K3)
+
+- `tests/unit/activities.test.ts` memeriksa warga yang mengobrol, memotret, membaca pesan, duduk di bangku, dan menunggu bus.
+- Di browser, tiap kegiatan dicari dan dipotret dari dekat. Ditemukan dua orang berwajah sama berdiri berdampingan di halte; wajah warga baru kini dipilih dari yang paling jarang terlihat di sekitarnya.
+- Hanya model laki-laki yang duduk, karena gerak duduk yang ada baru untuk model itu.
+
+## Berkendara dan ponsel (K5 dan K6)
+
+| Ukuran | Sebelum | Sesudah |
+| --- | --- | --- |
+| Arah mobil setelah ketukan setir 0,1 detik di 50 km/jam | 3,1° | 2,5° |
+| Arah motor setelah ketukan yang sama | 5,2° | 3,3° |
+| Menahan belok motor 3 detik di 50 km/jam atau lebih | Melintir | Tidak melintir, kering maupun basah |
+| Kendaraan dalam jarak 120 m, siang | 10 | 15,6 |
+| Kendaraan yang terlihat kamera, siang | 3,4 | 4,4 |
+
+Jarak rem tidak berubah: 23,9 m untuk mobil dan 25,7 m untuk motor dari 80 km/jam.
+
+Ponsel ditiru dengan layar 844 × 390 berasio 3 dan prosesor yang diperlambat empat kali. Kualitas rendah mencapai 49 FPS median, kualitas sedang 30 FPS. Angka sedang diukur sebelum perbaikan prosesor. **Ini bukan pengganti ponsel sungguhan**, karena kartu grafisnya tetap milik laptop.
+
+- Kunjungan pertama dari ponsel kini mulai di kualitas rendah dengan gambar yang lebih tajam.
+- Tombol Mulai Berkendara meminta layar penuh dan mengunci posisi mendatar. Belum dicoba di ponsel fisik; Safari di iPhone tidak mendukungnya dan tetap memakai tampilan biasa.
 
 ## Tampilan bergaya GTA VI (K9)
 
@@ -213,6 +244,20 @@ Celah di antara gedung yang lebih sempit dari sekitar 4 piksel bisa luput.
 
 ## Performa
 
+### Sesudah K10
+
+Cara dan komputernya sama dengan K9 di bawah. Resolusi kanvas tetap penuh, 1920 × 1080, sampai akhir pengukuran.
+
+| Ukuran | Siang cerah | Malam hujan |
+| --- | --- | --- |
+| FPS median | 59,88 | 59,88 |
+| Waktu frame P95 | 16,8 ms | 16,8 ms |
+| Waktu frame P99 | 16,9 ms | 16,9 ms |
+| Frame terburuk | 17,1 ms | 49,9 ms |
+| Frame di atas 33 ms | 0 | 1 |
+
+Masing-masing 40 detik. Unduhan awal 6,15 MB. Siap dikendarai dalam 6,8 detik, lebih lama daripada 5,5 detik di K9; penyebabnya belum dipastikan.
+
 ### Sesudah K9
 
 Chrome 159 headless di Intel Iris Xe melalui Direct3D 11, 1920 × 1080, kualitas sedang, siang cerah, Jelajah Bebas selama 60 detik. Tidak ada tes atau render lain yang berjalan.
@@ -340,6 +385,7 @@ Yang perlu diperhatikan:
 - **Kemiripan fasad oleh orang yang mengenal Tunjungan.** Baru dibandingkan dengan foto. Beberapa foto berumur bertahun-tahun, jadi warna atau papan nama hari ini bisa berbeda.
 - **Ponsel dan tablet fisik.** Kontrol sentuh hanya diuji lewat emulasi Chrome. Sasaran 30 FPS di ponsel belum diukur.
 - **Firefox, Safari, dan Edge.**
+- **Tampilan K10 di kartu grafis lain.** Semua pengukuran dan gambar berasal dari satu laptop dengan Intel Iris Xe.
 - **Suara.** Keras lembutnya sudah diukur (mesin, hujan, malam, dan jeda berbeda jelas) dan berjalan tanpa error, tetapi mutunya belum dinilai dengan telinga.
 - **Harga Garasi.** Belum diuji dengan pemain. Saldo awal tes browser disiapkan di penyimpanan lokal.
 - **Rasa narik dan kepadatan lalu lintas.** Ongkos, batas waktu, dan jumlah kendaraan adalah perkiraan awal.

@@ -52,6 +52,7 @@ Pakai yang sudah ada sebelum menulis gaya baru. Semua gaya ada di `src/app/globa
 | Baris pengaturan | `setting`, `choices`, `switch`; contohnya di `SettingsForm.tsx` |
 | Keterangan di sudut kanan bawah | `menu-aside` |
 | Tulisan saat bermain | `hud-text` |
+| Tombol sentuh | `touch-pad` dan `Glyph` di `TouchControls.tsx`: ikon garis di atas bayangan lembut, tanpa garis tepi, kuning saat ditekan |
 | Memperlihatkan karakter atau kendaraan | `session.showroom` (`src/game/view/Showroom.ts`) |
 
 Contoh menu yang sesuai:

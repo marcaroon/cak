@@ -1,9 +1,10 @@
 # Serah terima
 
-**Tanggal:** 23 Desember 2026
-**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), dan tampilan bergaya GTA VI di semua menu (K9). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
+**Tanggal:** 24 Desember 2026
+**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), tampilan bergaya GTA VI di semua menu (K9), kegiatan warga (K3), penyetelan berkendara dan ponsel (K5, K6), dan tampilan yang lebih realistis (K10). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
-**Git:** semua tugas yang selesai sudah digabung ke `master`: K1, C0, C1, K2, K8, C2, C3, C6, dan K9. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan.
+**Git:** K1, C0, C1, K2, K8, C2, C3, C6, dan K9 sudah digabung ke `master`. K3, K5, K6, K10, dan daftar rekaman untuk K7 ada di `claude/k10-visual` dan menunggu persetujuan pemilik. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -27,9 +28,13 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Animasi orang | `src/game/people/PersonRig.ts`, `motion.ts`, `limbIk.ts`, `src/game/view/PlayerView.ts` |
 | Telapak terkunci, langkah berputar, kepala menoleh | `src/game/people/Footing.ts`, `gait.ts`, `swivel.ts` |
 | Penjual dan pembeli di kaki lima | `Pedestrians.keepPosts`, `src/game/view/CrowdView.ts` |
+| Warga mengobrol, memotret, membaca pesan, duduk, menunggu bus | `Pedestrians.ts`, `src/game/view/PhoneView.ts`, tempat duduknya dari `src/game/world/furniture.ts` |
+| Pengendara motor bertekstur di dekat kamera | `src/game/view/RiderView.ts` |
 | Lalu lintas, lampu merah, kendaraan parkir | `src/game/traffic/Traffic.ts`, `LaneNet.ts`, `Signals.ts`, `src/game/view/FleetView.ts` |
 | Motor dan kendaraan pinjaman | `src/game/vehicle/Garage.ts`, `config.ts` |
 | Jam, matahari, cuaca BMKG | `src/game/env`, `src/lib/weather.ts`, `src/app/api/cuaca/route.ts` |
+| Bayangan seluruh kota, awan, warna film | `src/game/world/SkyShade.ts`, `clouds.ts`, `film.ts` |
+| Kualitas awal, rasio piksel, dan layar penuh di ponsel | `src/lib/device.ts`, `src/game/world/quality.ts`, `AdaptiveResolution` di `src/game/core/frameStats.ts` |
 | Cahaya lampu kota, aspal basah, hujan | `src/game/world/CityLight.ts`, `src/game/view/Daylight.ts`, `Rain.ts` |
 | Perabot jalan, kabel, papan, reklame | `src/game/world/furniture.ts`, `chunkGeometry.ts`, `textures.ts` |
 | Narik: pesanan, rute, bintang | `src/game/jobs/Jobs.ts`, `src/game/geo/Navigator.ts`, `src/game/view/JobView.ts` |
@@ -51,12 +56,12 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 178 dari 178 lulus |
+| `npm test` | 191 dari 191 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat meninjau C2 dan C3; pipeline tidak berubah sejak K8 |
 | `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
 | `npm run build` | Berhasil |
 | `npm run test:e2e` | 36 dari 36 lulus di port 3100 |
-| `npm run perf` | K9, sedang 1080p, Iris Xe: 59,88 FPS median, P95 16,8 ms, tidak ada frame di atas 33 ms |
+| `npm run perf` | K10, sedang 1080p, Iris Xe: 59,88 FPS median dan P95 16,8 ms, siang maupun malam hujan |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
 
@@ -96,6 +101,11 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Pemain selalu mulai di hatchback.** Pilihan cat diterapkan langsung. Kendaraan terakhir yang dipanggil dicoba diparkir lagi saat model siap di Jelajah Bebas. Posisi persis tidak disimpan. Tombol Datangkan mencari tempat hingga 40 m dengan ruang maju 4 m dan tidak memindahkan pemain. `Ride.seed === null` menandai kendaraan milik sendiri.
 - **Rekor dikunci pada rute, versi peta, dan konfigurasi mobil.** Mengubah fisika di `config.ts` berarti versi konfigurasinya juga harus dinaikkan.
 
+- **Matahari tidak ikut disembunyikan selama memuat.** Three memasukkan jumlah lampu ke kunci setiap shader, termasuk shader bayangan. Dulu matahari berada di kelompok kota yang disembunyikan, jadi semua shader bayangan disusun ulang tepat saat permainan mulai. `Daylight` kini memasangnya langsung di scene.
+- **Gedung khas punya bahan bayangan sendiri** (`shade` di `Landmarks.ts`). Bahan bawaan three dipakai bersama semua benda, dan shadernya bergantung pada benda yang digambar sebelumnya.
+- **Resolusi tidak diturunkan bila percuma.** Bila separuh piksel tidak membuat permainan lebih cepat, penyebabnya prosesor, jadi gambarnya dikembalikan tajam selama satu menit sebelum dicoba lagi.
+- **Setir motor dibatasi menurut kecepatan dan jalan basah.** Tanpa itu, menahan belok lebih dari satu detik di atas 50 km/jam membuat motor melintir. `tests/unit/fleet.test.ts` menjaganya.
+
 ## Risiko dan kendala
 
 - Ponsel fisik belum diukur.
@@ -133,8 +143,8 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 
 ## Langkah berikutnya
 
-1. **Codex:** belum ada tugas yang siap. C4 menunggu K4, C5 menunggu sumber sejarah, dan C7 menunggu keputusan pemilik. Buat cabang berikutnya dari `master` dan baca `docs/PANDUAN-TAMPILAN.md` dahulu.
-2. **Claude:** K3 (warga punya kegiatan) atau K4 (halte, yang membuka C4).
-3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
+1. **Codex:** belum ada tugas yang siap, karena C4, C5, dan C7 adalah fitur baru yang ditahan pemilik. Setelah `claude/k10-visual` digabung, buat cabang berikutnya dari `master` dan baca `docs/PANDUAN-TAMPILAN.md` dahulu.
+2. **Claude:** K7 setelah pemilik mengizinkan unduhan di `docs/SUARA.md`.
+3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan penyetelan K5 dan K6 berikutnya.
 
 Urutan lengkap ada di `docs/PEMBAGIAN-TUGAS.md`, dan alasannya di `docs/ROADMAP.md`.
