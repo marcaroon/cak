@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { atmosphereAt, createAtmosphere } from "@/game/env/atmosphere";
 import { Environment } from "@/game/env/Environment";
+import { followLiveWeather, isReport } from "@/game/env/liveWeather";
 import { atHour, clockText, hourOf, sunDirection } from "@/game/env/solar";
 import { parseBmkg, parseOpenMeteo, type WeatherReport } from "@/lib/weather";
 
@@ -34,6 +35,43 @@ describe("matahari Surabaya", () => {
     expect(clockText(t)).toBe("00.30");
     expect(hourOf(atHour(t, 19.5))).toBeCloseTo(19.5);
     expect(new Date(atHour(t, 1)).toISOString()).toBe("2026-12-23T18:00:00.000Z");
+  });
+});
+
+describe("laporan cuaca dari server", () => {
+  const full: WeatherReport = { source: "BMKG", at: "2026-12-23T07:00:00Z", label: "Berawan", clouds: 0.7, rain: 0, storm: false, haze: 0, temperature: 29, humidity: 80, wind: { speed: 2, from: 120 } };
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Jalankan satu pengambilan dengan balasan tiruan, lalu kembalikan suasananya. */
+  async function receive(body: unknown) {
+    const retry = vi.fn();
+    vi.stubGlobal("window", { setTimeout: retry, clearTimeout: () => {} });
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body)));
+    const env = new Environment();
+    const seen = vi.fn();
+    const stop = followLiveWeather(env, seen);
+    await vi.waitFor(() => expect(retry).toHaveBeenCalled());
+    stop();
+    env.update(1);
+    return { env, seen, wait: retry.mock.calls[0][1] as number };
+  }
+
+  it("memakai laporan yang lengkap", async () => {
+    const { env, seen } = await receive(full);
+    expect(seen).toHaveBeenCalledOnce();
+    expect(env.sky.clouds).toBeCloseTo(0.7);
+  });
+
+  it("mengabaikan laporan yang kurang, tetap cerah, dan mencoba lagi lebih cepat", async () => {
+    const broken = [null, {}, [], "cerah", { ...full, clouds: undefined }, { ...full, rain: "0" }, { ...full, haze: 40 }, { ...full, wind: {} }, { error: "Data cuaca sedang tidak tersedia." }];
+    for (const body of broken) {
+      expect(isReport(body)).toBe(false);
+      const { env, seen, wait } = await receive(body);
+      expect(seen).not.toHaveBeenCalled();
+      expect(env.live).toBeNull();
+      for (const v of [env.sky.clouds, env.sky.rain, env.sky.haze, env.wet, env.night]) expect(Number.isFinite(v)).toBe(true);
+      expect(wait).toBeLessThan(5 * 60e3);
+    }
   });
 });
 

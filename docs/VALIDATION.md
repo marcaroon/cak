@@ -8,7 +8,7 @@ Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-3`.
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 156 dari 156 lulus |
+| Tes unit (Vitest) | 158 dari 158 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus |
 | Validasi peta | 19 dari 19 lulus |
 | Production build | Berhasil |
@@ -90,6 +90,8 @@ Diuji di atas production build:
 - satu pesanan makanan dari menerima sampai dibayar dan tercatat di menu jeda
 
 Laporan cuaca di tes ini tiruan supaya hasilnya tidak bergantung pada cuaca hari itu.
+
+Balasan cuaca yang bisa diurai tetapi tidak lengkap, misalnya `{}`, dulu menghitamkan dunia 3D. Sekarang diabaikan: tes unit mencoba sembilan bentuk laporan rusak, dan hasil `{}` sudah dibandingkan di Chrome sebelum dan sesudah perbaikan.
 
 Untuk mempersingkat tes finis, simulasi dijalankan 24 langkah per frame. Setiap langkah tetap 1/60 detik.
 

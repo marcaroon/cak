@@ -43,7 +43,7 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 156 lulus |
+| `npm test` | 158 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus |
 | `npm run map:validate` | 19 lulus |
 | `npm run build` | Berhasil |
@@ -84,7 +84,6 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 ## Risiko dan kendala
 
 - Harga Garasi adalah perkiraan awal. Belum ada uji keseimbangan dengan pemain.
-- Saat mencoba dengan respons cuaca tiruan `{}`, dunia 3D hitam. Gunakan laporan lengkap dari `steady`. Kasus JSON valid dengan kolom hilang belum ditangani modul cuaca.
 - Prakiraan BMKG berlaku per tiga jam untuk satu kelurahan, jadi hujan di game bisa berbeda dari yang sedang turun di jalan.
 - Rasa kemudi, suara, ponsel fisik, serta browser selain Chrome belum diuji.
 - Layanan WMI di komputer pengembangan ini macet. Akibatnya `taskkill` dan `tasklist` menggantung, dan Playwright bisa berhenti lama setelah tes selesai. Jalankan `npx next start -p 3100` sendiri sebelum `npm run test:e2e`; restart Windows kemungkinan memperbaikinya. `tools/models/shim` ada untuk mengakali masalah yang sama di Blender.
@@ -101,6 +100,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Tombol sentuh.** Browser tidak mengirim `click` untuk jari kedua selama jari lain menahan gas atau tongkat. Pakai `tapping` di `src/components/play/Hud.tsx`, bukan `onClick` saja.
 - **Simulasi sentuh di tes.** `touchEnd` pada `Input.dispatchTouchEvent` diisi titik yang diangkat, bukan titik yang masih menempel.
 - **Tes browser bersamaan.** Tiga browser sekaligus di kualitas sedang pernah gagal dengan `ERR_INSUFFICIENT_RESOURCES`. Karena itu `openPlay` memakai kualitas rendah.
+- **NaN di suasana.** Satu angka cuaca yang hilang menghitamkan seluruh gambar 3D. Laporan dari server diperiksa oleh `isReport` di `src/game/env/liveWeather.ts`; kolom baru di `WeatherReport` harus ikut diperiksa di sana.
 - **Cuaca di tes.** Selalu tiruan lewat `steady`, supaya hasil tidak bergantung pada cuaca dan jam sungguhan.
 - **Model yang baru muncul.** Benda dengan shader baru harus lewat `rehearse` di `GameWorld.tsx`. Tanpa itu permainan tersendat lebih dari 100 ms.
 - **Benda baru di kota.** Harus ikut disaring lewat `Visibility`, dan bayangannya tetap dihitung walaupun bendanya di luar layar.
