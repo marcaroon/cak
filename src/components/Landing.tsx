@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { fillPhoneScreen } from "@/lib/device";
 import { Icon } from "./ui/Icon";
 import { Panel } from "./ui/Panel";
 import { SettingsForm } from "./ui/SettingsForm";
@@ -36,7 +37,7 @@ export function Landing() {
           ))}
         </fieldset>
         <div className="rows mt-3 border-t border-white/20 pt-3">
-          <Link href={`/play?mode=${mode}`} className="row font-semibold! text-amber" data-testid="start"><Icon name="play" />Mulai Berkendara</Link>
+          <Link href={`/play?mode=${mode}`} className="row font-semibold! text-amber" data-testid="start" onClick={() => void fillPhoneScreen()}><Icon name="play" />Mulai Berkendara</Link>
           <button type="button" className="row" onClick={() => setSettings(true)}><Icon name="sliders" />Pengaturan</button>
         </div>
       </div>

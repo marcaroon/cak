@@ -114,7 +114,7 @@ export interface TrafficOptions {
   random?: () => number;
 }
 
-const RANGE = { near: 48, open: 150, far: 220, forget: 255 };
+const RANGE = { near: 44, open: 140, far: 185, forget: 215 };
 const MIX: [VehicleKind, number][] = [["motor", 0.57], ["mpv", 0.15], ["hatchback", 0.13], ["angkot", 0.07], ["pickup", 0.05], ["bus", 0.03]];
 /** Percepatan, rem nyaman, jarak waktu, dan jarak saat berhenti. */
 const DRIVER: Record<VehicleKind, { accel: number; brake: number; headway: number; gap: number }> = {
@@ -250,7 +250,7 @@ export class Traffic {
       if (d > RANGE.far) continue;
       this.around.push(l);
       // Jalan yang dilalui pemain didahulukan supaya tidak terasa lengang.
-      this.weights.push((sum += path.length * l.lanes.length * (l.rank + 0.6) * (1 + 90 / (d + 30))));
+      this.weights.push((sum += path.length * l.lanes.length * (l.rank + 0.6) * (1 + 190 / (d + 25))));
     }
   }
 

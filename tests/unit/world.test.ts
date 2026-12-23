@@ -196,6 +196,19 @@ describe("pembantu", () => {
     const steady = new AdaptiveResolution(0.7);
     for (let i = 0; i < 600; i++) steady.update(i === 300 ? 0.2 : 1 / 60);
     expect(steady.scale).toBe(1);
+    // Prosesor yang kewalahan: resolusi turun sebentar, ternyata percuma, lalu gambarnya kembali tajam.
+    const busy = new AdaptiveResolution(0.5);
+    const seen = new Set<number>();
+    for (let i = 0; i < 30 * 40; i++) {
+      busy.update(0.033);
+      seen.add(busy.scale);
+    }
+    expect(Math.min(...seen)).toBeCloseTo(0.7);
+    expect(busy.scale).toBe(1);
+    // Kartu grafis yang kewalahan: lebih sedikit piksel memang lebih cepat, jadi dipertahankan.
+    const heavy = new AdaptiveResolution(0.5);
+    for (let i = 0; i < 30 * 40; i++) heavy.update(Math.max(0.0165, 0.04 * heavy.scale ** 2));
+    expect(heavy.scale).toBeLessThan(0.76);
     const slow = new AdaptiveResolution(0.7);
     for (let i = 0; i < 600; i++) slow.update(1 / 32);
     expect(slow.scale).toBe(0.7);

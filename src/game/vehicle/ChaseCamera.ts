@@ -45,6 +45,9 @@ export class ChaseCamera {
   private groundY = 0;
   private fov = BASE_FOV;
   private lead = 0;
+  /** Tertinggal saat menekan gas, maju saat mengerem, meter. */
+  private surge = 0;
+  private lastSpeed = 0;
   private readonly target = new THREE.Vector3();
   private readonly probe: CameraProbe;
 
@@ -56,7 +59,7 @@ export class ChaseCamera {
     this.yaw = headingOf(pose);
     this.clearance = 1;
     this.groundY = pose.y;
-    this.lead = 0;
+    this.lead = this.surge = this.lastSpeed = 0;
     const p = PRESETS[this.preset];
     this.distance = p.distance * scale.distance;
     this.height = p.height * scale.height;
@@ -84,7 +87,10 @@ export class ChaseCamera {
     this.lead = damp(this.lead, steer * Math.min(1, travel / 14) * 0.9, 2.4, dt);
 
     const fast = Math.min(1, Math.max(0, travel - 8) / 34);
-    const reach = this.distance + fast * 1.1;
+    const push = dt > 0 ? Math.min(5, Math.max(-10, (speed - this.lastSpeed) / dt)) : 0;
+    this.lastSpeed = speed;
+    this.surge = damp(this.surge, push * 0.045, 3.2, dt);
+    const reach = this.distance + fast * 1.1 + this.surge * scale.distance;
     const dirX = Math.sin(this.yaw);
     const dirZ = Math.cos(this.yaw);
 

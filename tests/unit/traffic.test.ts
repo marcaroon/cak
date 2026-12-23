@@ -132,6 +132,7 @@ describe("arus kendaraan di peta asli", () => {
     let overlaps = 0;
     let samples = 0;
     let moving = 0;
+    let close = 0;
     let tick = 0;
     const travelled = new Map<number, number>();
     const width = (edge: number) => graph.edges[edge].width / 2;
@@ -149,6 +150,7 @@ describe("arus kendaraan di peta asli", () => {
       for (let i = 0; i < list.length; i++) {
         samples++;
         if (list[i].speed > 1) moving++;
+        if (Math.hypot(list[i].current.x - focus.x, list[i].current.z - focus.z) < 120) close++;
         for (let j = 0; j < i; j++) {
           const d = Math.hypot(list[i].current.x - list[j].current.x, list[i].current.z - list[j].current.z);
           if (d < (SPECS[list[i].kind].size.w + SPECS[list[j].kind].size.w) / 2 - 0.25) overlaps++;
@@ -158,11 +160,13 @@ describe("arus kendaraan di peta asli", () => {
     const stuck = traffic.movers.filter((m) => m.waited > 60);
     if (process.env.TELEMETRY) {
       const far = [...travelled.values()];
-      console.log({ violations, overlaps, samples, moving: moving / samples, vehicles: travelled.size, metres: far.reduce((a, b) => a + b, 0) / far.length, stuck: stuck.map((m) => [m.kind, m.current.x.toFixed(0), m.current.z.toFixed(0), m.gap.toFixed(1), m.stop.toFixed(1)]) });
+      console.log({ violations, overlaps, samples, moving: moving / samples, close: close / samples, vehicles: travelled.size, metres: far.reduce((a, b) => a + b, 0) / far.length, stuck: stuck.map((m) => [m.kind, m.current.x.toFixed(0), m.current.z.toFixed(0), m.gap.toFixed(1), m.stop.toFixed(1)]) });
     }
     expect(violations).toBe(0);
     expect(overlaps / samples).toBeLessThan(0.02);
     expect(moving / samples).toBeGreaterThan(0.4);
+    // Kendaraan yang dihitung tapi jauh di luar pandangan tidak membuat kota terasa ramai.
+    expect(close / samples).toBeGreaterThan(0.4);
     expect(stuck.length).toBeLessThan(3);
     expect(traffic.movers.every((m) => Math.hypot(m.current.x - focus.x, m.current.z - focus.z) < 320)).toBe(true);
   }, 60_000);

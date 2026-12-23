@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { GameSession } from "@/game/core/GameSession";
+import { fillPhoneScreen } from "@/lib/device";
 import { readLedger } from "@/game/jobs/ledger";
 import { formatDelta, formatRupiah, formatStars, formatTime } from "@/lib/format";
 import { useGame } from "@/stores/gameStore";
@@ -122,8 +123,8 @@ export function FinishPanel({ session }: { session: GameSession }) {
 
 export function RotateHint() {
   return (
-    <div className="absolute inset-0 z-30 hidden place-items-center bg-night/95 p-8 text-center portrait:grid" data-testid="rotate">
-      <p className="text-base">Putar ponsel ke posisi mendatar untuk menyetir.</p>
-    </div>
+    <button type="button" className="absolute inset-0 z-30 hidden w-full place-items-center bg-night/95 p-8 text-center portrait:grid" data-testid="rotate" onClick={() => void fillPhoneScreen()}>
+      <span className="text-sm">Putar ponsel ke posisi mendatar untuk menyetir.<span className="mt-1.5 block text-xs text-white/60">Atau ketuk untuk layar penuh.</span></span>
+    </button>
   );
 }

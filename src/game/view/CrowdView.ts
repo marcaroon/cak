@@ -84,6 +84,11 @@ export class CrowdView {
       rig.shadow = this.shadows && far < SHADOW_RANGE;
       // Warga yang tertutup gedung tidak digambar dan tidak dianimasikan.
       rig.root.visible = far < 10 || view.disc(c.x, c.z, 0.8, c.y + 2.1);
+      // Yang tak terlihat dilepas dari kota supaya tulangnya tidak ikut dihitung.
+      if (rig.root.visible !== (rig.root.parent !== null)) {
+        if (rig.root.visible) this.group.add(rig.root);
+        else this.group.remove(rig.root);
+      }
       entry.close = rig.root.visible && far < (entry.close ? FOOTED.off : FOOTED.on);
       rig.gaze = c.gaze;
       const sit = c.seated ? 1 : 0;

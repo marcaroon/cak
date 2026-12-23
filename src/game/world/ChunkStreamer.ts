@@ -199,7 +199,8 @@ export class ChunkStreamer {
    * `reach` adalah jangkauan bayangan matahari; 0 bila bayangan dimatikan.
    */
   cull(view: Visibility, x: number, z: number, reach: number): void {
-    for (const c of this.live.values()) if (c.geometry.occluders.length) view.addWalls(c.geometry.occluders, c.geometry.origin[0], c.geometry.origin[1]);
+    // Chunk di belakang atau di samping kamera tidak bisa menutupi apa pun.
+    for (const c of this.live.values()) if (c.geometry.occluders.length && view.box(c.x0, c.z0, c.x1, c.z1, Infinity)) view.addWalls(c.geometry.occluders, c.geometry.origin[0], c.geometry.origin[1]);
     view.finish();
     this.drawn = this.total = 0;
     const scatters = [...this.trees, ...this.lamps];

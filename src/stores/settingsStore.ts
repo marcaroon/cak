@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { isPhone } from "@/lib/device";
 
 export type Quality = "low" | "medium" | "high";
 export type CameraDistance = 0 | 1 | 2;
@@ -33,6 +34,8 @@ export const useSettings = create<SettingsStore>()(
     version: 1,
     storage: createJSONStorage(() => localStorage),
     partialize: ({ quality, volume, muted, gps, ghost, camera, showFps, cleanScreen, time, weather }) => ({ quality, volume, muted, gps, ghost, camera, showFps, cleanScreen, time, weather }),
+    // Kunjungan pertama dari ponsel mulai di kualitas rendah; pilihan pemain sendiri selalu menang.
+    merge: (saved, current) => ({ ...current, ...((saved as Partial<Settings> | undefined) ?? (isPhone() ? { quality: "low" } : {})) }),
     // Server tidak punya localStorage; pemuatan dilakukan setelah hidrasi.
     skipHydration: true,
   }),

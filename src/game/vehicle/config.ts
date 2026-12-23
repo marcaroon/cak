@@ -4,7 +4,7 @@
  * Naikkan `VEHICLE_CONFIG_ID` setiap kali angka yang memengaruhi waktu tempuh
  * berubah, supaya rekor dan ghost lama tidak dibandingkan dengan mobil baru.
  */
-export const VEHICLE_CONFIG_ID = "hatch-1";
+export const VEHICLE_CONFIG_ID = "hatch-2";
 
 export const FIXED_DT = 1 / 60;
 
@@ -36,7 +36,7 @@ export interface VehicleSpec {
   wheel: { radius: number; width: number; trackFront: number; trackRear: number; frontZ: number; rearZ: number; mountY: number };
   suspension: { restLength: number; maxTravel: number; stiffness: number; compression: number; relaxation: number; maxForce: number; rollInfluence: number };
   tire: { gripFront: number; gripRear: number; peakSlip: number; slideSlip: number; slideGrip: number; handbrakeGrip: number };
-  steering: { maxAngle: number; lateralTarget: number; minAngle: number; turnRate: number; returnRate: number; counterSteer: number };
+  steering: { maxAngle: number; lateralTarget: number; minAngle: number; turnRate: number; tapRate: number; returnRate: number; counterSteer: number };
   engine: {
     idleRpm: number;
     redlineRpm: number;
@@ -130,7 +130,9 @@ export const VEHICLE: VehicleSpec = {
     minAngle: 0.035,
     /** Kecepatan setir bergerak menuju target, radian per detik. */
     turnRate: 2.1,
-    returnRate: 3.4,
+    /** Proporsi laju itu saat setir baru mulai bergerak dari tengah. */
+    tapRate: 0.45,
+    returnRate: 4.6,
     /** Bantuan setir lawan saat bagian belakang bergeser, 0 sampai 1. */
     counterSteer: 0.45,
   },
@@ -280,12 +282,13 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     /** Sudah termasuk pengendara. */
     mass: 185,
     centerOfMass: { y: -0.05, z: 0 },
-    inertia: { x: 40, y: 34, z: 20 },
+    inertia: { x: 40, y: 50, z: 20 },
     chassis: { body: { x: 0.26, y: 0.3, z: 0.86, offsetY: 0.02, offsetZ: 0 }, cabin: { x: 0.2, y: 0.3, z: 0.3, offsetY: 0.55, offsetZ: -0.2 } },
     wheel: { radius: 0.285, width: 0.09, trackFront: 0, trackRear: 0, frontZ: 0.64, rearZ: -0.62 },
     suspension: { stiffness: 46, compression: 4.6, relaxation: 5.4, maxForce: 6000, rollInfluence: 0 },
     tire: { gripFront: 1.06, gripRear: 1.12, handbrakeGrip: 0.62 },
-    steering: { maxAngle: 0.62, lateralTarget: 9.2, turnRate: 2.6, returnRate: 4, counterSteer: 0.25 },
+    // Jarak rodanya pendek: sudut kecil saja sudah melewati batas ban di 50 km/jam ke atas.
+    steering: { maxAngle: 0.62, lateralTarget: 8.4, minAngle: 0.006, turnRate: 2.2, returnRate: 4.6, counterSteer: 0.25 },
     engine: { idleRpm: 1600, redlineRpm: 9000, peakTorque: 10.6, torqueCurve: CVT, gears: [2.5, 1.9, 1.45, 1.12, 0.86], reverseGear: 1.2, finalDrive: 10.6, shiftTime: 0.05, coastBrake: 95, maxReverseSpeed: 1.6 },
     brakes: { maxDeceleration: 0.92, frontBias: 0.6 },
     aero: { drag: 0.34, downforce: 0 },

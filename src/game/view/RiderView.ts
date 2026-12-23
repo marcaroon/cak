@@ -78,7 +78,8 @@ export class RiderView {
     for (const [id, s] of this.seats) {
       if (s.used) continue;
       this.seats.delete(id);
-      s.rig.root.visible = s.helmet.visible = false;
+      // Dilepas dari kota supaya puluhan tulangnya tidak ikut dihitung tiap frame.
+      this.group.remove(s.rig.root, s.helmet);
       this.spare.push(s);
     }
   }
@@ -94,7 +95,6 @@ export class RiderView {
       rig.seated = 1;
       const helmet = new THREE.Mesh();
       for (const { geometry } of this.helmetParts) helmet.add(new THREE.Mesh(geometry));
-      this.group.add(rig.root, helmet);
       s = { rig, look, helmet, used: true };
     }
     const color = helmetOf(a.seed);
@@ -103,7 +103,7 @@ export class RiderView {
       part.material = p.paint ? this.painted(p.material, color) : p.material;
       part.castShadow = part.receiveShadow = true;
     });
-    s.rig.root.visible = s.helmet.visible = true;
+    this.group.add(s.rig.root, s.helmet);
     this.seats.set(a.id, s);
     return s;
   }

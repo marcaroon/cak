@@ -21,7 +21,7 @@ import { CityLight } from "../world/CityLight";
 import { Landmarks } from "../world/Landmarks";
 import { createWorldMaterials } from "../world/materials";
 import { createPropGeometries } from "../world/propGeometry";
-import { QUALITY } from "../world/quality";
+import { QUALITY, resolution } from "../world/quality";
 import { Visibility } from "../world/Visibility";
 import { CarModel } from "./CarModel";
 import { CrowdView } from "./CrowdView";
@@ -203,9 +203,9 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       cam.far = q.viewDistance + 420;
       cam.updateProjectionMatrix();
       blob.mesh.material.uniforms.uStrength.value = q.shadowMap ? 0.55 : 0.85;
-      const base = Math.min(window.devicePixelRatio, q.dpr);
-      adaptive = new AdaptiveResolution(q.minDpr);
-      setDpr(base);
+      const { dpr, min } = resolution(q);
+      adaptive = new AdaptiveResolution(min);
+      setDpr(dpr);
     };
     applyQuality();
     // Armada diunduh di latar sejak awal; bila terlambat, jalan terisi sesudah permainan mulai.
@@ -388,7 +388,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         if (phase !== "driving") return;
         stats.push(delta * 1000);
         const scale = adaptive.update(delta);
-        if (scale !== null) setDpr(Math.min(window.devicePixelRatio, QUALITY[useSettings.getState().quality].dpr) * scale);
+        if (scale !== null) setDpr(resolution(QUALITY[useSettings.getState().quality]).dpr * scale);
         fpsWait -= delta;
         if (fpsWait <= 0) {
           fpsWait = 1;

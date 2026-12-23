@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { headingOf } from "@/game/vehicle/ChaseCamera";
 import { rideHeight, SPECS, type VehicleKind } from "@/game/vehicle/config";
 import { createTestTrack, kmh } from "./physicsHarness";
 
@@ -57,6 +58,31 @@ describe.each(Object.keys(SPECS) as VehicleKind[])("fisika %s", (kind) => {
 });
 
 describe("motor", () => {
+  it.each([[40, 0], [50, 0], [80, 0], [40, 1], [50, 1], [80, 1]])("belok ditahan pada %i km/jam (basah %i) tidak melintir, dan lurus lagi begitu dilepas", async (speed, wet) => {
+    const t = await createTestTrack(SPECS.motor);
+    t.car.wet = wet;
+    t.until(() => kmh(t.car.speed) >= speed, { forward: 1 });
+    let slide = 0;
+    t.run(3, { forward: 0.5, steer: 1 }, () => (slide = Math.max(slide, Math.abs(t.car.driftAngle))));
+    expect(slide).toBeLessThan(0.2);
+    expect(kmh(t.car.speed)).toBeGreaterThan(speed * 0.6);
+    t.run(0.5, { forward: 0.5 });
+    expect(Math.abs(t.car.body.angvel().y)).toBeLessThan(0.05);
+  });
+
+  it("ketukan singkat hanya menggeser arah sedikit", async () => {
+    for (const kind of ["motor", "hatchback"] as const) for (const speed of [30, 50, 80]) {
+      const t = await createTestTrack(SPECS[kind]);
+      t.until(() => kmh(t.car.speed) >= speed, { forward: 1 });
+      const before = headingOf(t.car.current);
+      t.run(0.1, { forward: 0.3, steer: 1 });
+      t.run(1, { forward: 0.3 });
+      const turned = headingOf(t.car.current) - before;
+      expect(turned, `${kind} ${speed}`).toBeGreaterThan(0.008);
+      expect(turned, `${kind} ${speed}`).toBeLessThan(0.066);
+    }
+  });
+
   it("rebah ke arah tikungan dan turun dari trotoar tanpa jatuh", async () => {
     const t = await createTestTrack(SPECS.motor);
     t.addBox("ground", 0, 0.06, 0, 3, 0.06, 4);

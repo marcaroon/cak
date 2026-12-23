@@ -52,11 +52,11 @@ export function gripCurve(slip: number, tire = VEHICLE.tire): number {
   return 1 - (1 - tire.slideGrip) * smoothstep(tire.peakSlip, tire.slideSlip, a);
 }
 
-/** Batas sudut setir agar permintaan belok tetap di sekitar kemampuan ban. */
-export function steeringLimit(speed: number, spec: VehicleSpec = VEHICLE): number {
+/** Batas sudut setir agar permintaan belok tetap di sekitar kemampuan ban. `grip` 1 di jalan kering. */
+export function steeringLimit(speed: number, spec: VehicleSpec = VEHICLE, grip = 1): number {
   const { steering, wheel } = spec;
   const v2 = Math.max(speed * speed, 0.01);
-  return clamp(Math.atan(((wheel.frontZ - wheel.rearZ) * steering.lateralTarget) / v2) + steering.minAngle, steering.minAngle, steering.maxAngle);
+  return clamp(Math.atan(((wheel.frontZ - wheel.rearZ) * steering.lateralTarget * grip) / v2) + steering.minAngle, steering.minAngle, steering.maxAngle);
 }
 
 /** Arah hadap (sin, cos) untuk quaternion yang memutar +Z menuju (dx, dz). */
@@ -280,7 +280,8 @@ export class VehicleSim {
   private updateSteering(dt: number, steerInput: number, handbrake: boolean): void {
     const { steering: STEERING, wheel: WHEEL } = this.spec;
     const WHEELBASE = WHEEL.frontZ - WHEEL.rearZ;
-    const limit = steeringLimit(this.speed, this.spec);
+    // Pengendara motor rebah lebih sedikit di jalan basah; mobil dibiarkan melebar.
+    const limit = steeringLimit(this.speed, this.spec, this.spec.bike ? 1 - WET_LOSS * this.wet : 1);
     let target = steerInput * limit * (handbrake ? 1.25 : 1);
     // Saat ekor bergeser, arahkan roda depan ke arah gerak supaya drift bisa diselamatkan.
     if (this.speed > 6 && Math.abs(this.driftAngle) > 0.09) {
@@ -291,8 +292,10 @@ export class VehicleSim {
     target = clamp(target, -STEERING.maxAngle, STEERING.maxAngle);
     const centering = Math.abs(target) < Math.abs(this.steer) || Math.sign(target) !== Math.sign(this.steer);
     // Di kecepatan tinggi sudut penuh jauh lebih kecil, jadi lajunya ikut diperkecil.
-    const scale = clamp(limit / STEERING.maxAngle, 0.16, 1);
-    const rate = (centering ? STEERING.returnRate : STEERING.turnRate) * (0.35 + 0.65 * scale);
+    const scale = clamp(limit / STEERING.maxAngle, 0.1, 1);
+    // Tombol hanya punya tekan dan lepas: ketukan singkat menggeser sedikit, tahan untuk belok penuh.
+    const ease = centering ? 1 : STEERING.tapRate + (1.15 - STEERING.tapRate) * Math.min(1, (2 * Math.abs(this.steer)) / limit);
+    const rate = centering ? STEERING.returnRate * (0.35 + 0.65 * scale) : STEERING.turnRate * (0.16 + 0.84 * scale) * ease;
     this.steer = approach(this.steer, target, rate * dt);
 
     // Geometri Ackermann: roda sisi dalam belok lebih tajam.

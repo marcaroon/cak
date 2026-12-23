@@ -7,7 +7,7 @@ import { ASSET_PARTS, hasWebGL2, loadAssets, type GameAssets } from "@/game/core
 import type { GameSession } from "@/game/core/GameSession";
 import { FIXED_DT } from "@/game/vehicle/config";
 import { GameWorld } from "@/game/view/GameWorld";
-import { QUALITY } from "@/game/world/quality";
+import { QUALITY, resolution } from "@/game/world/quality";
 import { INITIAL_GAME, useGame, type GameMode } from "@/stores/gameStore";
 import { useSettings } from "@/stores/settingsStore";
 import { CityMap } from "../map/CityMap";
@@ -99,7 +99,7 @@ function PlayAttempt({ mode, onRetry }: { mode: GameMode; onRetry: () => void })
         <Canvas
           className="absolute! inset-0"
           shadows="percentage"
-          dpr={Math.min(window.devicePixelRatio, QUALITY[useSettings.getState().quality].dpr)}
+          dpr={resolution(QUALITY[useSettings.getState().quality]).dpr}
           gl={{ antialias: QUALITY[useSettings.getState().quality].antialias, powerPreference: "high-performance", stencil: false }}
           camera={{ fov: 58, near: 0.25, far: 1000 }}
           onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", crashed)}

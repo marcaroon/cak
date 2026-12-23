@@ -80,7 +80,7 @@ function Stick({ input }: { input: InputManager }) {
   };
   return (
     <div
-      className="touch-pad pointer-events-auto h-36 w-36 rounded-full!"
+      className="touch-pad touch-stick pointer-events-auto h-36 w-36"
       role="application"
       aria-label="Tongkat jalan"
       data-testid="touch-stick"
@@ -95,7 +95,7 @@ function Stick({ input }: { input: InputManager }) {
       onLostPointerCapture={end}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div ref={knob} className="h-14 w-14 rounded-full bg-white/70" />
+      <div ref={knob} className="h-12 w-12 rounded-full bg-white/55" />
     </div>
   );
 }
@@ -129,38 +129,54 @@ export function TouchControls({ session }: { session: GameSession }) {
   const { input } = session;
   const onFoot = useGame((s) => s.onFoot);
   const free = useGame((s) => s.mode === "free");
-  const left = "absolute bottom-5 left-[max(16px,env(safe-area-inset-left))] flex gap-3";
-  const right = "absolute right-[max(16px,env(safe-area-inset-right))] bottom-5 flex items-end gap-3";
+  const left = "absolute bottom-4 left-[max(12px,env(safe-area-inset-left))] flex";
+  const right = "absolute right-[max(12px,env(safe-area-inset-right))] bottom-4 grid justify-items-end";
   if (onFoot)
     return (
       <>
         <LookArea input={input} />
         <div className="pointer-events-none absolute inset-0 z-10" data-testid="touch-controls">
           <div className={left}><Stick input={input} /></div>
-          <div className={right}><Pad input={input} control="jump" label="Lompat" className="h-20 w-20 rounded-full! text-sm">Lompat</Pad></div>
+          <div className={right}><Pad input={input} control="jump" label="Lompat" className="h-20 w-20"><Glyph name="jump" size={30} />Lompat</Pad></div>
         </div>
       </>
     );
   return (
     <div className="pointer-events-none absolute inset-0 z-10" data-testid="touch-controls">
       <div className={left}>
-        <Pad input={input} control="left" label="Belok kiri" className="h-20 w-20"><Arrow turn={180} /></Pad>
-        <Pad input={input} control="right" label="Belok kanan" className="h-20 w-20"><Arrow turn={0} /></Pad>
+        <Pad input={input} control="left" label="Belok kiri" className="h-22 w-20"><Glyph name="left" size={38} /></Pad>
+        <Pad input={input} control="right" label="Belok kanan" className="h-22 w-20"><Glyph name="right" size={38} /></Pad>
       </div>
       <div className={right}>
-        {free && <button type="button" className="touch-pad pointer-events-auto h-14 w-16 text-sm" data-testid="touch-leave" onClick={() => session.act("enter")}>Turun</button>}
-        <Pad input={input} control="handbrake" label="Rem tangan" className="h-14 w-16 text-sm">Tangan</Pad>
-        <Pad input={input} control="brake" label="Rem dan mundur" className="h-20 w-20">Rem</Pad>
-        <Pad input={input} control="gas" label="Gas" className="h-28 w-20 text-lg">Gas</Pad>
+        {/* Yang jarang dipakai di atas, pedal di bawah ibu jari; mobil di tengah tetap terlihat. */}
+        <div className="flex">
+          {free && <button type="button" className="touch-pad pointer-events-auto h-14 w-18" data-testid="touch-leave" onClick={() => session.act("enter")}><Glyph name="leave" size={24} />Turun</button>}
+          <Pad input={input} control="handbrake" label="Rem tangan" className="h-14 w-18"><Glyph name="handbrake" size={24} />Rem tangan</Pad>
+        </div>
+        <div className="flex items-end">
+          <Pad input={input} control="brake" label="Rem dan mundur" className="h-20 w-22"><Glyph name="brake" size={46} /></Pad>
+          <Pad input={input} control="gas" label="Gas" className="h-24 w-20"><Glyph name="gas" size={50} /></Pad>
+        </div>
       </div>
     </div>
   );
 }
 
-function Arrow({ turn }: { turn: number }) {
+const GLYPHS = {
+  left: "M14.5 5.5L8 12l6.5 6.5",
+  right: "M9.5 5.5L16 12l-6.5 6.5",
+  // Pedal gas tinggi dan ramping, pedal rem lebar, seperti di lantai mobil.
+  gas: "M9.2 3.5h5.6a1 1 0 011 1l-.7 15a1 1 0 01-1 1H9.9a1 1 0 01-1-1l-.7-15a1 1 0 011-1zM10.4 7.5h3.2M10.4 10.7h3.2M10.4 13.9h3.2",
+  brake: "M5.2 7h13.6a1.4 1.4 0 011.4 1.5l-.5 7a1.4 1.4 0 01-1.4 1.3H5.7a1.4 1.4 0 01-1.4-1.3l-.5-7A1.4 1.4 0 015.2 7zM8 10v4M12 10v4M16 10v4",
+  handbrake: "M12 18a6 6 0 100-12 6 6 0 000 12zM10.7 15V9h1.9a1.8 1.8 0 010 3.6h-1.9M4.6 6.5a9.2 9.2 0 000 11M19.4 6.5a9.2 9.2 0 010 11",
+  leave: "M13 4.5H6v15h7M10 12h9.5M16 8.5l3.5 3.5-3.5 3.5",
+  jump: "M6 13l6-6 6 6M6 18.5l6-6 6 6",
+} as const;
+
+function Glyph({ name, size }: { name: keyof typeof GLYPHS; size: number }) {
   return (
-    <svg viewBox="0 0 24 24" width="34" height="34" style={{ transform: `rotate(${turn}deg)` }} aria-hidden>
-      <path d="M8 4l9 8-9 8z" fill="currentColor" />
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={size > 36 ? 1.3 : 1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={GLYPHS[name]} />
     </svg>
   );
 }
