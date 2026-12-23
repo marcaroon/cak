@@ -26,6 +26,12 @@ export class Landmarks {
   /** Jumlah gedung khas yang digambar pada frame terakhir. */
   drawn = 0;
   private readonly stands: Stand[] = [];
+  /**
+   * Three memakai satu bahan bayangan untuk semua benda, dan shadernya bergantung pada
+   * benda yang digambar sebelumnya. Dengan bahan sendiri, shader gedung khas selalu sama
+   * dan sudah siap sejak pemuatan.
+   */
+  private readonly shade = new THREE.MeshDepthMaterial();
 
   constructor({ landmarks, facades }: LandmarkModels, manifest: Pick<MapManifest, "landmarks" | "facades">, city: CityLight, noise: THREE.Texture | null = null) {
     for (const [id, model] of Object.entries(landmarks)) {
@@ -46,6 +52,7 @@ export class Landmarks {
     object.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = o.receiveShadow = true;
+      o.customDepthMaterial = this.shade;
       meshes.push(o);
     });
     const box = new THREE.Box3().setFromObject(object);

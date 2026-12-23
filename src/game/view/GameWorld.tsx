@@ -138,14 +138,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
      * kemunculan pertama warga atau kendaraan menahan layar lebih dari 100 ms.
      */
     const stage: { object: THREE.Object3D; done: () => void }[] = [];
-    const compile = (object: THREE.Object3D) => {
-      // Shader bergantung pada jumlah lampu, dan three hanya menghitung lampu yang tampak.
-      const shown = root.visible;
-      root.visible = true;
-      const ready = gl.compileAsync(object, camera, scene);
-      root.visible = shown;
-      return ready;
-    };
+    const compile = (object: THREE.Object3D) => gl.compileAsync(object, camera, scene);
     /**
      * Kota disembunyikan sampai semua shadernya siap. Bila ikut digambar selama
      * memuat, tiap shader ditunggu satu per satu dan halaman berhenti sekitar
@@ -167,11 +160,14 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       const next = stage.shift();
       if (!next) return;
       const { object, done } = next;
-      const before: [THREE.Object3D, boolean, boolean][] = [];
+      const before: [THREE.Object3D, boolean, boolean, boolean][] = [];
       const show = (o: THREE.Object3D, visible: boolean) => {
-        before.push([o, o.visible, o.frustumCulled]);
+        before.push([o, o.visible, o.frustumCulled, o.castShadow]);
         o.visible = visible;
         o.frustumCulled = false;
+        // Bayangan punya shader sendiri, dan banyak benda baru menebarnya setelah dekat.
+        const { material } = o as THREE.Mesh;
+        if (material instanceof THREE.MeshStandardMaterial && !material.transparent) o.castShadow = true;
       };
       const guest = object.parent === null && object !== scene;
       if (guest) root.add(object);
@@ -179,7 +175,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       show(root, true);
       object.traverse((o) => show(o, true));
       gl.render(scene, camera);
-      for (const [o, visible, culled] of before.reverse()) [o.visible, o.frustumCulled] = [visible, culled];
+      for (const [o, visible, culled, cast] of before.reverse()) [o.visible, o.frustumCulled, o.castShadow] = [visible, culled, cast];
       if (guest) root.remove(object);
       done();
     };

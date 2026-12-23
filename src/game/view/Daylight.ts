@@ -13,6 +13,12 @@ const SHADOW_TURN = 1e-5;
 /** Matahari, bulan, langit, kabut, hujan, dan kilat; semuanya mengikuti `Environment`. */
 export class Daylight {
   readonly group = new THREE.Group();
+  /**
+   * Dipasang langsung di scene, bukan di kelompok kota yang disembunyikan selama memuat.
+   * Jumlah lampu ikut menentukan shader, termasuk shader bayangan. Bila lampunya hilang
+   * dan muncul lagi, semua shader itu disusun ulang tepat saat permainan mulai.
+   */
+  private readonly lights = new THREE.Group();
   readonly look = createAtmosphere();
   private readonly sky: Sky;
   private readonly sun = new THREE.DirectionalLight("#ffffff", 1);
@@ -32,7 +38,9 @@ export class Daylight {
     this.rain = new Rain(city);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.05;
-    this.group.add(this.sun, this.sun.target, this.fill, this.rain.mesh);
+    this.lights.add(this.sun, this.sun.target, this.fill);
+    this.group.add(this.rain.mesh);
+    scene.add(this.lights);
     scene.fog = this.fog;
   }
 
@@ -116,6 +124,7 @@ export class Daylight {
     this.sky.dispose();
     this.rain.dispose();
     this.sun.dispose();
+    this.scene.remove(this.lights);
     this.scene.background = this.scene.environment = null;
     this.scene.fog = null;
   }

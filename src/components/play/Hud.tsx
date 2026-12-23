@@ -10,13 +10,14 @@ import type { BaseMap } from "../map/drawMap";
 import { Coach } from "./Coach";
 import { Key } from "./Controls";
 
-function Speed() {
+/** Di layar sentuh seluruh pojok ini dikecilkan, jadi satuannya dibuat lebih besar supaya tetap terbaca. */
+function Speed({ touch }: { touch: boolean }) {
   const { kmh, gear } = useGame((s) => s.hud);
   return (
     <p className="hud-text flex items-baseline gap-1.5 leading-none" data-testid="speed">
       <span className="text-2xl font-semibold tabular-nums" data-testid="kmh">{kmh}</span>
-      <span className="text-xs font-medium text-white/80">km/jam</span>
-      <span className="pl-1 text-sm font-semibold text-amber" data-testid="gear" aria-label={`Gigi ${gear}`}>{gear}</span>
+      <span className={`font-medium ${touch ? "text-base text-white/90" : "text-xs text-white/80"}`}>km/jam</span>
+      <span className={`pl-1 font-semibold text-amber ${touch ? "text-lg" : "text-sm"}`} data-testid="gear" aria-label={`Gigi ${gear}`}>{gear}</span>
     </p>
   );
 }
@@ -207,7 +208,7 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
         <div className="flex flex-col justify-end gap-2">
           <TrialLines touch={touch} />
           <JobLines touch={touch} />
-          {!clean && !onFoot && <Speed />}
+          {!clean && !onFoot && <Speed touch={touch} />}
         </div>
       </div>
       {!clean && street && (

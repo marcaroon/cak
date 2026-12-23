@@ -17,6 +17,14 @@ function finish(source: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
     glass.roughness = Math.min(glass.roughness, 0.06);
     return glass;
   }
+  if (source.name === "rim") {
+    // Aluminium berdebu rem: warna aslinya memantulkan langit sampai tampak seperti plastik putih.
+    const rim = source.clone();
+    rim.color.set("#7d8187");
+    rim.roughness = Math.max(rim.roughness, 0.38);
+    rim.envMapIntensity = 0.8;
+    return rim;
+  }
   if (source.name !== "paint") return source.clone();
   const paint = new THREE.MeshPhysicalMaterial();
   THREE.MeshStandardMaterial.prototype.copy.call(paint, source);
