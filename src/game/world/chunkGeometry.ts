@@ -4,6 +4,7 @@ import { addCompressor, addDish, addPipe, addRebar, addServiceDrops, addSideUnit
 import { addFurniture, signUv } from "./furniture";
 import { FACADE, KERB_Y, LIT, MARKING_Y, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
 import { MeshBuilder, WHITE, type MeshArrays, type Rgb } from "./meshBuilder";
+import { paintSkyline } from "./skyline";
 import { addFences } from "./yardProps";
 
 export interface ColliderArrays {
@@ -21,6 +22,8 @@ export interface ChunkGeometry {
   buildingCells: Float32Array;
   /** Tembok penutup pandangan: ax, az, bx, bz, tinggi. */
   occluders: Float32Array;
+  /** Tinggi gedung dan tajuk dilihat dari atas, lihat skyline.ts. */
+  skyline: Uint8Array<ArrayBuffer>;
   water: { position: Float32Array; index: Uint32Array } | null;
   /** x, y, z, putaran, skala; satu set per jenis pohon. */
   trees: Float32Array[];
@@ -117,6 +120,7 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     surfaces: surfaceMesh,
     buildings: buildingMesh,
     occluders: Float32Array.from(occluders),
+    skyline: paintSkyline(data),
     water: flatWater(data.water, waterLevel),
     trees: trees.map((t) => Float32Array.from(t)),
     lamps: lamps.map((l) => Float32Array.from(l)),
@@ -132,7 +136,7 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
 
 /** Semua buffer yang bisa dipindahkan antar thread tanpa disalin. */
 export function transferables(g: ChunkGeometry): ArrayBuffer[] {
-  const arrays: ArrayBufferView[] = [g.raised.vertices, g.raised.indices, g.walls.vertices, g.walls.indices, g.poles, g.shops, g.vendors, g.posts, g.surfaceCells, g.buildingCells, g.occluders, ...g.trees, ...g.lamps];
+  const arrays: ArrayBufferView[] = [g.raised.vertices, g.raised.indices, g.walls.vertices, g.walls.indices, g.poles, g.shops, g.vendors, g.posts, g.surfaceCells, g.buildingCells, g.occluders, g.skyline, ...g.trees, ...g.lamps];
   for (const m of [g.surfaces, g.buildings]) arrays.push(m.position, m.normal, m.uv, m.tint, m.index);
   if (g.water) arrays.push(g.water.position, g.water.index);
   return arrays.map((a) => a.buffer as ArrayBuffer);

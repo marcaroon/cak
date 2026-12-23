@@ -51,8 +51,8 @@ varying float vSide;
  * Kelas: (0 cat, 1 biasa, 2 kaca, 3 lampu depan, 4 lampu belakang, 5 sein,
  * 6 papan menyala, 7 helm) dan kekasaran; ditulis oleh carkit.py.
  */
-function fleetMaterial(): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
+function fleetMaterial(): THREE.MeshPhysicalMaterial {
+  const material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = (VERTEX_HEAD + shader.vertexShader).replace(
       "#include <begin_vertex>",
@@ -69,7 +69,10 @@ function fleetMaterial(): THREE.MeshStandardMaterial {
         bool sheen = part == 2.0;`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = sheen ? 0.09 : clamp(vPart.y, 0.05, 1.0);")
-      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = sheen ? 0.35 : (part == 0.0 && vPart.y < 0.5 ? 0.22 : 0.0);")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = sheen ? 0.35 : (part == 0.0 && vPart.y < 0.5 ? 0.38 : 0.0);")
+      // Hanya cat bodi dan helm yang berpernis; kain, karet, dan plastik tetap kusam.
+      .replace("#include <clearcoat_normal_fragment_begin>", "#include <clearcoat_normal_fragment_begin>\nfloat lacquer = part == 0.0 && vPart.y < 0.5 || part == 7.0 ? 1.0 : 0.0;")
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.clearcoat *= lacquer;")
       .replace(
         "#include <emissivemap_fragment>",
         `float awake = step(-0.5, vSignal.x);

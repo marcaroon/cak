@@ -80,7 +80,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const landmarks = new Landmarks(assets, manifest, city);
     root.add(landmarks.group);
 
-    const streamer = new ChunkStreamer({ rapier, world, manifest, baseUrl: assets.map.baseUrl, materials, props, viewDistance: QUALITY[useSettings.getState().quality].viewDistance });
+    const streamer = new ChunkStreamer({ rapier, world, manifest, baseUrl: assets.map.baseUrl, materials, props, shade: city.shade, viewDistance: QUALITY[useSettings.getState().quality].viewDistance });
     root.add(streamer.group);
     const session = new GameSession({ rapier, world, stepWorld: step, map: assets.map, streamer, mode, places: landmarks.places });
     session.surface = gl.domElement;

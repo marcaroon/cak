@@ -37,7 +37,13 @@ export function paintSurfaces(size: number): Uint8Array<ArrayBuffer> {
       c.stroke();
     }
     c.globalAlpha = 1;
-    p.grain(34);
+    // Batu split yang tersembul: kerikil terang dan celah gelap berukuran satu dua sentimeter.
+    for (let i = 0; i < 15000; i++) {
+      const v = p.rnd();
+      c.fillStyle = v < 0.55 ? `rgba(34,35,37,${0.12 + p.rnd() * 0.25})` : `rgba(${140 + p.rnd() * 40},${138 + p.rnd() * 36},${132 + p.rnd() * 34},${0.08 + p.rnd() * 0.2})`;
+      c.fillRect(p.rnd() * size, p.rnd() * size, 1, 1);
+    }
+    p.grain(12);
   });
   layer(SURFACE.paving, 0.92, (p) => {
     p.rect(0, 0, 1, 1, "#7d7468");

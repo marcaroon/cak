@@ -2,23 +2,10 @@ import * as THREE from "three";
 import type { Environment } from "../env/Environment";
 import { atmosphereAt, createAtmosphere } from "../env/atmosphere";
 import type { CityLight } from "../world/CityLight";
+import { filmColor } from "../world/film";
 import type { QualityProfile } from "../world/quality";
 import { Sky } from "../world/sky";
 import { Rain } from "./Rain";
-
-/** Kurva ACES yang sama dengan Three.js, untuk mencocokkan warna kabut dengan langit. */
-function displayColor(c: THREE.Color, exposure: number, out: THREE.Color): THREE.Color {
-  const k = exposure / 0.6;
-  const [r, g, b] = [c.r * k, c.g * k, c.b * k];
-  const i = [0.59719 * r + 0.35458 * g + 0.04823 * b, 0.076 * r + 0.90834 * g + 0.01566 * b, 0.0284 * r + 0.13383 * g + 0.83777 * b];
-  const f = i.map((v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081));
-  const clamp = (v: number) => Math.min(1, Math.max(0, v));
-  return out.setRGB(
-    clamp(1.60475 * f[0] - 0.53108 * f[1] - 0.07367 * f[2]),
-    clamp(-0.10208 * f[0] + 1.10813 * f[1] - 0.00605 * f[2]),
-    clamp(-0.00327 * f[0] - 0.07276 * f[1] + 1.07602 * f[2]),
-  );
-}
 
 /** Pergeseran arah cahaya yang memicu pembaruan kamera bayangan, sekitar 0,25 derajat. */
 const SHADOW_TURN = 1e-5;
@@ -40,7 +27,7 @@ export class Daylight {
   private cuts = -1;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene, private readonly env: Environment, private readonly city: CityLight) {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = THREE.CustomToneMapping;
     this.sky = new Sky(renderer);
     this.rain = new Rain(city);
     this.sun.shadow.bias = -0.0004;
@@ -86,12 +73,18 @@ export class Daylight {
     fill.color.copy(look.skyFill);
     fill.groundColor.copy(look.groundFill);
     fill.intensity = look.fillPower + env.flash * 1.8;
-    displayColor(look.horizon, look.exposure, fog.color);
+    filmColor(look.horizon, look.exposure, fog.color);
     if (env.flash) fog.color.offsetHSL(0, 0, env.flash * 0.12);
     fog.near = q.viewDistance * 0.3 * look.clarity * look.clarity;
     fog.far = q.viewDistance * 0.98 * Math.min(1, look.clarity + 0.12);
 
     const u = city.uniforms;
+    u.uSunward.value.copy(env.sun);
+    u.uHorizon.value.copy(look.horizon).multiplyScalar(1 + env.flash * 2.2);
+    u.uWarmth.value.copy(look.warm).multiplyScalar(look.warmPower);
+    u.uWarmSide.value = look.warmPower * 0.32;
+    u.uMist.value = Math.min(1, (1 - look.clarity) * 1.6);
+    u.uBounce.value.copy(look.keyColor).multiplyScalar(look.keyPower * Math.max(0, look.key.y) * 0.3);
     u.uNight.value = env.night;
     u.uWet.value = env.wet;
     u.uRain.value = env.sky.rain;
@@ -104,6 +97,7 @@ export class Daylight {
       this.right.set(0, 1, 0).cross(this.key).normalize();
       this.up.crossVectors(this.key, this.right).normalize();
     }
+    city.shade.update(this.renderer, look.key, viewer.x, viewer.z, cut);
     this.placeSun(viewer, q);
     this.rain.update(dt, camera, env.sky.rain, env.weather.wind, look.horizon, env.flash, q.shadowMap ? 1 : 0.55);
   }

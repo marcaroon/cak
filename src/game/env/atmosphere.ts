@@ -57,10 +57,10 @@ const KEYS: Key[] = [
   { alt: -14, zenith: [0.0045, 0.007, 0.017], middle: [0.011, 0.013, 0.026], horizon: [0.05, 0.038, 0.036], sun: [1, 0.4, 0.2], power: 0, warm: [1, 0.4, 0.2], warmPower: 0, fill: 0.5, exposure: 1.18, cloud: [0.045, 0.037, 0.038], shade: [0.012, 0.012, 0.018] },
   { alt: -7, zenith: [0.016, 0.028, 0.075], middle: [0.055, 0.058, 0.12], horizon: [0.26, 0.14, 0.11], sun: [1, 0.4, 0.2], power: 0, warm: [1, 0.36, 0.16], warmPower: 0.12, fill: 0.62, exposure: 1.12, cloud: [0.17, 0.1, 0.12], shade: [0.04, 0.04, 0.075] },
   { alt: -1, zenith: [0.06, 0.11, 0.26], middle: [0.24, 0.24, 0.35], horizon: [0.88, 0.4, 0.17], sun: [1, 0.36, 0.13], power: 0.15, warm: [1, 0.42, 0.14], warmPower: 0.7, fill: 0.62, exposure: 1.04, cloud: [0.85, 0.42, 0.3], shade: [0.2, 0.17, 0.25] },
-  { alt: 5, zenith: [0.09, 0.2, 0.43], middle: [0.4, 0.43, 0.52], horizon: [1.05, 0.63, 0.3], sun: [1, 0.52, 0.21], power: 3.2, warm: [1, 0.56, 0.22], warmPower: 0.68, fill: 0.8, exposure: 0.98, cloud: [1, 0.72, 0.5], shade: [0.42, 0.38, 0.45] },
-  { alt: 14, zenith: [0.1, 0.26, 0.54], middle: [0.37, 0.52, 0.68], horizon: [0.9, 0.74, 0.53], sun: [1, 0.7, 0.41], power: 3.8, warm: [1, 0.74, 0.44], warmPower: 0.4, fill: 0.82, exposure: 0.9, cloud: [1, 0.9, 0.76], shade: [0.55, 0.56, 0.62] },
-  { alt: 34, zenith: [0.1, 0.27, 0.56], middle: [0.34, 0.54, 0.75], horizon: [0.67, 0.69, 0.67], sun: [1, 0.82, 0.6], power: 3.8, warm: [1, 0.82, 0.56], warmPower: 0.28, fill: 0.85, exposure: 0.9, cloud: [1, 0.96, 0.9], shade: [0.62, 0.67, 0.74] },
-  { alt: 62, zenith: [0.13, 0.31, 0.6], middle: [0.42, 0.6, 0.78], horizon: [0.8, 0.82, 0.79], sun: [1, 0.92, 0.79], power: 4, warm: [1, 0.92, 0.76], warmPower: 0.3, fill: 0.88, exposure: 0.85, cloud: [1.05, 1.03, 0.99], shade: [0.68, 0.72, 0.78] },
+  { alt: 5, zenith: [0.09, 0.2, 0.43], middle: [0.4, 0.43, 0.52], horizon: [1.05, 0.63, 0.3], sun: [1, 0.52, 0.21], power: 3.2, warm: [1, 0.56, 0.22], warmPower: 0.68, fill: 0.8, exposure: 0.98, cloud: [1.1, 0.66, 0.38], shade: [0.42, 0.36, 0.44] },
+  { alt: 14, zenith: [0.1, 0.26, 0.54], middle: [0.37, 0.52, 0.68], horizon: [0.9, 0.74, 0.53], sun: [1, 0.7, 0.41], power: 4.4, warm: [1, 0.74, 0.44], warmPower: 0.4, fill: 0.7, exposure: 0.92, cloud: [1.05, 0.86, 0.66], shade: [0.55, 0.56, 0.62] },
+  { alt: 34, zenith: [0.1, 0.27, 0.56], middle: [0.34, 0.54, 0.75], horizon: [0.6, 0.67, 0.7], sun: [1, 0.84, 0.64], power: 4.5, warm: [1, 0.82, 0.56], warmPower: 0.28, fill: 0.68, exposure: 0.9, cloud: [1, 0.96, 0.9], shade: [0.62, 0.67, 0.74] },
+  { alt: 62, zenith: [0.13, 0.31, 0.6], middle: [0.42, 0.6, 0.78], horizon: [0.66, 0.74, 0.78], sun: [1, 0.93, 0.8], power: 5, warm: [1, 0.92, 0.76], warmPower: 0.3, fill: 0.68, exposure: 0.85, cloud: [1.05, 1.03, 0.99], shade: [0.68, 0.72, 0.78] },
 ];
 
 const MOON = new THREE.Vector3(0.42, 0.78, -0.46).normalize();

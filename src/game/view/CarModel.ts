@@ -9,6 +9,34 @@ function parts(source: THREE.Object3D): { body: THREE.Object3D; wheel: THREE.Obj
   return { body, wheel };
 }
 
+/** Cat mobil berlapis pernis bening: warna di bawah, pantulan tajam di atasnya. */
+function finish(source: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  if (source.name === "glass") {
+    const glass = source.clone();
+    glass.envMapIntensity = 1.5;
+    glass.roughness = Math.min(glass.roughness, 0.06);
+    return glass;
+  }
+  if (source.name !== "paint") return source.clone();
+  const paint = new THREE.MeshPhysicalMaterial();
+  THREE.MeshStandardMaterial.prototype.copy.call(paint, source);
+  Object.assign(paint, { metalness: 0.42, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.15 });
+  paint.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPaintPos;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaintPos = position;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPaintPos;").replace("#include <roughnessmap_fragment>", PAINT_WEAR);
+  };
+  paint.customProgramCacheKey = () => "paint";
+  return paint;
+}
+
+/** Debu jalan menempel di bagian bawah bodi dan membuatnya lebih kusam. */
+const PAINT_WEAR = /* glsl */ `#include <roughnessmap_fragment>
+{
+  float dust = smoothstep(0.62, 0.2, vPaintPos.y) * (0.55 + 0.45 * sin(vPaintPos.z * 7.0) * sin(vPaintPos.x * 5.0 + vPaintPos.y * 23.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.175, 0.14), dust * 0.3);
+  roughnessFactor = mix(roughnessFactor, 0.85, dust * 0.6);
+}`;
+
 /** Rakitan kendaraan detail dari satu GLB. Depan model menghadap -Z, fisika memakai +Z. */
 export class CarModel {
   /** Mengikuti pose sasis. */
@@ -65,7 +93,7 @@ export class CarModel {
         }
         o.castShadow = true;
         o.receiveShadow = true;
-        const m = (o.material as THREE.MeshStandardMaterial).clone();
+        const m = finish(o.material as THREE.MeshStandardMaterial);
         this.owned.push(m);
         o.material = m;
         if (m.name === "paint") this.paintwork.push(m);
@@ -77,7 +105,6 @@ export class CarModel {
           m.emissive.set("#fff1d6");
           this.lamps.push(m);
         }
-        if (m.name === "glass") m.envMapIntensity = 1.4;
       });
     }
     this.setPaint(paint);

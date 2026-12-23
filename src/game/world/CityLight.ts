@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SHADE_HEAD, SkyShade } from "./SkyShade";
 
 const TEXELS = 512;
 /** Lebar daerah yang diterangi, dalam meter. */
@@ -28,10 +29,46 @@ vec4 poolAt(vec2 xz) {
 }
 `;
 
+/** Titik di dunia dan keteduhannya, dihitung sekali sebelum pencahayaan. */
+const CITY_PLACE = /* glsl */ `
+vec3 cityP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+vec3 cityFace = (vec4(normal, 0.0) * viewMatrix).xyz;
+vec4 cityShade = shadeAt(cityP, cityFace);
+float cityDepth = shadeDepth(cityShade, cityP.y);
+`;
+
+/**
+ * Bayangan matahari: peta bayangan yang rinci di dekat pemain, lalu peta teduh
+ * untuk sisanya. Di dekat pemain peta teduh hanya dipakai jauh di dalam bayangan,
+ * tempat gedung pembayangnya bisa berada di luar jangkauan peta bayangan.
+ */
+const CITY_SUN = /* glsl */ `
+{
+  float farLit = 1.0 - smoothstep(0.1, 1.2, cityDepth);
+  #ifndef LAMBERT
+  farLit *= treeShade(cityShade, cityP.y);
+  #endif
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  vec2 rim = abs(vDirectionalShadowCoord[ 0 ].xy / vDirectionalShadowCoord[ 0 ].w - 0.5) * 2.0;
+  farLit = mix(1.0 - smoothstep(2.0, 4.5, cityDepth), farLit, smoothstep(0.84, 0.98, max(rim.x, rim.y)));
+  #endif
+  directLight.color *= farLit;
+}
+RE_Direct(`;
+
 const CITY_BODY = /* glsl */ `
 #include <lights_fragment_end>
+{
+  // Sela gedung dan kaki tembok menerima lebih sedikit cahaya langit.
+  float open = openness(cityShade, cityP.y);
+  float nook = mix(0.72, 1.0, smoothstep(0.0, 0.55, cityP.y + abs(cityFace.y)));
+  reflectedLight.indirectDiffuse *= mix(0.2, 1.0, open) * nook;
+  reflectedLight.indirectSpecular *= mix(0.25, 1.0, smoothstep(0.05, 0.75, open));
+  // Jalan yang tersorot matahari memantulkan cahaya hangat ke tembok dan badan di atasnya.
+  float sunny = 1.0 - smoothstep(0.0, 2.0, cityDepth + cityP.y);
+  reflectedLight.indirectDiffuse += uBounce * diffuseColor.rgb * sunny * (0.6 - 0.55 * cityFace.y) * exp(-cityP.y / 8.0);
+}
 if (uNight > 0.002) {
-  vec3 cityP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
   vec4 pool = poolAt(cityP.xz) * uNight;
   float cityUp = dot(normal, viewMatrix[1].xyz);
   float under = 1.0 - smoothstep(4.0, 9.5, cityP.y);
@@ -39,6 +76,29 @@ if (uNight > 0.002) {
   vec3 lampLight = pool.rgb * under * (0.56 + 0.44 * cityUp) + vec3(1.0, 0.93, 0.8) * pool.a * low * (0.8 - 0.25 * cityUp);
   reflectedLight.directDiffuse += lampLight * diffuseColor.rgb;
 }
+`;
+
+/** Udara lembap di kejauhan, dicampur sebelum kurva film supaya menyatu dengan cakrawala. */
+const HAZE = /* glsl */ `
+#ifdef USE_FOG
+{
+  vec3 ray = cityP - cameraPosition;
+  float far = length(ray);
+  ray /= max(far, 0.001);
+  float x = clamp(far / fogFar, 0.0, 1.0);
+  float toSun = max(dot(ray, uSunward), 0.0);
+  vec3 air = uHorizon * (1.0 + uWarmSide * dot(normalize(ray.xz + 1e-5), normalize(uSunward.xz + 1e-5))) + uWarmth * pow(toSun, 7.0);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, air, mix(x * x * x, x, uMist));
+}
+#endif
+#include <tonemapping_fragment>
+`;
+const HAZE_HEAD = /* glsl */ `
+uniform vec3 uSunward;
+uniform vec3 uHorizon;
+uniform vec3 uWarmth;
+uniform float uWarmSide;
+uniform float uMist;
 `;
 
 const POOL_VERTEX = /* glsl */ `
@@ -136,6 +196,12 @@ void main() {
 const hooks = new WeakMap<THREE.Material, { inner: THREE.Material["onBeforeCompile"]; key: string }>();
 let made = 0;
 
+/** Sisipkan bayangan kota pada cahaya matahari di potongan shader bawaan Three.js. */
+function sunlit(chunk: string): string {
+  const at = chunk.indexOf("getDirectionalLightInfo");
+  return chunk.slice(0, at) + chunk.slice(at).replace("RE_Direct(", CITY_SUN);
+}
+
 /** Buffer instance yang diisi berurutan lalu diunggah sebagian. */
 class Rows {
   readonly geometry = new THREE.InstancedBufferGeometry();
@@ -193,6 +259,7 @@ export interface FixedLights {
  */
 export class CityLight {
   readonly group = new THREE.Group();
+  readonly shade = new SkyShade();
   readonly uniforms = {
     uPool: { value: null as THREE.Texture | null },
     uPoolArea: { value: new THREE.Vector3(0, 0, 1 / SPAN) },
@@ -202,6 +269,14 @@ export class CityLight {
     uClock: { value: 0 },
     /** Bagian jendela yang masih menyala; berkurang menjelang larut malam. */
     uLit: { value: 0.4 },
+    /** Warna udara di cakrawala dan arah matahari yang menghangatkannya. */
+    uSunward: { value: new THREE.Vector3(0, 1, 0) },
+    uHorizon: { value: new THREE.Color() },
+    uWarmth: { value: new THREE.Color() },
+    uWarmSide: { value: 0 },
+    /** 0 udara bersih, 1 kabut merata seperti saat hujan deras. */
+    uMist: { value: 0 },
+    ...this.shade.uniforms,
   };
   private readonly target = new THREE.WebGLRenderTarget(TEXELS, TEXELS, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false });
   private readonly scene = new THREE.Scene();
@@ -256,7 +331,11 @@ export class CityLight {
     subject.onBeforeCompile = (shader, renderer) => {
       inner.call(subject, shader, renderer);
       Object.assign(shader.uniforms, this.uniforms);
-      shader.fragmentShader = (CITY_HEAD + shader.fragmentShader).replace("#include <lights_fragment_end>", CITY_BODY);
+      shader.fragmentShader = (CITY_HEAD + SHADE_HEAD + HAZE_HEAD + shader.fragmentShader)
+        .replace("#include <lights_fragment_begin>", CITY_PLACE + sunlit(THREE.ShaderChunk.lights_fragment_begin))
+        .replace("#include <lights_fragment_end>", CITY_BODY)
+        .replace("#include <tonemapping_fragment>", HAZE)
+        .replace("#include <fog_fragment>", "");
     };
     subject.customProgramCacheKey = () => `city-${this.id}-${key}`;
     subject.needsUpdate = true;
@@ -354,6 +433,7 @@ export class CityLight {
   }
 
   dispose(): void {
+    this.shade.dispose();
     this.target.dispose();
     this.poolMaterial.dispose();
     for (const m of this.glowMaterials) m.dispose();

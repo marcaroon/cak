@@ -64,7 +64,8 @@ float macro = wide.r * 0.6 + mid.g * 0.4;
 float closeUp = 1.0 - smoothstep(5.0, 26.0, eyeFar);
 if (closeUp > 0.01) {
   vec4 fine = texture(uNoise, vSurfacePos.xz * 1.7);
-  texel.rgb *= 1.0 + (fine.b - 0.5) * 0.5 * closeUp;
+  float grit = vLayer == ${SURFACE.asphalt}.0 ? texture(uNoise, vSurfacePos.zx * 6.3 + 0.21).b + texture(uNoise, vSurfacePos.xz * 14.0).g - 1.0 : 0.0;
+  texel.rgb *= 1.0 + ((fine.b - 0.5) * 0.35 + grit * 0.55 * (1.0 - smoothstep(3.0, 14.0, eyeFar))) * closeUp;
 }
 diffuseColor.rgb = texel.rgb * vTint * mix(0.74, 1.2, macro);
 if (vLayer == ${SURFACE.asphalt}.0) {

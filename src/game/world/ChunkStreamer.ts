@@ -12,6 +12,7 @@ import type { Post } from "../people/Pedestrians";
 import type { MeshArrays } from "./meshBuilder";
 import { meshAttributes } from "./meshAttributes";
 import type { PropGeometries } from "./propGeometry";
+import type { SkyShade } from "./SkyShade";
 import { planting, Scatter, type Planting } from "./Scatter";
 import type { Visibility } from "./Visibility";
 
@@ -67,6 +68,7 @@ export interface StreamerOptions {
   baseUrl: string;
   materials: WorldMaterials;
   props: PropGeometries;
+  shade: SkyShade;
   viewDistance: number;
 }
 
@@ -293,6 +295,7 @@ export class ChunkStreamer {
     this.group.add(group);
     group.updateMatrixWorld(true);
     this.live.set(geometry.id, chunk);
+    this.options.shade.put(ox / this.options.manifest.chunkSize, oz / this.options.manifest.chunkSize, geometry.skyline);
     this.version++;
     this.refresh(chunk, focus);
   }
@@ -322,6 +325,7 @@ export class ChunkStreamer {
     this.group.remove(chunk.group);
     for (const d of chunk.disposables) d.dispose();
     this.live.delete(id);
+    this.options.shade.drop(chunk.rect.x0 / this.options.manifest.chunkSize, chunk.rect.z0 / this.options.manifest.chunkSize);
     this.version++;
   }
 
