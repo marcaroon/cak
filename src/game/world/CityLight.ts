@@ -129,6 +129,13 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/**
+ * Kait asli tiap material. Disimpan di luar kelas karena material aset dipakai
+ * lagi oleh kota berikutnya; tanpa ini potongan shader di atas terpasang dua kali.
+ */
+const hooks = new WeakMap<THREE.Material, { inner: THREE.Material["onBeforeCompile"]; key: string }>();
+let made = 0;
+
 /** Buffer instance yang diisi berurutan lalu diunggah sebagian. */
 class Rows {
   readonly geometry = new THREE.InstancedBufferGeometry();
@@ -207,6 +214,7 @@ export class CityLight {
   private readonly movingGlow = new Rows(GLOW_ROWS, MOVING);
   private readonly mirrors: THREE.Mesh[] = [];
   private readonly patched = new WeakSet<THREE.Material>();
+  private readonly id = ++made;
   private readonly reach = { value: 260 };
 
   constructor() {
@@ -243,14 +251,14 @@ export class CityLight {
     }
     if (this.patched.has(subject) || !(subject instanceof THREE.MeshStandardMaterial || subject instanceof THREE.MeshLambertMaterial)) return;
     this.patched.add(subject);
-    const inner = subject.onBeforeCompile;
-    const key = subject.customProgramCacheKey();
+    const { inner, key } = hooks.get(subject) ?? { inner: subject.onBeforeCompile, key: subject.customProgramCacheKey() };
+    hooks.set(subject, { inner, key });
     subject.onBeforeCompile = (shader, renderer) => {
       inner.call(subject, shader, renderer);
       Object.assign(shader.uniforms, this.uniforms);
       shader.fragmentShader = (CITY_HEAD + shader.fragmentShader).replace("#include <lights_fragment_end>", CITY_BODY);
     };
-    subject.customProgramCacheKey = () => `city-${key}`;
+    subject.customProgramCacheKey = () => `city-${this.id}-${key}`;
     subject.needsUpdate = true;
   }
 
@@ -310,6 +318,11 @@ export class CityLight {
       this.movingGlow.add(x + dx * nose + ox, y + (bike ? 0.86 : height), z + dz * nose + oz, bike ? 0.5 : 0.62, HEAD.r, HEAD.g, HEAD.b, 1.1, dx, dz);
       this.movingGlow.add(x + dx * tail + ox, y + (bike ? 0.72 : height + 0.12), z + dz * tail + oz, brake ? 0.55 : 0.36, TAIL.r, TAIL.g, TAIL.b, brake ? 1.3 : 0.5, -dx, -dz);
     }
+  }
+
+  /** Lampu lembut di sekitar satu titik, tanpa pendar. */
+  lamp(x: number, z: number, radius: number, power: number): void {
+    this.movingPool.add(x, z, radius, radius, 0, 1, 0, HEAD.r, HEAD.g, HEAD.b, power);
   }
 
   /** Pendar bebas, misalnya lampu lalu lintas. */

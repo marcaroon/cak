@@ -51,6 +51,10 @@ async function loadOutfit(motions: MotionLibrary, look: Appearance) {
 
 export class Wardrobe {
   onChange?: (model: PersonModel) => void;
+  /** Calon karakter yang sedang dicoba di menu, atau null bila tidak ada. */
+  onFit?: (model: PersonModel | null) => void;
+  private fitting: Outfit | null = null;
+  private fits = 0;
 
   private constructor(private motions: MotionLibrary, public active: Outfit) {}
 
@@ -65,12 +69,49 @@ export class Wardrobe {
     }
   }
 
-  preview(character: Character) {
-    return loadOutfit(this.motions, { character, style: "original" });
+  /**
+   * Cobakan pilihan ini. Karakter lama tetap tampil sampai penggantinya siap.
+   * Mengembalikan false bila sementara itu pemain sudah memilih yang lain.
+   */
+  async fit(look: Appearance): Promise<boolean> {
+    const turn = ++this.fits;
+    if (this.fitting?.character !== look.character) {
+      let next: Outfit;
+      try {
+        next = await loadOutfit(this.motions, look);
+      } catch (error) {
+        if (turn !== this.fits) return false;
+        throw error;
+      }
+      if (turn !== this.fits) {
+        disposePerson(next.model);
+        return false;
+      }
+      const old = this.fitting;
+      this.fitting = next;
+      this.onFit?.(next.model);
+      if (old) disposePerson(old.model);
+    }
+    this.fitting!.dress(look.style);
+    return true;
   }
 
-  wear(next: Outfit) {
+  /** Batalkan percobaan tanpa mengubah karakter yang dipakai. */
+  unfit(): void {
+    this.fits++;
+    this.onFit?.(null);
+    if (this.fitting) disposePerson(this.fitting.model);
+    this.fitting = null;
+  }
+
+  /** Pakai yang sedang dicoba. Mengembalikan false bila pilihannya gagal disimpan. */
+  wear(): boolean {
+    const next = this.fitting;
+    if (!next) return true;
     const previous = this.active;
+    this.fitting = null;
+    this.fits++;
+    this.onFit?.(null);
     this.onChange?.(next.model);
     this.active = next;
     disposePerson(previous.model);

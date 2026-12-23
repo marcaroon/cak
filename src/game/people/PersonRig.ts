@@ -12,6 +12,8 @@ const AIR_PHASE = 0.33;
 const STRIDE = { on: 0.42, off: 0.34 };
 /** Batas leher: menoleh, menunduk, dan mendongak, radian. Di luar `turn` orang tidak menoleh ke belakang. */
 const NECK = { yaw: 1.2, down: 0.5, up: 0.45, turn: 2.1 };
+/** Tulang yang diputar lagi sesudah klip: menoleh, menapak, serta memegang setir dan stang. */
+const ADJUSTED = ["Spine2", "Neck", "Head", ...["L", "R"].flatMap((s) => ["Thigh", "Calf", "Foot", "Toe0", "UpperArm", "Forearm", "Hand"].map((name) => s + name))];
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -35,6 +37,8 @@ export class PersonRig {
   private readonly mixer: THREE.AnimationMixer;
   private readonly actions = new Map<MotionName, { action: THREE.AnimationAction; motion: Motion }>();
   private readonly bones = new Map<string, THREE.Object3D>();
+  /** Pose dari klip saja, sebelum tulangnya diputar lagi. */
+  private readonly clip: { bone: THREE.Object3D; pose: THREE.Quaternion }[];
   private readonly mesh: THREE.SkinnedMesh;
   private phase = Math.random();
   private rest = Math.random() * 3;
@@ -75,6 +79,7 @@ export class PersonRig {
       action.play();
       this.actions.set(name, { action, motion });
     }
+    this.clip = ADJUSTED.map((name) => ({ bone: this.bone(name), pose: this.bone(name).quaternion.clone() }));
     this.footing = new Footing(this.root, body, (name) => this.bone(name), model.gait);
   }
 
@@ -229,7 +234,11 @@ export class PersonRig {
     this.set("walk", weights.walk, this.phase * walk.seconds);
     this.set("run", weights.run, (this.phase * (1 - this.air) + AIR_PHASE * this.air) * run.seconds);
     this.set("sit", weights.sit, this.rest);
+    // Mixer tidak menulis ulang pose yang tidak berubah, misalnya selama jeda.
+    // Tanpa ini putaran tambahannya menumpuk tiap frame dan badannya melintir.
+    for (const { bone, pose } of this.clip) bone.quaternion.copy(pose);
     this.mixer.update(0);
+    for (const { bone, pose } of this.clip) pose.copy(bone.quaternion);
   }
 
   dispose(): void {

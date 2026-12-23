@@ -122,7 +122,7 @@ function PlayAttempt({ mode, onRetry }: { mode: GameMode; onRetry: () => void })
           {touch && <RotateHint />}
           {/* Tampil beberapa detik di awal dan setiap jeda; selalu ada di peta besar dan halaman kredit. */}
           {(!cleanScreen || phase === "paused" || phase === "finished") && (
-            <a key={phase} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className={`hud-text absolute bottom-1 left-6 z-10 text-[11px] text-white/80 hover:underline ${phase === "driving" ? "glimpse" : ""}`}>
+            <a key={phase} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className={`credit hud-text absolute bottom-1 z-10 text-[11px] text-white/80 hover:underline ${phase === "paused" || phase === "finished" ? "right-[clamp(16px,4vw,56px)]" : "left-6"} ${phase === "driving" ? "glimpse" : ""}`}>
               © OpenStreetMap contributors{weatherSource && ` · Cuaca: ${weatherSource}`}
             </a>
           )}

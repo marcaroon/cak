@@ -52,17 +52,17 @@ Saat berjalan kaki, dekati warga, hadap ke arahnya, lalu tekan **E** atau ketuk 
 
 ## Layar bersih
 
-Aktifkan **Layar bersih** di Pengaturan dari halaman awal atau menu jeda. Minimap, kecepatan, jam, cuaca, nama jalan, petunjuk keyboard, notifikasi biasa, dan FPS disembunyikan. Peta besar (M), kontrol sentuh, peringatan batas peta, percakapan, pesanan, dan waktu lomba tetap tersedia. Pengaturan ini tersimpan di browser. Panduan GPS di jalan bisa dimatikan terpisah.
+Aktifkan **Layar bersih** di Pengaturan dari halaman awal atau menu jeda. Minimap, kecepatan, jam, cuaca, nama jalan, petunjuk keyboard, notifikasi biasa, dan FPS disembunyikan. Peta besar (M), kontrol sentuh, peringatan, percakapan, pesanan, dan waktu lomba tetap tersedia. Pengaturan ini tersimpan di browser. Panduan GPS di jalan bisa dimatikan terpisah.
 
 ## Karakter dan pakaian
 
-Buka **Jeda** lalu **Karakter** di Jelajah Bebas atau Kejar Waktu. Pilih satu dari delapan karakter dengan tombol sebelumnya dan berikutnya. Tekan **Putar** untuk melihat bagian belakang. Gunakan Tab dan Enter atau ketuk langsung di layar.
+Buka **Jeda** lalu **Karakter** di Jelajah Bebas atau Kejar Waktu. Karaktermu berdiri di jalan, di tempat kamu berhenti. Pilih satu dari delapan karakter dengan tombol sebelumnya dan berikutnya. Geser karakternya untuk memutar, atau tekan **Putar** untuk melihat bagian belakang. Semua menu bisa dijalankan dengan Tab, panah, dan Enter, atau diketuk langsung.
 
 Setiap karakter punya potongan pakaian sendiri dengan enam pilihan tampilan. **Pakai** menerapkan pilihan secara gratis dan menyimpannya di browser. **Kembali** membatalkan pratinjau. Jika penyimpanan ditolak, perubahan hanya berlaku selama sesi itu.
 
 ## Garasi
 
-Buka **Jeda** lalu **Garasi** di Jelajah Bebas. Gunakan Tab dan Enter, atau ketuk pilihan di layar. Saldo berasal dari semua penghasilan narik, termasuk tip dan pesanan lama, dikurangi belanja. Uang hanya berlaku di dalam game.
+Buka **Jeda** lalu **Garasi** di Jelajah Bebas. Kendaraan yang kamu bawa diperlihatkan di jalan, jadi cat barunya langsung terlihat. Saldo berasal dari semua penghasilan narik, termasuk tip dan pesanan lama, dikurangi belanja. Uang hanya berlaku di dalam game.
 
 - Hijau gratis. Lima warna lainnya masing-masing Rp50.000. Warna yang dibeli langsung terpasang pada kendaraan milikmu dan bisa dipakai lagi secara gratis.
 - Motor Rp150.000, pikap Rp300.000, dan MPV Rp400.000. Beli sekali, lalu pilih **Datangkan**. Menu menampilkan arah dan jarak dari posisimu. Kembali ke permainan, turun, dekati kendaraan dan tekan F atau ketuk tombol naik.

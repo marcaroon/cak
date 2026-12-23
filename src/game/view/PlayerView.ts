@@ -38,6 +38,12 @@ export class PlayerView {
     this.rig.shadow = true;
   }
 
+  /** Disembunyikan selama menu Karakter memperlihatkan calon penggantinya. */
+  set visible(on: boolean) {
+    this.rig.root.visible = on;
+    if (this.worn) this.worn.visible = on;
+  }
+
   update(dt: number, session: GameSession, car: CarModel): void {
     const { player } = session;
     const { rig } = this;

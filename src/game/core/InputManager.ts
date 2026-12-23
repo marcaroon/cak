@@ -37,6 +37,7 @@ export class InputManager {
   private touched = false;
   private locked = false;
   private expected = false;
+  private wanted = false;
   /** Kunci kursor hanya untuk tetikus; di layar sentuh ia mengacaukan penangkapan jari. */
   private lockable = true;
 
@@ -93,6 +94,7 @@ export class InputManager {
   // ------------------------------------------------------------ kursor
   /** Kunci kursor untuk melihat sekeliling. Browser boleh menolak; geser tetikus tetap berfungsi. */
   capture(element: HTMLElement): void {
+    this.wanted = true;
     if (this.locked || !this.lockable || typeof element.requestPointerLock !== "function") return;
     try {
       const pending = element.requestPointerLock() as unknown as Promise<void> | undefined;
@@ -128,6 +130,7 @@ export class InputManager {
   }
 
   uncapture(): void {
+    this.wanted = false;
     this.expected = true;
     if (this.locked) document.exitPointerLock();
   }
@@ -140,7 +143,10 @@ export class InputManager {
     const before = this.locked;
     this.locked = document.pointerLockElement !== null;
     if (before && !this.locked && !this.expected) this.onRelease();
-    if (this.locked) this.expected = false;
+    if (!this.locked) return;
+    this.expected = !this.wanted;
+    // Browser menjawab belakangan; bila menu sudah terbuka, kursornya langsung dilepas lagi.
+    if (!this.wanted) document.exitPointerLock();
   }
 
   look(x: number, y: number): void {

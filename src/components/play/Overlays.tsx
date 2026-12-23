@@ -7,6 +7,7 @@ import { readLedger } from "@/game/jobs/ledger";
 import { formatDelta, formatRupiah, formatStars, formatTime } from "@/lib/format";
 import { useGame } from "@/stores/gameStore";
 import { useSettings } from "@/stores/settingsStore";
+import { Icon } from "../ui/Icon";
 import { Panel } from "../ui/Panel";
 import { SettingsForm } from "../ui/SettingsForm";
 import type { Wardrobe } from "@/game/progress/wardrobe";
@@ -18,16 +19,18 @@ export function LoadingScreen({ touch }: { touch: boolean }) {
   const { done, total, label } = useGame((s) => s.loading);
   const percent = Math.round((done / Math.max(1, total)) * 100);
   return (
-    <div className="absolute inset-0 z-20 grid place-items-center overflow-auto bg-night p-6" data-testid="loading">
-      <div className="w-[min(600px,100%)]">
-        <p className="text-3xl leading-tight font-extrabold">Jalan Tunjungan</p>
-        <p className="text-lg font-semibold text-white/75">Surabaya Pusat</p>
-        <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Kemajuan memuat">
-          <div className="h-full origin-left bg-amber transition-transform duration-200" style={{ transform: `scaleX(${percent / 100})` }} />
+    <div className="photo absolute inset-0 z-20" data-testid="loading">
+      <div className="menu">
+        <div className="menu-body mb-0! w-[260px]">
+          <p className="menu-title">Jalan Tunjungan</p>
+          <p className="text-[13px] text-white/70">Surabaya Pusat</p>
+          <div className="mt-4 h-0.5 overflow-hidden bg-white/20" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Kemajuan memuat">
+            <div className="h-full origin-left bg-paper transition-transform duration-200" style={{ transform: `scaleX(${percent / 100})` }} />
+          </div>
+          <p className="mt-2 text-xs text-white/70">{label}</p>
+          <p className="mt-5 text-[11px] text-white/55">Peta © OpenStreetMap contributors</p>
         </div>
-        <p className="mt-2 pb-8 text-sm text-white/75">{label}</p>
         <Controls touch={touch} />
-        <p className="mt-8 text-xs text-white/60">Peta © OpenStreetMap contributors</p>
       </div>
     </div>
   );
@@ -35,13 +38,15 @@ export function LoadingScreen({ touch }: { touch: boolean }) {
 
 export function ErrorScreen({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="absolute inset-0 z-40 grid place-items-center bg-night p-6" role="alert" data-testid="error">
-      <div className="max-w-md">
-        <h1 className="text-3xl font-extrabold">Game belum bisa dibuka</h1>
-        <p className="mt-3 text-lg text-white/80">{message}</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          {onRetry && <button type="button" className="button-go" onClick={onRetry}>Coba lagi</button>}
-          <Link href="/" className="button-plain">Halaman awal</Link>
+    <div className="absolute inset-0 z-40 bg-night" role="alert" data-testid="error">
+      <div className="menu">
+        <div className="menu-body w-[380px]">
+          <h1 className="menu-title">Game belum bisa dibuka</h1>
+          <p className="mt-2 text-sm leading-relaxed text-white/75">{message}</p>
+          <div className="rows mt-4">
+            {onRetry && <button type="button" className="row" onClick={onRetry}><Icon name="restart" />Coba lagi</button>}
+            <Link href="/" className="row"><Icon name="home" />Halaman awal</Link>
+          </div>
         </div>
       </div>
     </div>
@@ -59,29 +64,27 @@ export function PauseMenu({ session, touch, wardrobe }: { session: GameSession; 
   return (
     <Panel label={view === "character" ? "Karakter" : view === "garage" ? "Garasi" : "Jeda"} onClose={() => session.resume()} testId="pause">
       {view === "character" ? (
-        <CharacterMenu wardrobe={wardrobe} onBack={() => setView("menu")} />
+        <CharacterMenu session={session} wardrobe={wardrobe} onBack={() => setView("menu")} />
       ) : view === "garage" ? (
         <GarageMenu session={session} onBack={() => setView("menu")} />
       ) : view === "settings" ? (
-        <>
-          <h2 className="pb-4 text-2xl font-extrabold">Pengaturan</h2>
-          <SettingsForm />
-          <button type="button" className="button-go mt-5 w-full" onClick={() => setView("menu")}>Selesai</button>
-        </>
+        <SettingsForm onDone={() => setView("menu")} />
       ) : (
         <>
-          <h2 className="text-3xl font-extrabold">Jeda</h2>
-          {!session.trial && trips > 0 && <p className="mt-1 text-sm text-white/75" data-testid="ledger">Hasil narik {formatRupiah(earned)} dari {trips} pesanan, rata-rata ★ {formatStars(stars / trips)}</p>}
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-            <button type="button" className="button-go sm:col-span-2" autoFocus onClick={() => session.resume()}>Lanjutkan</button>
-            <button type="button" className="button-plain" onClick={() => session.restart()}>{session.trial ? "Ulangi percobaan" : "Ulang dari Tunjungan"}</button>
-            {!session.trial && <button type="button" className="button-plain" onClick={recover}>{onFoot ? "Datangkan mobil" : "Kembali ke jalan"}</button>}
-            {!session.trial && <button type="button" className="button-plain text-amber" onClick={() => setView("garage")}>Garasi</button>}
-            <button type="button" className="button-plain" onClick={() => setView("settings")}>Pengaturan</button>
-            <button type="button" className="button-plain text-amber" onClick={() => setView("character")}>Karakter</button>
-            <Link className="button-plain" href="/">Halaman awal</Link>
+          <div className="menu-body w-[280px]">
+            <h2 className="menu-title">Jeda</h2>
+            {!session.trial && trips > 0 && <p className="text-xs text-white/60" data-testid="ledger">{formatRupiah(earned)} dari {trips} pesanan, ★ {formatStars(stars / trips)}</p>}
+            <div className="rows mt-3">
+              <button type="button" className="row" autoFocus onClick={() => session.resume()}><Icon name="play" />Lanjutkan</button>
+              <button type="button" className="row" onClick={() => setView("character")}><Icon name="person" />Karakter</button>
+              {!session.trial && <button type="button" className="row" onClick={() => setView("garage")}><Icon name="car" />Garasi</button>}
+              <button type="button" className="row" onClick={() => setView("settings")}><Icon name="sliders" />Pengaturan</button>
+              {!session.trial && <button type="button" className="row" onClick={recover}><Icon name="road" />{onFoot ? "Datangkan mobil" : "Kembali ke jalan"}</button>}
+              <button type="button" className="row" onClick={() => session.restart()}><Icon name="restart" />{session.trial ? "Ulangi percobaan" : "Ulang dari Tunjungan"}</button>
+              <Link className="row" href="/"><Icon name="home" />Halaman awal</Link>
+            </div>
           </div>
-          <div className="mt-7"><Controls touch={touch} /></div>
+          <Controls touch={touch} foot={onFoot} />
         </>
       )}
     </Panel>
@@ -95,21 +98,23 @@ export function FinishPanel({ session }: { session: GameSession }) {
   const { time, previousBest, isRecord } = result;
   return (
     <Panel label="Hasil" testId="finish">
-      <p className="text-lg font-semibold text-white/80">{session.route.title}</p>
-      <p className="text-7xl leading-none font-extrabold tabular-nums" data-testid="finish-time">{formatTime(time)}</p>
-      {previousBest === null ? (
-        <p className="mt-3 text-xl font-bold text-[#6ef0ae]">Waktu pertamamu tersimpan.</p>
-      ) : (
-        <p className="mt-3 text-xl font-bold" style={{ color: isRecord ? "#6ef0ae" : "#ff9d80" }} data-testid="finish-delta">
-          {formatDelta(time - previousBest)} {isRecord ? "Rekor baru!" : `dari rekor ${formatTime(previousBest)}`}
+      <div className="menu-body w-[300px]">
+        <p className="text-[13px] text-white/70">{session.route.title}</p>
+        <p className="text-4xl leading-tight font-semibold tabular-nums" data-testid="finish-time">{formatTime(time)}</p>
+        {previousBest === null ? (
+          <p className="text-sm text-[#8df2bf]">Waktu pertamamu tersimpan.</p>
+        ) : (
+          <p className="text-sm" style={{ color: isRecord ? "#8df2bf" : "#ff9d80" }} data-testid="finish-delta">
+            {formatDelta(time - previousBest)} {isRecord ? "Rekor baru!" : `dari rekor ${formatTime(previousBest)}`}
+          </p>
+        )}
+        <p className="mt-3 text-[13px] leading-snug text-white/60">
+          {gps ? "Sudah hafal jalannya? Matikan panduan GPS di pengaturan, lalu coba lagi." : "Diselesaikan tanpa panduan GPS."}
         </p>
-      )}
-      <p className="mt-2 text-white/75">
-        {gps ? "Sudah hafal jalannya? Matikan panduan GPS di pengaturan, lalu coba lagi." : "Diselesaikan tanpa panduan GPS."}
-      </p>
-      <div className="mt-6 grid gap-2.5">
-        <button type="button" className="button-go" autoFocus onClick={() => session.restart()}>Coba lagi</button>
-        <Link className="button-plain" href="/">Halaman awal</Link>
+        <div className="rows mt-4">
+          <button type="button" className="row" autoFocus onClick={() => session.restart()}><Icon name="restart" />Coba lagi</button>
+          <Link className="row" href="/"><Icon name="home" />Halaman awal</Link>
+        </div>
       </div>
     </Panel>
   );
@@ -118,7 +123,7 @@ export function FinishPanel({ session }: { session: GameSession }) {
 export function RotateHint() {
   return (
     <div className="absolute inset-0 z-30 hidden place-items-center bg-night/95 p-8 text-center portrait:grid" data-testid="rotate">
-      <p className="text-2xl font-bold">Putar ponsel ke posisi mendatar untuk menyetir.</p>
+      <p className="text-base">Putar ponsel ke posisi mendatar untuk menyetir.</p>
     </div>
   );
 }

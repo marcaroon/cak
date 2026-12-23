@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan K2 dan K8 yang kini sudah ada di `master`.
+Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan K2 dan K8 yang sudah ada di `master`, ditambah C2, C3, C6, dan K9 di `claude/k9-tampilan`.
 
 ## Ringkasan
 
@@ -8,18 +8,36 @@ Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan K2 dan K8 ya
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 172 dari 172 lulus |
-| Tes pipeline (pytest) | 10 dari 10 lulus |
+| Tes unit (Vitest) | 178 dari 178 lulus |
+| Tes pipeline (pytest) | 10 dari 10 lulus, diulang saat meninjau C2 dan C3 |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 31 dari 31 lulus dengan C6, termasuk satu tes yang dijalankan ulang |
+| Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 |
+
+## Tampilan bergaya GTA VI (K9)
+
+Aturannya di `docs/PANDUAN-TAMPILAN.md`.
+
+- Semua layar dipotret sebelum dan sesudah: halaman awal, pemuatan, berkendara, jeda, pengaturan, Karakter, Garasi, peta, hitung mundur, lomba, dan hasil. Ukurannya 1280 × 720, ditambah emulasi sentuh 844 × 390 dan 640 × 360. Karakter dan Garasi juga diperiksa di malam hujan, sore, dan saat berjalan kaki.
+- Pada 640 × 360 sempat ada harga Garasi yang menimpa mobil dan sumber peta yang menindih sakelar. Keduanya sudah diperbaiki dan dijaga oleh tes.
+- `tests/e2e/menu.spec.ts` menolak kotak dan huruf besar di menu, memeriksa navigasi panah, memastikan hanya ada satu kanvas saat mencoba karakter, dan memastikan peringatan tetap tampil di Layar bersih.
+- `tests/unit/wardrobe.test.ts` memeriksa pilihan yang datang terbalik, pembatalan, dan pelepasan model.
+
+Yang ditemukan saat menguji:
+
+- **Peringatan hilang di Layar bersih** (C2). Checkpoint terlewat, salah arah, dan penolakan tombol F tidak diberitahukan. Pesan bernada `warn` kini tetap tampil.
+- **Kursor tetap terkunci saat jeda.** Esc yang ditekan tepat setelah peta ditutup membuat tetikus mati di menu. Satu tes percakapan gagal karenanya. Tes baru gagal di build lama dan lulus sesudah diperbaiki.
+- **Pose orang melintir selama jeda** (K2). Putaran kepala ditambahkan ulang tiap frame. Tes unit baru mencatat pergeseran 0,2 radian sebelum perbaikan dan di bawah 0,01 sesudahnya.
+- **Tes lalu lintas gagal setelah pukul 22.30.** Jalanan memang dibuat lengang larut malam: 10 kendaraan, dibanding 22 pada siang hari. Jam di tes itu kini dikunci ke siang, dan batas lebih dari 12 kendaraan tetap sama.
+
+Belum diuji: ponsel fisik, browser selain Chrome, dan pembaca layar.
 
 ## Karakter dan pakaian (C6)
 
 - Empat tes unit tambahan memeriksa daftar karakter dan klip, pemulihan data yang rusak, akses penyimpanan yang ditolak, variasi warna dan transparansi serta satu titik kulit lengan pemain awal.
 - Di build produksi port 3191, `npm run test:e2e -- --workers=2` meluluskan 30 dari 31 tes pada percobaan pertama. Tes baru untuk model yang gagal dimuat menemukan dua elemen `alert`, termasuk pengumuman navigasi Next.js. Setelah pencarian dibatasi ke dialog Karakter, tes tersebut lulus dengan `--workers=1 --last-failed` di build yang sama. Semua tes lama tetap utuh.
 - Ketiga tes browser tambahan mencakup pembatalan, pergantian model, material pemain saat berjalan dan setelah muat ulang, kembali ke pakaian asli, layar sentuh dan kegagalan model tersimpan di Kejar Waktu. Saat berkas model diblokir, pemain awal tersedia. Setelah blokir dilepas, tombol Coba lagi berhasil dan kendaraannya tetap hatchback.
-- Pemeriksaan visual di Chrome 1280 × 720 memakai motif kotak pada kedelapan model. Tampilan belakang juga diperiksa. Maya dengan motif garis terlihat di jalan setelah turun dari mobil. Dialog Karakter muat tanpa gulir di 1280 × 720 dan emulasi sentuh 640 × 360.
+- Pemeriksaan visual di Chrome 1280 × 720 memakai motif kotak pada kedelapan model. Tampilan belakang juga diperiksa. Maya dengan motif garis terlihat di jalan setelah turun dari mobil. Menu Karakter (versi sebelum K9) muat tanpa gulir di 1280 × 720 dan emulasi sentuh 640 × 360.
 - Pemeriksaan tambahan pada kualitas sedang memakai motor pinjaman. Rani berbaju hijau dan Dimas berbaju merah bergantian di motor yang sama. Helm tetap terpasang lalu dilepas saat turun. Saat penulisan kunci karakter ditolak, Ayu berbaju biru tetap bisa dipakai dan ada pesan bahwa pilihan hanya berlaku untuk sesi tersebut.
 - Bentuk pakaian mengikuti model. Warna dan motif diubah di tekstur pemain. Tidak semua kombinasi karakter, pakaian, kendaraan dan gerakan diperiksa satu per satu. Peta dan pipeline tidak berubah.
 
@@ -194,6 +212,21 @@ Tabel di atas diukur sebelum fasad khas ditambahkan. Sesudahnya, 32 pasang gamba
 Celah di antara gedung yang lebih sempit dari sekitar 4 piksel bisa luput.
 
 ## Performa
+
+### Sesudah K9
+
+Chrome 159 headless di Intel Iris Xe melalui Direct3D 11, 1920 × 1080, kualitas sedang, siang cerah, Jelajah Bebas selama 60 detik. Tidak ada tes atau render lain yang berjalan.
+
+| Ukuran | Berkendara | Menu Karakter | Menu Garasi |
+| --- | --- | --- | --- |
+| FPS median | 59,88 | 59,9 | 60,2 |
+| Waktu frame P95 | 16,8 ms | 18,6 ms | 18,6 ms |
+| Frame terburuk | 17,1 ms | 21,0 ms | 19,5 ms |
+| Frame di atas 33 ms | 0 | 0 | 0 |
+
+Berkendara diukur dengan `npm run perf -- --quality medium --seconds 60` sejauh 1.151 m. Siap dikendarai dalam 5,5 detik, unduhan awal 6,14 MB. Kedua menu diukur 8 detik dengan skrip terpisah. Sesudah pengukuran ini hanya gradasi sorotan di halaman awal yang berubah.
+
+Saat ditinjau, C2 dan C3 (`170c3bb`) diukur ulang 60 detik dengan cara yang sama: 59,88 FPS median, P95 16,8 ms, dan tidak ada frame di atas 33 ms, baik di tampilan biasa maupun Layar bersih.
 
 ### Sesudah C6
 

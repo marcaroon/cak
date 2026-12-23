@@ -32,6 +32,7 @@ import { JobView } from "./JobView";
 import { OWN_PAINT, paintOf } from "./paints";
 import { PlayerView } from "./PlayerView";
 import { RouteView } from "./RouteView";
+import { Showroom } from "./Showroom";
 import { SignalView } from "./SignalView";
 import { SkidMarks } from "./SkidMarks";
 
@@ -118,6 +119,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       city.apply(player.rig.root);
       root.add(player.rig.root);
     };
+    const showroom = (session.showroom = new Showroom(session, root, city, rapier, world));
+    assets.wardrobe.onFit = (model) => showroom.person(model);
     const crowd = new CrowdView(session, assets.motions);
     const jobs = new JobView(session, crowd);
     city.apply(jobs.props);
@@ -250,6 +253,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       const near = (x: number, z: number) => Math.abs(x - viewer.x) < 230 && Math.abs(z - viewer.z) < 230;
       if (env.night < 0.01) return;
       city.begin();
+      if (showroom.dressing) city.lamp(showroom.feet.x, showroom.feet.z, 3.2, 1.6);
       for (const ride of garage.rides) {
         const mine = ride === garage.active;
         if (!mine || session.player.mode === "foot") continue;
@@ -306,6 +310,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         if (phase === "error") return;
         clock += delta;
         if (phase !== "paused") materials.time.value = city.uniforms.uClock.value = clock;
+        // Sebelum frame permainan, supaya kamera menyetir selalu menang begitu permainan lanjut.
+        const staged = showroom.update(delta, camera as THREE.PerspectiveCamera);
         session.frame(delta, camera as THREE.PerspectiveCamera);
         if (photo.from) {
           camera.position.fromArray(photo.from);
@@ -346,13 +352,16 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         const car = carOf(active);
         const moving = paused ? 0 : delta;
         player.update(moving, session, car);
+        player.visible = !showroom.dressing;
         crowd.update(moving, camera.position, view);
         jobs.update(moving, clock, useSettings.getState().gps, car);
         feet.begin();
         for (const c of session.people.list) feet.add(c.x, c.y, c.z);
-        if (session.player.seated < 0.5 && !session.player.walker.airborne) feet.add(viewer.x, viewer.y, viewer.z);
+        if (showroom.dressing) feet.add(showroom.feet.x, showroom.feet.y, showroom.feet.z);
+        else if (session.player.seated < 0.5 && !session.player.walker.airborne) feet.add(viewer.x, viewer.y, viewer.z);
         blob.place(pose, active.sim.spec.size, rideHeight(active.sim.spec));
-        if (phase !== "paused") {
+        // Selama jeda gambar terakhir dipakai lagi, kecuali bila kamera menu berpindah.
+        if (phase !== "paused" || staged) {
           signals.update(clock, !session.traffic);
           signals.night.value = night;
           fleet?.update(session.traffic!, session.alpha, camera, view, clock);
@@ -394,7 +403,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         world.removeCollider(floor, false);
         route.dispose();
         player.dispose();
-        assets.wardrobe.onChange = undefined;
+        assets.wardrobe.onChange = assets.wardrobe.onFit = undefined;
+        showroom.dispose();
         disposePerson(assets.wardrobe.active.model);
         jobs.dispose();
         crowd.dispose();

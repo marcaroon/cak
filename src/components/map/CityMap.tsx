@@ -152,14 +152,16 @@ export function CityMap({ session, base, onClose }: { session: GameSession; base
         onPointerUp={() => (drag.current = null)}
         onPointerCancel={() => (drag.current = null)}
       />
-      <div className="absolute top-4 right-4 flex gap-2">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-[#131c18] to-transparent" aria-hidden />
+      <div className="absolute right-[clamp(12px,3vw,40px)] bottom-3 flex gap-1">
         <button type="button" className="map-button" onClick={() => zoomBy(1 / 1.4)} aria-label="Perkecil peta">−</button>
         <button type="button" className="map-button" onClick={() => zoomBy(1.4)} aria-label="Perbesar peta">+</button>
-        <button type="button" className="map-button px-4" onClick={() => setView((v) => ({ ...v, x: session.viewer.x, z: session.viewer.z }))}>Posisiku</button>
-        <button type="button" className="map-button px-4" onClick={onClose} autoFocus>Tutup peta</button>
+        <button type="button" className="map-button" onClick={() => setView((v) => ({ ...v, x: session.viewer.x, z: session.viewer.z }))}>Posisiku</button>
+        <button type="button" className="map-button" onClick={onClose} autoFocus>Tutup peta</button>
       </div>
-      <p className="absolute bottom-3 left-4 text-xs text-white/80">
-        Garis jingga putus-putus adalah batas wilayah yang bisa dijelajahi. Data peta{" "}
+      <p className="hud-text absolute bottom-4 left-[clamp(12px,3vw,40px)] text-[11px] leading-tight text-white/70">
+        Garis jingga putus-putus: batas wilayah
+        <br />
         <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
       </p>
     </div>

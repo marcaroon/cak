@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Icon } from "@/components/ui/Icon";
 
 export const metadata: Metadata = { title: "Kredit dan lisensi" };
 
@@ -9,9 +10,9 @@ const SOFTWARE: [string, string][] = [
 
 export default function CreditsPage() {
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl px-6 py-14 text-lg leading-relaxed">
-      <h1 className="text-4xl font-extrabold">Kredit dan lisensi</h1>
-      <h2 className="mt-9 text-2xl font-bold">Data peta</h2>
+    <main className="mx-auto min-h-dvh max-w-2xl px-6 py-12 text-[15px] leading-relaxed">
+      <h1 className="menu-title">Kredit dan lisensi</h1>
+      <h2 className="mt-8 text-base font-semibold">Data peta</h2>
       <p className="mt-2 text-white/85">
         Jalan, sungai, taman, dan denah gedung berasal dari{" "}
         <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>, tersedia di bawah Open Database License (ODbL) 1.0.
@@ -20,20 +21,20 @@ export default function CreditsPage() {
       <p className="mt-3 text-white/85">
         Tinggi sebagian besar gedung, lebar sebagian jalan, marka, pohon, lampu, dan papan toko adalah perkiraan. Nama usaha di papan toko bersifat umum dan tidak merujuk ke usaha tertentu.
       </p>
-      <h2 className="mt-9 text-2xl font-bold">Cuaca</h2>
+      <h2 className="mt-8 text-base font-semibold">Cuaca</h2>
       <p className="mt-2 text-white/85">
         Prakiraan cuaca Surabaya bersumber dari{" "}
         <a className="underline" href="https://www.bmkg.go.id/data/prakiraan-cuaca" target="_blank" rel="noreferrer">BMKG (Badan Meteorologi, Klimatologi, dan Geofisika)</a>. Bila BMKG tidak bisa dihubungi, dipakai{" "}
         <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a> (CC BY 4.0). Sumber yang sedang dipakai tampil di menu jeda.
       </p>
-      <h2 className="mt-9 text-2xl font-bold">Aset game</h2>
+      <h2 className="mt-8 text-base font-semibold">Aset game</h2>
       <p className="mt-2 text-white/85">Semua kendaraan, Gedung Siola, Hotel Majapahit, fasad khas Jalan Tunjungan, perabot jalan, tekstur bangunan, dan suara dibuat khusus untuk Surabaya Drive. Merek di reklame, gerobak, dan kendaraan adalah rekaan. Nama gedung seperti Varna Hotel dan Graha Tunjungan adalah penanda tempat; game ini tidak berafiliasi dengan pemiliknya.</p>
       <p className="mt-3 text-white/85">
         Karakter dan animasi orang berasal dari{" "}
         <a className="underline" href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noreferrer">Microsoft Rocketbox</a>, © 2020 Microsoft, disederhanakan untuk web dan dipakai dengan{" "}
         <a className="underline" href="/models/people/LICENSE.txt" target="_blank">lisensi MIT</a>.
       </p>
-      <h2 className="mt-9 text-2xl font-bold">Perangkat lunak dan font</h2>
+      <h2 className="mt-8 text-base font-semibold">Perangkat lunak dan font</h2>
       <dl className="mt-2">
         {SOFTWARE.map(([name, license]) => (
           <div key={name} className="flex justify-between gap-6 border-b border-white/15 py-2">
@@ -42,7 +43,7 @@ export default function CreditsPage() {
           </div>
         ))}
       </dl>
-      <Link href="/" className="button-go mt-10">Kembali</Link>
+      <div className="rows mt-8 w-[280px]"><Link href="/" className="row"><Icon name="back" />Kembali</Link></div>
     </main>
   );
 }

@@ -2,19 +2,20 @@
 
 Kamu melanjutkan **Surabaya Drive**, game menyetir dan jalan kaki 3D di browser dengan jalan asli Surabaya. Game sudah bisa dimainkan secara lokal. Kamu berbagi proyek ini dengan Claude: kamu memegang aturan main, menu, penyimpanan, dan tes browser; Claude memegang tampilan kota, orang, kendaraan, cahaya, suara, dan performa.
 
-Kerjakan **C0 lalu C1** di bawah sampai selesai dan teruji, lalu berhenti dan laporkan. Jangan berhenti di tahap rencana.
+C0 dan C1 di bawah **sudah selesai**, begitu juga C2, C3, dan C6. Rinciannya disimpan sebagai contoh cara tugas ditulis. Kerjakan tugas yang disebut pemilik dari papan di `docs/PEMBAGIAN-TUGAS.md` sampai selesai dan teruji, lalu berhenti dan laporkan. Jangan berhenti di tahap rencana.
 
 ## Baca dahulu
 
 1. `AGENTS.md`
 2. `docs/HANDOFF.md`: keadaan terakhir, keputusan, dan jebakan yang sudah pernah kena
 3. `docs/PEMBAGIAN-TUGAS.md`: papan tugas, batas berkas, dan syarat selesai
-4. `README.md`: perintah dan susunan kode
-5. `docs/PROMPT-PUTAR-KOTA.md`: pedoman utama dari pemilik. Bila bertentangan dengan arahan pemilik yang lebih baru di `docs/HANDOFF.md`, ikuti yang lebih baru
+4. `docs/PANDUAN-TAMPILAN.md`: aturan untuk semua yang tampil di layar, lengkap dengan komponen siap pakai
+5. `README.md`: perintah dan susunan kode
+6. `docs/PROMPT-PUTAR-KOTA.md`: pedoman utama dari pemilik. Bila bertentangan dengan arahan pemilik yang lebih baru di `docs/HANDOFF.md`, ikuti yang lebih baru
 
 Bekerjalah di worktree dan cabang sendiri, sesuai bagian "Cara bekerja di komputer yang sama" di `docs/PEMBAGIAN-TUGAS.md`. Periksa dengan `git status` dan `git branch --show-current`; bila kamu berada di cabang utama, berhenti dan beri tahu pemilik.
 
-Sebelum mengubah apa pun, jalankan `npm run typecheck` dan `npm test`. Hasil yang diharapkan: bersih, dan 136 tes lulus. Bila berbeda, laporkan dahulu.
+Sebelum mengubah apa pun, jalankan `npm run typecheck` dan `npm test`. Hasil yang diharapkan: bersih, dan semua tes lulus sebanyak yang tercatat di `docs/HANDOFF.md`. Bila berbeda, laporkan dahulu.
 
 ## Aturan dari pemilik
 
@@ -24,7 +25,7 @@ Sebelum mengubah apa pun, jalankan `npm run typecheck` dan `npm test`. Hasil yan
 - Minta izin sebelum mengunduh aset, dengan nama berkas, sumber, dan ukurannya. Dependensi baru juga perlu alasan dan izin.
 - Jangan menghapus atau melonggarkan tes supaya lulus.
 - Jangan memperluas peta.
-- Tulisan di layar saat bermain harus kecil, tanpa kotak, dan di pinggir. Pemilik sudah tiga kali meminta HUD diperkecil. Panel dengan tombol hanya boleh ada di menu jeda.
+- Semua yang tampil di layar mengikuti `docs/PANDUAN-TAMPILAN.md`: gaya GTA VI, kecil, tanpa kotak, dan di pinggir. **Ini berlaku juga untuk menu jeda, Garasi, Karakter, dan Pengaturan.** Pemilik sudah empat kali meminta tampilan diperkecil atau disederhanakan, terakhir untuk menu Karakter yang memakai kotak dialog.
 - Hanya yang terlihat kamera yang digambar.
 - Laporkan apa adanya: bedakan yang diukur, diperkirakan, dan belum diuji. Jangan menyebut game sudah online.
 
@@ -87,4 +88,4 @@ Yang mudah terlewat:
 2. Ubah status di papan tugas, lalu perbarui `docs/HANDOFF.md`, `docs/VALIDATION.md`, dan bagian README yang berubah.
 3. Laporkan dengan singkat: yang bisa dimainkan sekarang, hasil tiap perintah, berkas milik Claude yang kamu ubah, serta yang belum diuji.
 
-Tugas berikutnya adalah C2 dan C3. Mulai hanya bila pemilik meminta.
+Mulai tugas berikutnya hanya bila pemilik meminta.

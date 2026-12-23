@@ -6,6 +6,8 @@ const mode = (page: Page) => page.evaluate(() => window.__surabaya.session.playe
 test("kota hidup: kendaraan warga muncul dan bergerak", async ({ page }) => {
   const errors = watchErrors(page);
   await openPlay(page);
+  // Pukul 22.30 sampai 04.30 jalanan sengaja lengang, jadi jamnya dikunci ke siang.
+  await page.evaluate(() => window.__surabaya.useSettings.getState().set({ time: "noon" }));
   await expect.poll(() => page.evaluate(() => window.__surabaya.session.traffic!.movers.length), { timeout: 30_000 }).toBeGreaterThan(12);
   const travelled = await page.evaluate(async () => {
     const { session } = window.__surabaya;

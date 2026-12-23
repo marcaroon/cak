@@ -92,6 +92,22 @@ describe("telapak kaki pemain", () => {
   });
 });
 
+describe("jeda", () => {
+  it("pose tidak bergeser selama permainan dijeda", () => {
+    const rig = new PersonRig(model);
+    rig.gaze = { x: 1.5, y: 1.2, z: 1.5 };
+    rig.play("listen");
+    const still = (dt: number) => rig.move(dt, 0, { x: 0, y: 0, z: 0, yaw: 0 }, { ground: () => 0, turn: 0 });
+    const pose = () => ["Spine2", "Neck", "Head", "LUpperArm", "RHand", "LThigh", "RFoot"].map((name) => rig.bone(name).getWorldQuaternion(new THREE.Quaternion()));
+    for (let i = 0; i < 90; i++) still(FIXED_DT);
+    still(0);
+    const before = pose();
+    // Lima detik di menu jeda: gambar jalan terus, waktunya berhenti.
+    for (let i = 0; i < 300; i++) still(0);
+    pose().forEach((now, k) => expect(now.angleTo(before[k])).toBeLessThan(0.01));
+  });
+});
+
 describe("arah pandang", () => {
   const head = (gaze: { x: number; y: number; z: number } | null) => {
     const rig = new PersonRig(model);

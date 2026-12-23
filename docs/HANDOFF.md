@@ -1,10 +1,10 @@
 # Serah terima
 
 **Tanggal:** 23 Desember 2026
-**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3) dan karakter serta pakaian pemain (C6). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
-**Arahan pemilik:** arah permainan mendekati GTA V dan VI. Tulisan di layar harus kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
-**Git:** K1, C0, C1, K2, dan K8 sudah digabung ke `master`. C6 di `codex/c6-karakter` berangkat dari C3 (`170c3bb`) di `codex/c2-layar-c3-dialog`. C2, C3 dan C6 belum digabung. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
-**Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Rincian C0 dan C1 ada di `docs/PROMPT-CODEX.md`.
+**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), dan tampilan bergaya GTA VI di semua menu (K9). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
+**Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
+**Git:** K1, C0, C1, K2, dan K8 sudah digabung ke `master`. C6 di `codex/c6-karakter` berangkat dari C3 (`170c3bb`) di `codex/c2-layar-c3-dialog`. K9 di `claude/k9-tampilan` berangkat dari C6 (`93ff16a`), jadi cabang itu memuat C2, C3, C6, dan K9. Keempatnya belum digabung. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
 
@@ -20,7 +20,8 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Pagar, tenda, pot, spanduk, gapura, AC, balkon, talang | `src/game/world/yardProps.ts`, `facadeDetail.ts`, `tools/map/sbymap/yards.py` |
 | Kejar Waktu, checkpoint, GPS | `src/game/modes/TimeTrial.ts`, `gates.ts`, `RouteTracker.ts` |
 | Rekor dan ghost lokal | `src/game/modes/records.ts`, `ghost.ts` |
-| Halaman awal, HUD, peta, sentuh | `src/components` |
+| Halaman awal, HUD, peta, sentuh | `src/components`, gayanya di `src/app/globals.css` |
+| Kamera menu Karakter dan Garasi | `src/game/view/Showroom.ts` |
 | Turun, jalan, naik mobil | `src/game/people/OnFoot.ts`, `Walker.ts`, `FootCamera.ts` |
 | Warga di trotoar dan percakapan | `src/game/people/SidewalkNet.ts`, `Pedestrians.ts`, `dialog.ts` |
 | Animasi orang | `src/game/people/PersonRig.ts`, `motion.ts`, `limbIk.ts`, `src/game/view/PlayerView.ts` |
@@ -50,12 +51,12 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 172 lulus |
-| `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat K8, tidak diulang untuk C2, C3 dan C6 |
+| `npm test` | 178 dari 178 lulus |
+| `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat meninjau C2 dan C3; pipeline tidak berubah sejak K8 |
 | `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
 | `npm run build` | Berhasil |
-| `npm run test:e2e -- --workers=2` | 31 lulus di port 3191 dengan C6, termasuk satu tes yang diulang dengan `--workers=1 --last-failed` |
-| `npm run perf` | C6, sedang 1080p, Iris Xe, 59,88 FPS median dan 16,8 ms P95 dengan pemain awal maupun Ayu bermotif kotak |
+| `npm run test:e2e` | 36 dari 36 lulus di port 3100 |
+| `npm run perf` | K9, sedang 1080p, Iris Xe: 59,88 FPS median, P95 16,8 ms, tidak ada frame di atas 33 ms |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
 
@@ -87,16 +88,17 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Warga bukan benda fisika.** Mereka bergerak di jalur trotoar, memakai sinar untuk tanah dan rintangan, serta selalu didorong keluar dari badan mobil. Tidak ada tabrakan dengan orang.
 - **Kunci kursor dimatikan di layar sentuh** karena mengacaukan penangkapan jari.
 - **Drei, GeoPandas, dan Osmium tidak dipakai** walaupun disebut di pedoman, karena belum ada bagian yang membutuhkannya.
-- **Layar bersih** mati secara bawaan. Minimap dilepas supaya interval gambarnya ikut berhenti. FPS dan petunjuk keyboard disembunyikan. Peta besar, kontrol sentuh, peringatan batas peta, pesanan dan dialog tetap bisa dipakai. Waktu lomba diringkas. Pilihan GPS tetap terpisah.
+- **Layar bersih** mati secara bawaan. Minimap dilepas supaya interval gambarnya ikut berhenti. FPS dan petunjuk keyboard disembunyikan. Peta besar, kontrol sentuh, peringatan (`warn`), pesanan dan dialog tetap bisa dipakai. Pilihan GPS tetap terpisah.
 - **Percakapan** tetap terikat pada satu warga. Pilih 1 atau 2, termasuk di papan angka, atau ketuk jawaban. Jeda dan peta besar menghentikan waktu jawab. Menjauh dari warga, naik kendaraan, mengulang permainan atau tidak menjawab selama 8 detik menutup pilihan. Takarir gedung dan penumpang tetap tanpa pilihan.
-- **Karakter tersedia di kedua mode.** `surabaya-drive:karakter` hanya menyimpan ID karakter dan gaya pakaian. Jika pilihan gagal dimuat, pemain awal dipakai tanpa menimpa simpanan. Pratinjau memiliki material terpisah dan hanya digambar saat pilihan berubah. Batas kain mengikuti petak 1024 × 1024 pertama pada atlas tiap model. Periksa lagi bila susunan tekstur berubah.
+- **Karakter tersedia di kedua mode.** `surabaya-drive:karakter` hanya menyimpan ID karakter dan gaya pakaian. Jika pilihan gagal dimuat, pemain awal dipakai tanpa menimpa simpanan. Calon karakter memiliki material terpisah dari pemain dan warga. Batas kain mengikuti petak 1024 × 1024 pertama pada atlas tiap model. Periksa lagi bila susunan tekstur berubah.
+- **Karakter dan mobil di menu diperlihatkan langsung di kota.** `Showroom` meminjam kamera permainan, mencari sudut yang tidak terhalang tembok, kendaraan, atau orang, lalu mengembalikan kameranya. Tidak ada kanvas WebGL kedua, dan pakaian terlihat di cahaya serta cuaca yang sebenarnya.
 - **Garasi hanya di Jelajah Bebas.** Saldo dihitung dari `surabaya-drive:narik` dikurangi harga yang dibayar di `surabaya-drive:garasi`. Ubah harga di `src/game/progress/wallet.ts`. Kunci lama tetap sama. Penyimpanan mengikuti origin browser, termasuk port.
 - **Pemain selalu mulai di hatchback.** Pilihan cat diterapkan langsung. Kendaraan terakhir yang dipanggil dicoba diparkir lagi saat model siap di Jelajah Bebas. Posisi persis tidak disimpan. Tombol Datangkan mencari tempat hingga 40 m dengan ruang maju 4 m dan tidak memindahkan pemain. `Ride.seed === null` menandai kendaraan milik sendiri.
 - **Rekor dikunci pada rute, versi peta, dan konfigurasi mobil.** Mengubah fisika di `config.ts` berarti versi konfigurasinya juga harus dinaikkan.
 
 ## Risiko dan kendala
 
-- Setelah C6, dua pengukuran 65 detik mencatat 1 dan 3 frame di atas 33 ms. Frame terburuk 66,6 ms. Ponsel fisik belum diukur.
+- Ponsel fisik belum diukur.
 - Harga Garasi adalah perkiraan awal. Belum ada uji keseimbangan dengan pemain.
 - Prakiraan BMKG berlaku per tiga jam untuk satu kelurahan, jadi hujan di game bisa berbeda dari yang sedang turun di jalan.
 - Rasa kemudi, suara, ponsel fisik, serta browser selain Chrome belum diuji.
@@ -111,6 +113,9 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Server yatim di Windows.** Menghentikan `npx next start` kadang hanya mematikan pembungkusnya, dan proses `node`-nya tetap memegang port. Periksa dengan `netstat -ano` setelah menghentikannya, atau jalankan `node node_modules/next/dist/bin/next start` langsung.
 - **Nama bahan di model.** `paint` hanya untuk cat kendaraan, karena Garasi mengganti warnanya.
 - **Build lama di port tes.** Pilih `E2E_PORT` yang kosong (bawaan 3100), lalu sesuaikan `--url` untuk pengukuran. Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.
+- **Mixer tidak menulis ulang pose yang sama.** `AnimationMixer` melewati tulang yang nilainya tidak berubah, misalnya selama jeda. Tulang yang diputar sesudah klip harus terdaftar di `ADJUSTED` pada `PersonRig.ts`, kalau tidak putarannya menumpuk tiap frame.
+- **Kunci kursor dijawab belakangan.** `requestPointerLock` bisa berhasil setelah menu terbuka. `InputManager` melepasnya lagi bila sudah tidak diminta.
+- **Tes dan jam komputer.** Lalu lintas dan warga berkurang pukul 22.30 sampai 04.30. Tes yang menghitung jumlahnya harus mengunci waktunya lebih dahulu.
 - **Tombol sentuh.** Browser tidak mengirim `click` untuk jari kedua selama jari lain menahan gas atau tongkat. Pakai `tapping` di `src/components/play/Hud.tsx`, bukan `onClick` saja.
 - **Simulasi sentuh di tes.** `touchEnd` pada `Input.dispatchTouchEvent` diisi titik yang diangkat, bukan titik yang masih menempel.
 - **Tes browser bersamaan.** Tiga browser sekaligus di kualitas sedang pernah gagal dengan `ERR_INSUFFICIENT_RESOURCES`. Karena itu `openPlay` memakai kualitas rendah.
@@ -118,6 +123,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Cuaca di tes.** Selalu tiruan lewat `steady`, supaya hasil tidak bergantung pada cuaca dan jam sungguhan.
 - **Alpha tekstur fasad.** 255 berarti ikut warna cat, 128 polos, 0 kaca. Gambar baru yang lupa mengisi dasarnya akan tampil sebagai lubang hitam.
 - **Lapisan fasad.** Nomornya dititipkan di alpha `tint` bersama penanda `LIT` (128), jadi paling banyak 128 lapisan.
+- **Material aset dipakai lagi oleh kota berikutnya.** Saat kode dimuat ulang oleh `next dev`, `CityLight` baru menambal material yang sudah ditambal, dan kota menjadi hitam dengan pesan `redefinition`. Kait aslinya kini disimpan di `hooks` pada `CityLight.ts`.
 - **Model yang baru muncul.** Benda dengan shader baru harus lewat `rehearse` di `GameWorld.tsx`. Tanpa itu permainan tersendat lebih dari 100 ms.
 - **Benda baru di kota.** Harus ikut disaring lewat `Visibility`, dan bayangannya tetap dihitung walaupun bendanya di luar layar.
 - **Fasad baru.** Tambahkan kuncinya di `facades` pada `tools/map/config.json`, bangun ulang peta, lalu buat fungsi bernama sama di `tools/models/facades.py`. `tests/unit/facades.test.ts` memeriksa letaknya terhadap denah dan jalan.
@@ -127,8 +133,9 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 
 ## Langkah berikutnya
 
-1. **Codex:** tunggu tinjauan dan persetujuan pemilik sebelum menggabungkan C2, C3 dan C6. Cabang `codex/c6-karakter` sudah mencakup ketiganya.
-2. **Claude:** meninjau C2 dan C3 terhadap syarat selesai, lalu K3 (warga punya kegiatan).
-3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
+1. **Pemilik:** putuskan penggabungan `claude/k9-tampilan` ke `master`. Isinya C2, C3, C6, dan K9, semuanya sudah ditinjau.
+2. **Codex:** cabang berikutnya dibuat dari `master` sesudah penggabungan itu. Baca `docs/PANDUAN-TAMPILAN.md` dahulu.
+3. **Claude:** K3 (warga punya kegiatan) atau K4 (halte, yang membuka C4).
+4. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
 
 Urutan lengkap ada di `docs/PEMBAGIAN-TUGAS.md`, dan alasannya di `docs/ROADMAP.md`.

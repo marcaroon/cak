@@ -32,24 +32,17 @@ function Clock({ touch }: { touch: boolean }) {
   );
 }
 
-function TrialPanel({ compact }: { compact: boolean }) {
+/** Waktu lomba: dua baris kecil di samping minimap, di tempat yang sama dengan pesanan. */
+function TrialLines({ touch }: { touch: boolean }) {
   const trial = useGame((s) => s.trial);
   if (!trial) return null;
-  if (compact) return (
-    <div className="hud-text absolute top-4 left-[max(16px,env(safe-area-inset-left))] text-xs tabular-nums" data-testid="trial-hud">
-      <span data-testid="timer">{formatTime(trial.time)}</span> · Checkpoint {Math.min(trial.checkpoint + 1, trial.total)}/{trial.total}
-    </div>
-  );
   return (
-    <div className="hud-text absolute top-4 left-1/2 -translate-x-1/2 text-center" data-testid="trial-hud">
-      <div className="text-4xl leading-none font-extrabold tabular-nums" data-testid="timer">{formatTime(trial.time)}</div>
-      <div className="mt-1 font-semibold">
-        Checkpoint {Math.min(trial.checkpoint + 1, trial.total)}/{trial.total}
-        <span className="pl-3 text-white/85">{formatDistance(trial.toNext)}</span>
-      </div>
-      {trial.delta !== null && (
-        <div className="text-lg font-bold tabular-nums" style={{ color: trial.delta <= 0 ? "#6ef0ae" : "#ff9d80" }}>{formatDelta(trial.delta)}</div>
-      )}
+    <div className={`hud-text w-max leading-snug text-white/85 tabular-nums ${touch ? "text-sm" : "text-[11px]"}`} data-testid="trial-hud">
+      <p>
+        <span className={`font-semibold text-white ${touch ? "text-xl" : "text-base"}`} data-testid="timer">{formatTime(trial.time)}</span>
+        {trial.delta !== null && <span className="pl-2 font-medium" style={{ color: trial.delta <= 0 ? TONE.good : "#ff9d80" }}>{formatDelta(trial.delta)}</span>}
+      </p>
+      <p>Checkpoint {Math.min(trial.checkpoint + 1, trial.total)}/{trial.total}<span className="pl-2">{formatDistance(trial.toNext)}</span></p>
     </div>
   );
 }
@@ -91,12 +84,13 @@ function JobLines({ touch }: { touch: boolean }) {
 
 const TONE = { info: "rgb(255 255 255 / 0.92)", good: "#8df2bf", warn: "#ffd27a" };
 
+/** Peringatan tetap tampil di Layar bersih; tanpa itu pemain tidak tahu mengapa lombanya diulang. */
 function Messages({ alertsOnly }: { alertsOnly: boolean }) {
   const alert = useGame((s) => s.alert);
   const notice = useBrief(useGame((s) => s.notice), 2600);
-  const text = alert ?? (alertsOnly ? null : notice?.text);
+  const text = alert ?? (alertsOnly && notice?.tone !== "warn" ? null : notice?.text);
   return (
-    <div className={alertsOnly ? "absolute top-14 left-4 max-w-[60vw]" : "absolute top-20 left-1/2 w-max max-w-[90vw] -translate-x-1/2"} role="status" aria-live="polite">
+    <div className="absolute top-16 left-1/2 w-max max-w-[60vw] -translate-x-1/2 text-center" role="status" aria-live="polite">
       {text && <p className="hud-text text-sm font-medium" style={{ color: TONE[alert ? "warn" : (notice?.tone ?? "info")] }} data-testid="message">{text}</p>}
     </div>
   );
@@ -117,10 +111,10 @@ function Subtitle({ session, touch }: { session: GameSession; touch: boolean }) 
                 <button
                   type="button"
                   key={label}
-                  className={`hud-text pointer-events-auto text-amber hover:text-white ${touch ? "min-h-11 flex-1 px-1" : ""}`}
+                  className={`hud-text pointer-events-auto text-white hover:text-amber ${touch ? "min-h-11 flex-1 px-1" : "flex items-center gap-1.5"}`}
                   {...tapping(() => session.act(i === 0 ? "reply1" : "reply2"))}
                 >
-                  {!touch && <span className="mr-1.5 text-white" aria-hidden>{i + 1}.</span>}
+                  {!touch && <span aria-hidden><Key>{String(i + 1)}</Key></span>}
                   {label}
                 </button>
               ))}
@@ -206,11 +200,12 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
   }, []);
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 select-none" data-testid="hud">
+    <div className={`pointer-events-none absolute inset-0 z-10 select-none ${phase === "paused" || phase === "finished" ? "hidden" : ""}`} data-testid="hud">
       <div className={`absolute flex gap-4 ${touch ? "top-3 left-[max(12px,env(safe-area-inset-left))] origin-top-left scale-75" : "bottom-6 left-6 items-end"}`}>
         {!clean && <Clock touch={touch} />}
         {!clean && <Minimap session={session} base={base} />}
         <div className="flex flex-col justify-end gap-2">
+          <TrialLines touch={touch} />
           <JobLines touch={touch} />
           {!clean && !onFoot && <Speed />}
         </div>
@@ -218,15 +213,14 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
       {!clean && street && (
         <p key={street} className={`hud-text glimpse absolute font-semibold whitespace-nowrap ${touch ? "bottom-3 left-1/2 -translate-x-1/2 text-sm" : "right-7 bottom-6 text-base"}`} data-testid="street">{street}</p>
       )}
-      <TrialPanel compact={clean} />
       <Messages alertsOnly={clean} />
       <Subtitle session={session} touch={touch} />
       {(touch || !clean) && <Prompts session={session} touch={touch} />}
       {!touch && !clean && <Coach />}
       {phase === "countdown" && countdown > 0 && (
-        <div className={clean ? "hud-text absolute top-9 left-4 text-lg font-bold" : "hud-text absolute inset-0 grid place-items-center pb-[18vh] text-[8rem] font-extrabold"} data-testid="countdown" aria-live="assertive">{countdown}</div>
+        <div className="hud-text absolute top-5 left-1/2 -translate-x-1/2 text-4xl leading-none font-semibold" data-testid="countdown" aria-live="assertive">{countdown}</div>
       )}
-      {go && <div className={clean ? "hud-text absolute top-9 left-4 text-lg font-bold text-amber" : "hud-text absolute inset-0 grid place-items-center pb-[18vh] text-7xl font-extrabold text-amber"}>Jalan!</div>}
+      {go && <div className="hud-text absolute top-5 left-1/2 -translate-x-1/2 text-2xl leading-none font-semibold">Jalan!</div>}
       {touch && (
         <div className="absolute top-3 right-[max(16px,env(safe-area-inset-right))] flex gap-2">
           <ActionButton icon="camera" label="Ganti jarak kamera" onClick={() => session.act("camera")} />
@@ -236,7 +230,7 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
         </div>
       )}
       {!clean && showFps && fps && (
-        <div className={`absolute rounded bg-black/50 px-2 pt-1 text-sm tabular-nums ${touch ? "top-3 left-1/2 -translate-x-1/2" : "top-4 left-4"}`} data-testid="fps">
+        <div className={`hud-text absolute text-[11px] text-white/80 tabular-nums ${touch ? "top-1 left-1/2 -translate-x-1/2" : "top-4 left-6"}`} data-testid="fps">
           {Math.round(fps.median)} FPS median · P95 {fps.p95.toFixed(1).replace(".", ",")} ms
         </div>
       )}

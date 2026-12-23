@@ -2,12 +2,8 @@
 
 @theme {
   --font-sans: "Overpass Variable", "Overpass", "Arial Narrow", Arial, sans-serif;
-  --color-sign: #0b6b43;
-  --color-sign-deep: #07492e;
   --color-night: #131c18;
-  --color-slate: #26352f;
   --color-amber: #ffd021;
-  --color-warn: #f08a3c;
   --color-paper: #f3f5f1;
 }
 
@@ -20,70 +16,305 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-amber);
-  outline-offset: 3px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
+  }
 }
 
 @layer components {
-  /* Pelat rambu penunjuk jurusan: hijau, garis tepi putih di dalam. */
-  .sign {
-    position: relative;
-    background: var(--color-sign);
-    border-radius: 10px;
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 14px 34px rgb(0 0 0 / 0.34);
-  }
-  .sign::before {
-    content: "";
+  /*
+   * Layar menu. Aturannya ada di docs/PANDUAN-TAMPILAN.md: tanpa kotak, isi di
+   * sisi kiri, dan kota tetap terlihat di sisi kanan.
+   */
+  .menu {
     position: absolute;
-    inset: 6px;
-    border: 2.5px solid #fff;
-    border-radius: 6px;
-    pointer-events: none;
+    inset: 0;
+    display: flex;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: clamp(12px, 5dvh, 44px) max(clamp(16px, 4vw, 56px), env(safe-area-inset-right)) clamp(12px, 5dvh, 44px) max(clamp(16px, 4vw, 56px), env(safe-area-inset-left));
+    overflow: auto;
+    background: linear-gradient(90deg, rgb(10 16 13 / 0.92), rgb(10 16 13 / 0.8) 24%, rgb(10 16 13 / 0.22) 60%);
+    color: #fff;
   }
-  .sign-small {
-    border-radius: 6px;
-    box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  dialog.menu {
+    position: fixed;
   }
-  .sign-small::before {
-    inset: 3px;
-    border-width: 1.5px;
-    border-radius: 4px;
+  dialog.menu:not([open]) {
+    display: none;
+  }
+  dialog.menu::backdrop {
+    background: none;
+  }
+  /*
+   * Karakter dan mobil dilihat apa adanya, tanpa digelapkan. Batas gelapnya juga
+   * diukur dalam piksel, supaya kolom tulisan tetap tertutup di ponsel kecil.
+   */
+  .menu:has(.menu-tall) {
+    background: linear-gradient(90deg, rgb(10 16 13 / 0.9), rgb(10 16 13 / 0.78) max(22%, 230px), transparent max(52%, 420px));
+  }
+  /* Baris pengaturan lebih lebar, jadi sisi gelapnya ikut melebar. */
+  .menu:has(.setting) {
+    background: linear-gradient(90deg, rgb(10 16 13 / 0.94), rgb(10 16 13 / 0.88) max(38%, 500px), rgb(10 16 13 / 0.22) max(74%, 760px));
+  }
+  @media (max-width: 560px) {
+    .menu.menu {
+      background: rgb(10 16 13 / 0.86);
+    }
+  }
+  .menu-body {
+    position: relative;
+    z-index: 1;
+    max-width: 100%;
+    margin-block: auto;
+  }
+  /* Judul di atas, pilihan di bawah. */
+  .menu-tall {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    max-width: max(250px, 42vw);
+    min-height: 100%;
+    text-shadow: 0 0 3px rgb(0 0 0 / 0.55);
+  }
+  .menu-tall .row:not(:disabled):hover,
+  .menu-tall .row:focus-visible {
+    text-shadow: none;
+  }
+  /* Di ponsel, sumber peta menunggu di layar jeda supaya tidak menindih pengaturan. */
+  @media (max-width: 760px) {
+    body:has(dialog .setting) .credit {
+      visibility: hidden;
+    }
+  }
+  .menu-title {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  /* Keterangan kecil di sudut kanan bawah. */
+  .menu-aside {
+    position: absolute;
+    right: max(clamp(16px, 4vw, 56px), env(safe-area-inset-right));
+    bottom: clamp(24px, 6dvh, 44px);
+    display: grid;
+    gap: 5px;
+    justify-items: end;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    color: rgb(255 255 255 / 0.8);
+  }
+  @media (max-width: 560px) {
+    .menu dl.menu-aside {
+      display: none;
+    }
   }
 
-  .button-go {
-    display: inline-flex;
+  /* Baris pilihan: teks polos, dengan satu sorotan yang memudar ke kanan. */
+  .row {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    min-height: 56px;
-    padding: 4px 28px 0;
-    border-radius: 8px;
-    background: var(--color-amber);
+    gap: 12px;
+    width: calc(100% + 24px);
+    min-height: clamp(36px, 10dvh, 42px);
+    margin-inline: -12px;
+    padding: 2px 12px 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-align: left;
+  }
+  .row svg {
+    flex: none;
+    margin-top: -2px;
+    opacity: 0.8;
+  }
+  .row .value {
+    margin-left: auto;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+  }
+  .row:disabled {
+    color: rgb(255 255 255 / 0.5);
+  }
+  .row:not(:disabled):hover,
+  .row:focus-visible,
+  .row:has(:checked) {
+    outline: none;
+    background: linear-gradient(90deg, var(--color-paper), rgb(243 245 241 / 0.86) 42%, transparent);
     color: var(--color-night);
-    font-size: 1.25rem;
-    font-weight: 800;
-    transition: background-color 0.15s, transform 0.1s;
   }
-  .button-go:hover {
-    background: #ffe06b;
+  /* Pilihan mode berketerangan panjang, jadi sorotannya baru memudar di ujung. */
+  .row:has(:checked) {
+    background: linear-gradient(90deg, var(--color-paper) 86%, transparent);
   }
-  .button-go:active {
-    transform: translateY(1px);
+  .row:has(.value):not(:disabled):hover,
+  .row:has(.value):focus-visible {
+    background: var(--color-paper);
   }
-  .button-plain {
-    display: inline-flex;
+  .row:has(input:focus-visible) {
+    outline: 2px solid var(--color-amber);
+  }
+  /* Yang ditunjuk tetikus menang atas yang terfokus, supaya sorotannya tetap satu. */
+  .rows:has(.row:not(:disabled):hover) .row:focus-visible:not(:hover) {
+    outline: 1px solid rgb(255 255 255 / 0.5);
+    outline-offset: -1px;
+    background: none;
+    color: inherit;
+  }
+
+  .step {
+    width: 44px;
+    height: 44px;
+    font-size: 1.75rem;
+    line-height: 1;
+    color: rgb(255 255 255 / 0.75);
+  }
+  .step:hover {
+    color: #fff;
+  }
+
+  .swatches {
+    display: flex;
+    margin-inline: -9px;
+  }
+  .swatch {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+  }
+  .swatch > span:first-child {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+    outline: 1.5px solid transparent;
+    outline-offset: 3px;
+    transition: outline-color 0.15s;
+  }
+  .swatch:hover > span:first-child {
+    outline-color: rgb(255 255 255 / 0.5);
+  }
+  .swatch[aria-pressed="true"] > span:first-child {
+    outline-color: #fff;
+  }
+  /* Penunjuk diteruskan ke pembungkusnya supaya kekurangan saldonya tetap terbaca. */
+  .swatch:disabled {
+    pointer-events: none;
+  }
+  .swatch:disabled:not([aria-pressed="true"]) {
+    opacity: 0.35;
+  }
+
+  /* Bidang tak terlihat di atas karakter: diseret untuk memutarnya. */
+  .stage {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: calc(100% - max(38%, 330px));
+    cursor: grab;
+    touch-action: none;
+  }
+  .stage:active {
+    cursor: grabbing;
+  }
+  .stage-action {
+    position: absolute;
+    bottom: clamp(4px, 3dvh, 24px);
+    left: 65%;
+    min-width: 44px;
+    min-height: 44px;
+    transform: translateX(-50%);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.9);
+  }
+  .stage-action:hover {
+    color: var(--color-amber);
+  }
+
+  .setting {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    min-height: 48px;
-    padding: 3px 22px 0;
-    border-radius: 8px;
-    background: rgb(255 255 255 / 0.1);
-    font-size: 1.05rem;
-    font-weight: 650;
-    transition: background-color 0.15s;
+    justify-content: space-between;
+    gap: 0 20px;
+    min-height: 40px;
+    padding-block: 6px 4px;
+    border-top: 1px solid rgb(255 255 255 / 0.14);
+    font-size: 0.875rem;
+    line-height: 1.3;
   }
-  .button-plain:hover {
-    background: rgb(255 255 255 / 0.2);
+  .setting-note {
+    padding-bottom: 8px;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: rgb(255 255 255 / 0.55);
+  }
+  .choices {
+    display: flex;
+    margin-right: -9px;
+  }
+  .choices label {
+    position: relative;
+    padding: 6px 9px 4px;
+    cursor: pointer;
+    color: rgb(255 255 255 / 0.6);
+  }
+  .choices label:hover {
+    color: #fff;
+  }
+  .choices label:has(:checked) {
+    color: #fff;
+    box-shadow: inset 0 -1.5px 0 var(--color-amber);
+  }
+  .choices label:has(:focus-visible) {
+    outline: 2px solid var(--color-amber);
+  }
+  .choices input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .switch {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 30px;
+    height: 16px;
+    border: 1px solid rgb(255 255 255 / 0.6);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.75);
+    transition: transform 0.15s;
+  }
+  .switch:checked {
+    background: var(--color-paper);
+  }
+  .switch:checked::after {
+    transform: translateX(14px);
+    background: var(--color-night);
+  }
+
+  /* Latar halaman awal dan pemuatan: jalan yang sama dengan awal permainan. */
+  .photo {
+    background: var(--color-night) url(/images/tunjungan.webp) 62% center / cover;
   }
 
   .hud-button {
@@ -91,23 +322,24 @@ body {
     place-items: center;
     width: 44px;
     height: 44px;
-    border-radius: 8px;
-    background: rgb(19 28 24 / 0.4);
-    color: rgb(255 255 255 / 0.85);
-  }
-  .hud-button:hover {
-    background: rgb(19 28 24 / 0.85);
+    color: rgb(255 255 255 / 0.9);
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
   }
   .map-button {
-    min-width: 44px;
+    min-width: 40px;
     height: 44px;
-    padding-top: 2px;
-    border-radius: 8px;
-    background: var(--color-sign);
-    font-weight: 700;
+    padding: 2px 8px 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.85);
+    text-shadow: 0 0 3px rgb(0 0 0 / 0.9);
   }
   .map-button:hover {
-    background: #0e8353;
+    color: var(--color-amber);
+  }
+  .map-button:focus-visible {
+    outline: none;
+    box-shadow: inset 0 -1.5px 0 var(--color-amber);
   }
 
   .minimap {
@@ -145,194 +377,20 @@ body {
     display: grid;
     place-items: center;
     border-radius: 14px;
-    background: rgb(19 28 24 / 0.26);
-    border: 1.5px solid rgb(255 255 255 / 0.38);
-    color: #fff;
-    font-weight: 750;
+    background: rgb(19 28 24 / 0.16);
+    border: 1px solid rgb(255 255 255 / 0.28);
+    color: rgb(255 255 255 / 0.9);
+    font-weight: 500;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
   .touch-pad[data-held="true"] {
-    background: rgb(255 208 33 / 0.75);
+    background: rgb(243 245 241 / 0.7);
     color: var(--color-night);
   }
 
-  dialog.panel {
-    margin: auto;
-    width: min(600px, calc(100vw - 32px));
-    max-height: calc(100dvh - 32px);
-    overflow: auto;
-    border-radius: 12px;
-    background: var(--color-night);
-    color: #fff;
-    padding: 28px;
-    box-shadow: 0 24px 70px rgb(0 0 0 / 0.5);
-  }
-  dialog.panel::backdrop {
-    background: rgb(10 16 13 / 0.6);
-  }
-
-  dialog.panel:has(.garage, .wardrobe) {
-    width: min(680px, calc(100vw - 24px));
-    max-height: calc(100dvh - 16px);
-    padding: clamp(12px, 4dvh, 28px);
-  }
-
-  .wardrobe {
-    display: grid;
-    grid-template-columns: 4fr 5fr;
-    gap: clamp(14px, 4vw, 32px);
-  }
-  .fitting {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-height: min(410px, 68dvh);
-    border-radius: 10px;
-    background: radial-gradient(ellipse at 50% 92%, #10241e 0%, transparent 28%),
-      radial-gradient(ellipse at 50% 40%, #6a9685, #203d34);
-  }
-  .fitting [role="img"], .fitting canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-  .wardrobe button {
-    min-height: 44px;
-    border-radius: 8px;
-    padding: 2px 8px 0;
-  }
-  .wardrobe .turn {
-    position: absolute;
-    bottom: 4px;
-    right: 6px;
-    font-size: 0.875rem;
-    font-weight: 700;
-  }
-  .step, .fabric {
-    background: rgb(255 255 255 / 0.09);
-    font-weight: 700;
-  }
-  .step {
-    width: 56px;
-    font-size: 2rem;
-    line-height: 1;
-  }
-  .fabric {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    font-size: 0.875rem;
-  }
-  .fabric span {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1px #fff4;
-  }
-  .step:hover, .fabric:hover, .turn:hover { background: var(--color-sign); }
-  .fabric[aria-pressed="true"] {
-    color: var(--color-amber);
-    box-shadow: inset 0 0 0 2px var(--color-amber);
-  }
-  @media (max-width: 570px) {
-    .wardrobe { grid-template-columns: 1fr; }
-    .fitting { min-height: 230px; }
-  }
-
-  .paint-choice, .vehicle-action {
-    border-radius: 8px;
-    background: rgb(255 255 255 / 0.09);
-    font-size: 0.875rem;
-    line-height: 1.2;
-  }
-  .paint-choice {
-    min-height: 58px;
-  }
-  .vehicle-action {
-    min-height: 44px;
-    min-width: 112px;
-    padding: 3px 8px 0;
-    font-weight: 700;
-  }
-  .garage button:disabled {
-    color: rgb(255 255 255 / 0.72);
-  }
-  .garage .paint-choice[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 2px var(--color-amber);
-    color: var(--color-amber);
-  }
-  .vehicle-action:enabled, .paint-choice:enabled:hover {
-    background: var(--color-sign);
-  }
-  .vehicle-action:enabled:hover {
-    background: #108454;
-  }
-
-  .segmented {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 8px;
-    background: rgb(255 255 255 / 0.08);
-  }
-  .segmented label {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-height: 40px;
-    padding-top: 2px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: 600;
-  }
-  .segmented label:has(:checked) {
-    background: var(--color-sign);
-  }
-  .segmented label:has(:focus-visible) {
-    outline: 3px solid var(--color-amber);
-    outline-offset: 2px;
-  }
-  .segmented input {
-    position: absolute;
-    opacity: 0;
-  }
-
-  .switch {
-    appearance: none;
-    width: 52px;
-    height: 30px;
-    flex: none;
-    border-radius: 15px;
-    background: rgb(255 255 255 / 0.2);
-    cursor: pointer;
-    position: relative;
-    transition: background-color 0.15s;
-  }
-  .switch::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform 0.15s;
-  }
-  .switch:checked {
-    background: #12a067;
-  }
-  .switch:checked::after {
-    transform: translateX(22px);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

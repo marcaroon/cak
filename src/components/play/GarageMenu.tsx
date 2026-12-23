@@ -1,14 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { GameSession } from "@/game/core/GameSession";
-import { balance, isVehicle, PAINT_PRICE, PAINTS, paints, price, readWallet, VEHICLES, vehicles, type Item } from "@/game/progress/wallet";
+import { balance, isVehicle, PAINTS, paints, price, readWallet, VEHICLES, vehicles, type Item } from "@/game/progress/wallet";
 import { formatRupiah } from "@/lib/format";
 import { useGame } from "@/stores/gameStore";
+import { Icon } from "../ui/Icon";
+import { Swatches } from "../ui/Swatches";
 
+/** Garasi di sisi kiri; kendaraannya sendiri diperlihatkan di kota oleh `Showroom`. */
 export function GarageMenu({ session, onBack }: { session: GameSession; onBack: () => void }) {
   const [wallet, setWallet] = useState(readWallet);
   const [message, setMessage] = useState("");
   const models = useGame((s) => s.garageModels);
   const money = balance(wallet);
+
+  useEffect(() => {
+    const { showroom, garage } = session;
+    showroom?.vehicle(garage.active.seed === null ? session.car.spec.kind : "hatchback");
+    return () => showroom?.vehicle(null);
+  }, [session]);
 
   function buy(item: Item) {
     const next = session.buy(item);
@@ -21,62 +30,58 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
     setMessage(isVehicle(item) ? `${VEHICLES[item].name} dibeli. Pilih Datangkan untuk membawanya ke tepi jalan.` : `Cat ${PAINTS[next.paint].name.toLowerCase()} terpasang.`);
   }
 
+  const colors = paints.map((id) => {
+    const active = wallet.paint === id;
+    const owned = wallet.paid[id] !== undefined;
+    const lack = owned ? 0 : price(id) - money;
+    const note = active ? "Terpasang" : owned ? "Milikmu" : lack > 0 ? `Kurang ${formatRupiah(lack)}` : formatRupiah(price(id));
+    return { id, name: PAINTS[id].name, color: PAINTS[id].color, note, disabled: active || lack > 0 };
+  });
+
   return (
-    <div className="garage">
-      <header className="flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-extrabold">Garasi</h2>
-        <p className="ml-auto text-sm text-white/80" role="status">Saldo <strong className="ml-1 text-lg text-amber tabular-nums">{formatRupiah(money)}</strong></p>
-        <button type="button" autoFocus className="button-plain min-h-11 px-4 text-sm" onClick={onBack}>Kembali</button>
-      </header>
-      <div className="mt-3 grid gap-5 min-[540px]:grid-cols-2">
-        <section>
-          <h3 className="mb-2 flex items-baseline justify-between font-bold">Cat <span className="text-sm font-normal text-white/75">Hijau gratis, lainnya {formatRupiah(PAINT_PRICE)}</span></h3>
-          <div className="grid grid-cols-2 gap-2">
-            {paints.map((id) => {
-              const { color, name } = PAINTS[id];
-              const active = wallet.paint === id;
-              const owned = wallet.paid[id] !== undefined;
-              const lack = owned ? 0 : price(id) - money;
-              const action = active ? "Terpasang" : owned ? "Pakai" : lack > 0 ? `Kurang ${formatRupiah(lack)}` : "Beli & pakai";
-              return (
-                <button type="button" key={id} className="paint-choice" aria-pressed={active} disabled={active || lack > 0} onClick={() => buy(id)}>
-                  <span className="flex items-center justify-center gap-2 font-bold">
-                    <span className="size-4 rounded-full border border-white/40" style={{ background: color }} />
-                    {name}
-                  </span>
-                  <span className="text-xs">{action}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-        <section>
-          <h3 className="mb-2 font-bold">Kendaraan</h3>
+    <div className="menu-body menu-tall w-[320px]">
+      <div className="flex items-baseline justify-between">
+        <h2 className="menu-title">Garasi</h2>
+        <p className="text-[13px] text-white/60" role="status">Saldo <span className="pl-1 text-white tabular-nums">{formatRupiah(money)}</span></p>
+      </div>
+      <div>
+        <Swatches label="Cat" items={colors} value={wallet.paint} onPick={buy} />
+        <div className="rows mt-2">
           {(["hatchback", ...vehicles] as const).map((id) => {
             const name = id === "hatchback" ? "Suro" : VEHICLES[id].name;
             const owned = id === "hatchback" || wallet.paid[id] !== undefined;
             const cost = id === "hatchback" ? 0 : price(id);
             const current = session.player.driving && session.garage.active.seed === null && session.car.spec.kind === id;
             const model = id === "hatchback" ? "ready" : models[id];
-            const disabled = model !== "ready" || current || (!owned && cost > money);
+            const lack = owned ? 0 : cost - money;
             const action = model === "failed" ? "Gagal dimuat" : !model ? "Memuat…" : current ? "Dipakai" : owned ? "Datangkan" : "Beli";
             return (
-              <div className="flex min-h-12 items-center justify-between border-t border-white/10" key={id}>
-                <div className="text-sm font-bold">
-                  {name}
-                  <p className="text-xs font-normal text-white/75">{owned ? "Milikmu" : formatRupiah(cost)}</p>
-                </div>
-                <button type="button" disabled={disabled} className="vehicle-action" aria-label={`${action} ${name}`}
-                  onClick={() => owned ? setMessage(session.deliver(id)) : buy(id)}>
-                  {action}
-                  {!owned && cost > money && <span className="block text-xs font-normal">Kurang {formatRupiah(cost - money)}</span>}
-                </button>
-              </div>
+              <button
+                type="button"
+                key={id}
+                className="row"
+                disabled={model !== "ready" || current || lack > 0}
+                aria-label={`${action} ${name}`}
+                onClick={() => {
+                  if (!owned) return buy(id);
+                  setMessage(session.deliver(id));
+                  session.showroom?.vehicle(id);
+                }}
+              >
+                {name}
+                <span className="value">
+                  {lack > 0 && model === "ready" ? `Kurang ${formatRupiah(lack)}` : action}
+                  {!owned && lack <= 0 && model === "ready" && <span className="pl-2 opacity-70">{formatRupiah(cost)}</span>}
+                </span>
+              </button>
             );
           })}
-        </section>
+        </div>
+        <p className="min-h-9 pt-2 text-[13px] leading-tight text-white/60" aria-live="polite">{message || "Dekati kendaraan yang diparkir untuk naik."}</p>
+        <div className="rows">
+          <button type="button" autoFocus className="row" onClick={onBack}><Icon name="back" />Kembali</button>
+        </div>
       </div>
-      <p className="mt-3 text-sm text-white/80" aria-live="polite">{message || "Dekati kendaraan yang diparkir untuk naik."}</p>
     </div>
   );
 }

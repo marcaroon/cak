@@ -33,6 +33,7 @@ import { NEUTRAL_INPUT, type DriverInput } from "../vehicle/driverInput";
 import { SafeSpot } from "../vehicle/SafeSpot";
 import { Garage, type Ride } from "../vehicle/Garage";
 import type { VehicleSim, Pose } from "../vehicle/VehicleSim";
+import type { Showroom } from "../view/Showroom";
 import type { ChunkStreamer } from "../world/ChunkStreamer";
 import { distanceToBoundary } from "./boundary";
 import { WALL_GROUPS } from "./collisionGroups";
@@ -110,6 +111,8 @@ export class GameSession {
   readonly viewer: Viewer = { x: 0, y: 0, z: 0, yaw: 0, view: 0 };
   /** Arah warga yang baru disapa; penampil membalas lambaian lalu mengosongkannya. */
   greeting: number | null = null;
+  /** Kamera menu Karakter dan Garasi; dipasang oleh penampil. */
+  showroom: Showroom | null = null;
   /** Kanvas permainan, untuk mengunci kursor saat berjalan kaki. */
   surface: HTMLElement | null = null;
   readonly route: RouteData;
@@ -417,7 +420,7 @@ export class GameSession {
   /** Tombol F: turun atau naik mobil. */
   private enterOrLeave(): void {
     if (this.trial) {
-      notify("Selama Kejar Waktu, tetap di mobil dulu");
+      notify("Selama Kejar Waktu, tetap di mobil dulu", "warn");
       return;
     }
     if (this.player.driving) {
@@ -472,7 +475,7 @@ export class GameSession {
   private toggleWork(): void {
     const { jobs } = this;
     if (!jobs) {
-      notify("Pesanan hanya ada di Jelajah Bebas");
+      notify("Pesanan hanya ada di Jelajah Bebas", "warn");
       return;
     }
     if (!jobs.on) {
