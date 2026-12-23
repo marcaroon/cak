@@ -74,7 +74,12 @@ if (uNight > 0.002) {
   float under = 1.0 - smoothstep(4.0, 9.5, cityP.y);
   float low = 1.0 - smoothstep(0.8, 2.3, cityP.y);
   vec3 lampLight = pool.rgb * under * (0.56 + 0.44 * cityUp) + vec3(1.0, 0.93, 0.8) * pool.a * low * (0.8 - 0.25 * cityUp);
+  #ifdef LAMBERT
   reflectedLight.directDiffuse += lampLight * diffuseColor.rgb;
+  #else
+  // Lampu jalan datang dari atas: sisi tegak bodi mengilap lebih banyak memantul daripada berpendar.
+  reflectedLight.directDiffuse += lampLight * material.diffuseContribution * (material.metalness > 0.2 ? 0.62 : 1.0);
+  #endif
 }
 `;
 

@@ -63,6 +63,8 @@ if (closeUp > 0.01) {
   texel.rgb *= 1.0 + ((fine.b - 0.5) * 0.22 + grit * 0.36 * (1.0 - smoothstep(3.0, 14.0, eyeFar))) * closeUp;
 }
 diffuseColor.rgb = texel.rgb * vTint * mix(0.74, 1.2, macro);
+// Ubin dan tanah pucat memantul berlebihan di bawah matahari tegak; aspal dan marka tetap.
+if (vLayer == ${SURFACE.sidewalk}.0 || vLayer == ${SURFACE.paving}.0 || vLayer == ${SURFACE.yard}.0 || vLayer == ${SURFACE.ground}.0 || vLayer == ${SURFACE.concrete}.0) diffuseColor.rgb *= vec3(0.74, 0.725, 0.7);
 if (vLayer == ${SURFACE.asphalt}.0) {
   // Tambalan galian dan tutup lubang got, disebar acak tanpa pengulangan ubin.
   vec2 plot = floor(vSurfacePos.xz / 13.0);
@@ -89,7 +91,7 @@ if (vLayer == ${SURFACE.asphalt}.0) {
 } else if (vLayer == ${SURFACE.ground}.0) {
   // Halaman kota: tanah padat, bekas lantai semen, dan rumput liar di sela-selanya.
   float ragged = (mid.b - 0.5) * 0.16;
-  vec3 slab = texture(uLayers, vec3(vSurfacePos.xz / 4.0, ${SURFACE.concrete}.0)).rgb * mix(0.62, 0.95, mid.g);
+  vec3 slab = texture(uLayers, vec3(vSurfacePos.xz / 4.0, ${SURFACE.concrete}.0)).rgb * mix(0.46, 0.7, mid.g);
   float paved = smoothstep(0.47, 0.5, wide.b * 0.35 + wide.r * 0.65 + ragged);
   diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.8, 0.74, 0.66), slab, paved);
   vec3 weed = texture(uLayers, vec3(vSurfacePos.xz / 3.0, ${SURFACE.grass}.0)).rgb * mix(0.45, 0.8, mid.r);
