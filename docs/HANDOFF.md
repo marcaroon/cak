@@ -106,7 +106,7 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 ## Langkah berikutnya
 
 1. **Codex: C0 dan C1**, kegunaan uang narik.
-2. **Claude: K2**, gerak orang, setelah pemilik menyetujui penggabungan K1.
+2. **Claude: K2**, gerak orang. K1 sudah digabung ke `master`.
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
 
 Urutan lengkap ada di `docs/PEMBAGIAN-TUGAS.md`, dan alasannya di `docs/ROADMAP.md`.

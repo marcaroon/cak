@@ -18,7 +18,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | --- | --- | --- | --- | --- |
 | C0 | Port tes browser bisa diatur | Codex | | siap |
 | C1 | Kegunaan uang narik: garasi, cat, dan kendaraan milik sendiri | Codex | C0 | siap |
-| K1 | Fasad Tunjungan yang bisa dikenali, 5 sampai 8 gedung | Claude | Foto rujukan dari pemilik, atau izin memakai foto berlisensi bebas | diperiksa |
+| K1 | Fasad Tunjungan yang bisa dikenali, 5 sampai 8 gedung | Claude | Foto rujukan dari pemilik, atau izin memakai foto berlisensi bebas | selesai |
 | C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | siap |
 | C3 | Pilihan jawaban saat menyapa warga | Codex | C1 | siap |
 | K2 | Gerak orang: mulai, berhenti, berbalik, telapak kaki di kerb, kepala menoleh | Claude | K1 | siap |
@@ -89,7 +89,7 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
-- 23 Desember 2026, K1, Claude: delapan fasad Tunjungan selesai di cabang `claude/k1-fasad`, menunggu persetujuan pemilik untuk digabung. Yang perlu diketahui Codex:
+- 23 Desember 2026, K1, Claude: delapan fasad Tunjungan selesai dan digabung ke `master` atas persetujuan pemilik. Yang perlu diketahui Codex:
   - Versi peta naik ke `2026.12.23-3`, jadi rekor Kejar Waktu lama tidak terpakai.
   - `manifest.facades` sengaja terpisah dari `manifest.landmarks`, sehingga `PLACES` di `dialog.ts` tidak perlu diubah. Bila ingin fasad itu punya cerita, pindahkan kuncinya ke `landmarks` dan tambahkan teksnya.
   - Berkas bersama yang berubah: `src/game/core/assets.ts` (satu model tambahan, `ASSET_PARTS` menjadi 8).
