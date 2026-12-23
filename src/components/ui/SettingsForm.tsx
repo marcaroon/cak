@@ -83,6 +83,7 @@ export function SettingsForm() {
         <span className="w-10 text-right tabular-nums">{Math.round(s.volume * 100)}</span>
       </div>
       <Toggle label="Bisukan suara" checked={s.muted} onChange={(muted) => s.set({ muted })} />
+      <Toggle label="Layar bersih" hint="Sembunyikan minimap, kecepatan, jam, nama jalan, petunjuk dan FPS. Peta besar dan kontrol sentuh tetap tersedia." checked={s.cleanScreen} onChange={(cleanScreen) => s.set({ cleanScreen })} />
       <Toggle label="Panduan GPS" hint="Garis rute di jalan dan peta saat Kejar Waktu atau narik." checked={s.gps} onChange={(gps) => s.set({ gps })} />
       <Toggle label="Bayangan rekor" hint="Mobil transparan dari waktu terbaikmu." checked={s.ghost} onChange={(ghost) => s.set({ ghost })} />
       <Toggle label="Tampilkan FPS" checked={s.showFps} onChange={(showFps) => s.set({ showFps })} />

@@ -19,7 +19,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | C0 | Port tes browser bisa diatur | Codex | | selesai |
 | C1 | Kegunaan uang narik: garasi, cat, dan kendaraan milik sendiri | Codex | C0 | selesai |
 | K1 | Fasad Tunjungan yang bisa dikenali, 5 sampai 8 gedung | Claude | Foto rujukan dari pemilik, atau izin memakai foto berlisensi bebas | selesai |
-| C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | dikerjakan |
+| C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | diperiksa |
 | C3 | Pilihan jawaban saat menyapa warga | Codex | C1 | dikerjakan |
 | K2 | Gerak orang: mulai, berhenti, berbalik, telapak kaki di kerb, kepala menoleh | Claude | K1 | selesai |
 | K3 | Warga punya kegiatan: duduk, menunggu, mengobrol, memotret | Claude | K2 | siap |

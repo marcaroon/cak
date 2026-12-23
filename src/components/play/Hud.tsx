@@ -32,9 +32,14 @@ function Clock({ touch }: { touch: boolean }) {
   );
 }
 
-function TrialPanel() {
+function TrialPanel({ compact }: { compact: boolean }) {
   const trial = useGame((s) => s.trial);
   if (!trial) return null;
+  if (compact) return (
+    <div className="hud-text absolute top-4 left-[max(16px,env(safe-area-inset-left))] text-xs tabular-nums" data-testid="trial-hud">
+      <span data-testid="timer">{formatTime(trial.time)}</span> · Checkpoint {Math.min(trial.checkpoint + 1, trial.total)}/{trial.total}
+    </div>
+  );
   return (
     <div className="hud-text absolute top-4 left-1/2 -translate-x-1/2 text-center" data-testid="trial-hud">
       <div className="text-4xl leading-none font-extrabold tabular-nums" data-testid="timer">{formatTime(trial.time)}</div>
@@ -86,12 +91,12 @@ function JobLines({ touch }: { touch: boolean }) {
 
 const TONE = { info: "rgb(255 255 255 / 0.92)", good: "#8df2bf", warn: "#ffd27a" };
 
-function Messages() {
+function Messages({ alertsOnly }: { alertsOnly: boolean }) {
   const alert = useGame((s) => s.alert);
   const notice = useBrief(useGame((s) => s.notice), 2600);
-  const text = alert ?? notice?.text;
+  const text = alert ?? (alertsOnly ? null : notice?.text);
   return (
-    <div className="absolute top-20 left-1/2 w-max max-w-[90vw] -translate-x-1/2" role="status" aria-live="polite">
+    <div className={alertsOnly ? "absolute top-14 left-4 max-w-[60vw]" : "absolute top-20 left-1/2 w-max max-w-[90vw] -translate-x-1/2"} role="status" aria-live="polite">
       {text && <p className="hud-text text-sm font-medium" style={{ color: TONE[alert ? "warn" : (notice?.tone ?? "info")] }} data-testid="message">{text}</p>}
     </div>
   );
@@ -172,6 +177,7 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
   const onFoot = useGame((s) => s.onFoot);
   const fps = useGame((s) => s.fps);
   const free = useGame((s) => s.mode === "free");
+  const clean = useSettings((s) => s.cleanScreen);
   const showFps = useSettings((s) => s.showFps);
   const [go, setGo] = useState(false);
 
@@ -187,25 +193,25 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
   return (
     <div className="pointer-events-none absolute inset-0 z-10 select-none" data-testid="hud">
       <div className={`absolute flex gap-4 ${touch ? "top-3 left-[max(12px,env(safe-area-inset-left))] origin-top-left scale-75" : "bottom-6 left-6 items-end"}`}>
-        <Clock touch={touch} />
-        <Minimap session={session} base={base} />
+        {!clean && <Clock touch={touch} />}
+        {!clean && <Minimap session={session} base={base} />}
         <div className="flex flex-col justify-end gap-2">
           <JobLines touch={touch} />
-          {!onFoot && <Speed />}
+          {!clean && !onFoot && <Speed />}
         </div>
       </div>
-      {street && (
+      {!clean && street && (
         <p key={street} className={`hud-text glimpse absolute font-semibold whitespace-nowrap ${touch ? "bottom-3 left-1/2 -translate-x-1/2 text-sm" : "right-7 bottom-6 text-base"}`} data-testid="street">{street}</p>
       )}
-      <TrialPanel />
-      <Messages />
+      <TrialPanel compact={clean} />
+      <Messages alertsOnly={clean} />
       <Subtitle touch={touch} />
-      <Prompts session={session} touch={touch} />
-      {!touch && <Coach />}
+      {(touch || !clean) && <Prompts session={session} touch={touch} />}
+      {!touch && !clean && <Coach />}
       {phase === "countdown" && countdown > 0 && (
-        <div className="hud-text absolute inset-0 grid place-items-center pb-[18vh] text-[8rem] font-extrabold" data-testid="countdown" aria-live="assertive">{countdown}</div>
+        <div className={clean ? "hud-text absolute top-9 left-4 text-lg font-bold" : "hud-text absolute inset-0 grid place-items-center pb-[18vh] text-[8rem] font-extrabold"} data-testid="countdown" aria-live="assertive">{countdown}</div>
       )}
-      {go && <div className="hud-text absolute inset-0 grid place-items-center pb-[18vh] text-7xl font-extrabold text-amber">Jalan!</div>}
+      {go && <div className={clean ? "hud-text absolute top-9 left-4 text-lg font-bold text-amber" : "hud-text absolute inset-0 grid place-items-center pb-[18vh] text-7xl font-extrabold text-amber"}>Jalan!</div>}
       {touch && (
         <div className="absolute top-3 right-[max(16px,env(safe-area-inset-right))] flex gap-2">
           <ActionButton icon="camera" label="Ganti jarak kamera" onClick={() => session.act("camera")} />
@@ -214,7 +220,7 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
           <ActionButton icon="pause" label="Jeda" onClick={() => session.act("pause")} />
         </div>
       )}
-      {showFps && fps && (
+      {!clean && showFps && fps && (
         <div className={`absolute rounded bg-black/50 px-2 pt-1 text-sm tabular-nums ${touch ? "top-3 left-1/2 -translate-x-1/2" : "top-4 left-4"}`} data-testid="fps">
           {Math.round(fps.median)} FPS median · P95 {fps.p95.toFixed(1).replace(".", ",")} ms
         </div>

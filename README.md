@@ -47,6 +47,10 @@ Petunjuk tombol tampil di layar pemuatan dan beberapa detik di awal, lalu hilang
 
 Di layar sentuh, tombol setir ada di kiri dan pedal di kanan. Saat jalan kaki, tongkat ada di kiri dan kamera diputar dengan menggeser layar. Ponsel harus dalam posisi mendatar.
 
+## Layar bersih
+
+Aktifkan **Layar bersih** di Pengaturan dari halaman awal atau menu jeda. Minimap, kecepatan, jam, cuaca, nama jalan, petunjuk keyboard, notifikasi biasa, dan FPS disembunyikan. Peta besar (M), kontrol sentuh, peringatan, percakapan, pesanan, dan waktu lomba tetap tersedia. Pengaturan ini tersimpan di browser. Panduan GPS di jalan bisa dimatikan terpisah.
+
 ## Garasi
 
 Buka **Jeda** lalu **Garasi** di Jelajah Bebas. Gunakan Tab dan Enter, atau ketuk pilihan di layar. Saldo berasal dari semua penghasilan narik, termasuk tip dan pesanan lama, dikurangi belanja. Uang hanya berlaku di dalam game.

@@ -120,7 +120,7 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 
 ## Langkah berikutnya
 
-1. **Codex:** C2 dan C3, sedang dikerjakan. Sesudah itu C6, yang sudah bisa dimulai karena K2 selesai.
+1. **Codex:** C2 dalam pemeriksaan akhir. Lanjutkan C3 di `codex/c2-layar-c3-dialog`.
 2. **Claude:** meninjau C2 dan C3 terhadap syarat selesai, lalu K3 (warga punya kegiatan).
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
 

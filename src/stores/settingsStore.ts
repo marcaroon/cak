@@ -16,6 +16,7 @@ export interface Settings {
   ghost: boolean;
   camera: CameraDistance;
   showFps: boolean;
+  cleanScreen: boolean;
   time: TimeChoice;
   weather: WeatherChoice;
 }
@@ -24,14 +25,14 @@ interface SettingsStore extends Settings {
   set(patch: Partial<Settings>): void;
 }
 
-export const DEFAULT_SETTINGS: Settings = { quality: "medium", volume: 0.7, muted: false, gps: true, ghost: true, camera: 1, showFps: false, time: "live", weather: "live" };
+export const DEFAULT_SETTINGS: Settings = { quality: "medium", volume: 0.7, muted: false, gps: true, ghost: true, camera: 1, showFps: false, cleanScreen: false, time: "live", weather: "live" };
 
 export const useSettings = create<SettingsStore>()(
   persist((set) => ({ ...DEFAULT_SETTINGS, set: (patch) => set(patch) }), {
     name: "surabaya-drive:settings",
     version: 1,
     storage: createJSONStorage(() => localStorage),
-    partialize: ({ quality, volume, muted, gps, ghost, camera, showFps, time, weather }) => ({ quality, volume, muted, gps, ghost, camera, showFps, time, weather }),
+    partialize: ({ quality, volume, muted, gps, ghost, camera, showFps, cleanScreen, time, weather }) => ({ quality, volume, muted, gps, ghost, camera, showFps, cleanScreen, time, weather }),
     // Server tidak punya localStorage; pemuatan dilakukan setelah hidrasi.
     skipHydration: true,
   }),

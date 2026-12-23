@@ -39,6 +39,7 @@ function PlayAttempt({ mode, onRetry }: { mode: GameMode; onRetry: () => void })
   const mapOpen = useGame((s) => s.mapOpen);
   const weatherSource = useGame((s) => s.weatherSource);
   const touch = useTouch();
+  const cleanScreen = useSettings((s) => s.cleanScreen);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,9 +121,11 @@ function PlayAttempt({ mode, onRetry }: { mode: GameMode; onRetry: () => void })
           {phase === "finished" && <FinishPanel session={session} />}
           {touch && <RotateHint />}
           {/* Tampil beberapa detik di awal dan setiap jeda; selalu ada di peta besar dan halaman kredit. */}
-          <a key={phase} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className={`hud-text absolute bottom-1 left-6 z-10 text-[11px] text-white/80 hover:underline ${phase === "driving" ? "glimpse" : ""}`}>
-            © OpenStreetMap contributors{weatherSource && ` · Cuaca: ${weatherSource}`}
-          </a>
+          {(!cleanScreen || phase === "paused" || phase === "finished") && (
+            <a key={phase} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className={`hud-text absolute bottom-1 left-6 z-10 text-[11px] text-white/80 hover:underline ${phase === "driving" ? "glimpse" : ""}`}>
+              © OpenStreetMap contributors{weatherSource && ` · Cuaca: ${weatherSource}`}
+            </a>
+          )}
         </>
       )}
       {phase === "loading" && <LoadingScreen touch={touch} />}
