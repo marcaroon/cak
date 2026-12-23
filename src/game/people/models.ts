@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { readGait, type Gait } from "./gait";
 import { MotionLibrary, type MotionSet, type Sex } from "./motion";
 
 const BASE = "/models/people";
@@ -11,6 +12,7 @@ export const CITIZENS: readonly { id: string; sex: Sex }[] = [
 export interface PersonModel {
   scene: THREE.Group;
   motions: MotionSet;
+  gait: Gait;
 }
 
 async function retry<T>(what: string, load: () => Promise<T>): Promise<T> {
@@ -61,7 +63,8 @@ export function loadPerson(id: string, sex: Sex, library: MotionLibrary, bump = 
     });
     const joint = (name: string) => scene.getObjectByName(name)!;
     const legs = joint("LCalf").position.length() + joint("LFoot").position.length();
-    return { scene, motions: library.for(sex, legs) };
+    const motions = library.for(sex, legs);
+    return { scene, motions, gait: readGait(scene, motions) };
   });
 }
 

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { Footing, type Ground, type Stance } from "./Footing";
 import type { PersonModel } from "./models";
 import type { Motion, MotionName } from "./motion";
 
@@ -7,6 +8,19 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const FADE = 5;
 /** Fase klip lari saat kedua kaki lepas dari tanah; dipakai waktu melompat. */
 const AIR_PHASE = 0.33;
+/** Mulai dan berhenti melangkah pada laju ini, m/detik; selisihnya mencegah bolak-balik. */
+const STRIDE = { on: 0.42, off: 0.34 };
+/** Batas leher: menoleh, menunduk, dan mendongak, radian. Di luar `turn` orang tidak menoleh ke belakang. */
+const NECK = { yaw: 1.2, down: 0.5, up: 0.45, turn: 2.1 };
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Yang diketahui game tentang orang ini; tanpa ini rangka hanya memutar klip. */
+export interface Footed {
+  ground: Ground;
+  /** Sisa putaran badan menuju arah tujuan, radian. */
+  turn: number;
+}
 
 type Base = "breathe" | "walk" | "run" | "sit";
 
@@ -16,6 +30,8 @@ export class PersonRig {
   /** 0 berdiri, 1 duduk. */
   seated = 0;
   airborne = false;
+  /** Titik dunia yang dilihat; null memandang ke depan. */
+  gaze: { x: number; y: number; z: number } | null = null;
   private readonly mixer: THREE.AnimationMixer;
   private readonly actions = new Map<MotionName, { action: THREE.AnimationAction; motion: Motion }>();
   private readonly bones = new Map<string, THREE.Object3D>();
@@ -23,6 +39,22 @@ export class PersonRig {
   private phase = Math.random();
   private rest = Math.random() * 3;
   private air = 0;
+  private moving = 0;
+  private striding = false;
+  private grip = 0;
+  private lastSpeed = 0;
+  private lastYaw: number | null = null;
+  private spin = 0;
+  private lean = 0;
+  private bank = 0;
+  private readonly head = { yaw: 0, pitch: 0, yawRate: 0, pitchRate: 0 };
+  private readonly footing: Footing;
+  private readonly stance: Stance = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, spin: 0, turn: 0, striding: false, phase: 0, running: false, lean: 0, bank: 0, ground: () => 0 };
+  private readonly at = new THREE.Vector3();
+  private readonly axis = new THREE.Vector3();
+  private readonly delta = new THREE.Quaternion();
+  private readonly nod = new THREE.Quaternion();
+  private readonly above = new THREE.Quaternion();
   private gesture: { name: MotionName; time: number; until: number; weight: number } | null = null;
 
   constructor(readonly model: PersonModel) {
@@ -43,6 +75,7 @@ export class PersonRig {
       action.play();
       this.actions.set(name, { action, motion });
     }
+    this.footing = new Footing(this.root, body, (name) => this.bone(name), model.gait);
   }
 
   set shadow(on: boolean) {
@@ -77,12 +110,93 @@ export class PersonRig {
     if (time !== undefined) entry.action.time = time;
   }
 
+  /**
+   * Letakkan orangnya, lalu gerakkan. `footed` diisi untuk orang yang dekat:
+   * telapaknya dijaga di tanah dan kepalanya mengikuti `gaze`.
+   */
+  move(dt: number, speed: number, at: { x: number; y: number; z: number; yaw: number }, footed: Footed | null): void {
+    this.root.position.set(at.x, at.y, at.z);
+    this.root.rotation.set(0, at.yaw, 0);
+    this.sense(dt, speed, at.yaw);
+    const wasStriding = this.striding;
+    this.striding = speed > (this.striding ? STRIDE.off : STRIDE.on);
+    if (footed && this.striding && !wasStriding && this.moving < 0.3) this.phase = this.model.gait.start[this.footing.support(at)];
+    this.update(dt, speed);
+    const planted = footed !== null && this.seated < 0.02 && !this.airborne;
+    this.grip = clamp01(this.grip + (planted ? dt * 9 : -dt * 9));
+    if (!footed || this.grip <= 0) {
+      this.footing.release();
+      if (!footed) this.grip = 0;
+    } else {
+      const { stance: s } = this;
+      Object.assign(s, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed, spin: this.spin, turn: footed.turn, striding: this.striding, phase: this.phase, running: this.hurry > 0.5, lean: this.lean, bank: this.bank, ground: footed.ground });
+      this.footing.apply(dt, s, this.grip);
+    }
+    if (footed) this.look(dt, at.yaw, footed.turn);
+  }
+
+  /** Percepatan dan putaran badan, dihaluskan, untuk condong seperti orang sungguhan. */
+  private sense(dt: number, speed: number, yaw: number): void {
+    if (dt <= 0) return;
+    const k = 1 - Math.exp(-18 * dt);
+    const spin = this.lastYaw === null ? 0 : wrap(yaw - this.lastYaw) / dt;
+    this.lastYaw = yaw;
+    this.spin += (Math.min(12, Math.max(-12, spin)) - this.spin) * k;
+    const push = (speed - this.lastSpeed) / dt;
+    this.lastSpeed = speed;
+    const slow = 1 - Math.exp(-9 * dt);
+    this.lean += (Math.min(0.1, Math.max(-0.12, push * 0.014)) - this.lean) * slow;
+    this.bank += (Math.min(0.13, Math.max(-0.13, -speed * this.spin * 0.011)) - this.bank) * slow;
+  }
+
+  /** Kepala, leher, dan sedikit punggung menoleh ke `gaze`, atau mendahului badan yang berputar. */
+  private look(dt: number, facing: number, turn: number): void {
+    const { head, gaze } = this;
+    let yaw = 0;
+    let pitch = 0;
+    if (gaze) {
+      this.at.setFromMatrixPosition(this.bone("Head").matrixWorld);
+      const dx = gaze.x - this.at.x;
+      const dz = gaze.z - this.at.z;
+      const side = wrap(Math.atan2(dx, dz) - facing);
+      if (Math.abs(side) < NECK.turn) {
+        yaw = Math.min(NECK.yaw, Math.max(-NECK.yaw, side));
+        pitch = Math.min(NECK.up, Math.max(-NECK.down, Math.atan2(gaze.y - this.at.y - 0.09, Math.hypot(dx, dz))));
+      }
+    } else if (Math.abs(turn) > 0.15) yaw = Math.min(0.8, Math.max(-0.8, turn * 0.55));
+    // Pegas teredam kritis: mulai dan berhenti menoleh tanpa sentakan.
+    for (const [angle, rate, goal] of [["yaw", "yawRate", yaw], ["pitch", "pitchRate", pitch]] as const) {
+      const w = 9;
+      const e = Math.exp(-w * dt);
+      const gap = head[angle] - goal;
+      const mix = (head[rate] + w * gap) * dt;
+      head[rate] = (head[rate] - w * mix) * e;
+      head[angle] = goal + (gap + mix) * e;
+    }
+    // Isyarat menengok punya gerak kepala sendiri.
+    const free = 1 - (this.gesture?.name === "look" ? this.gesture.weight : 0);
+    if (Math.abs(head.yaw) + Math.abs(head.pitch) < 0.005 || free <= 0) return;
+    for (const [name, share, tilt] of [["Spine2", 0.16, 0], ["Neck", 0.34, 0.4], ["Head", 0.5, 0.6]] as const) {
+      const bone = this.bone(name);
+      const toward = facing + head.yaw;
+      this.delta.setFromAxisAngle(UP, head.yaw * share * free);
+      this.delta.premultiply(this.nod.setFromAxisAngle(this.axis.set(Math.cos(toward), 0, -Math.sin(toward)), -head.pitch * tilt * free));
+      // Putaran dalam ruang dunia dipindahkan ke ruang induk tulang.
+      bone.parent!.getWorldQuaternion(this.above);
+      bone.quaternion.premultiply(this.above.clone().invert().multiply(this.delta).multiply(this.above));
+    }
+    this.bone("Spine2").updateMatrixWorld(true);
+  }
+
+  private hurry = 0;
+
   update(dt: number, speed: number): void {
     const walk = this.actions.get("walk")!.motion;
     const run = this.actions.get("run")!.motion;
     const breathe = this.actions.get("breathe")!.motion;
-    const hurry = clamp01((speed - walk.speed * 1.35) / (run.speed - walk.speed * 1.35));
-    const moving = clamp01(speed / 0.55);
+    const hurry = (this.hurry += (clamp01((speed - walk.speed * 1.35) / (run.speed - walk.speed * 1.35)) - this.hurry) * (1 - Math.exp(-14 * dt)));
+    // Lengan dan pinggul menyusul kaki, tidak berhenti dalam satu frame.
+    const moving = (this.moving += (clamp01(speed / 0.55) - this.moving) * (1 - Math.exp(-10 * dt)));
     const stride = walk.speed * walk.seconds * (1 - hurry) + run.speed * run.seconds * hurry;
     this.phase = (this.phase + (dt * speed) / stride) % 1;
     this.rest = (this.rest + dt) % breathe.seconds;

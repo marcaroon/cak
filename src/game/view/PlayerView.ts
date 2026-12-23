@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { GameSession } from "../core/GameSession";
 import { reach } from "../people/limbIk";
 import type { PersonModel } from "../people/models";
-import { PersonRig } from "../people/PersonRig";
+import { PersonRig, type Footed } from "../people/PersonRig";
 import type { CarModel } from "./CarModel";
 
 /** Tinggi panggul di klip duduk, dari telapak kaki. */
@@ -22,8 +22,12 @@ export class PlayerView {
   private readonly pole = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private worn: THREE.Object3D | null = null;
+  private above = 0;
+  private readonly footed: Footed;
+  private readonly eyes = { x: 0, y: 0, z: 0 };
 
-  constructor(model: PersonModel) {
+  constructor(model: PersonModel, session: GameSession) {
+    this.footed = { ground: (x, z) => session.player.ground(x, z, this.above), turn: 0 };
     this.rig = new PersonRig(model);
     this.rig.shadow = true;
   }
@@ -48,10 +52,11 @@ export class PlayerView {
     }
     rig.seated = seated;
     rig.airborne = player.mode === "foot" && player.walker.airborne;
-    rig.update(dt, player.stride);
-
-    rig.root.position.set(pose.x, pose.y, pose.z);
-    rig.root.quaternion.setFromAxisAngle(this.up, pose.yaw);
+    this.footed.turn = player.walker.turn;
+    this.above = pose.y + 0.6;
+    rig.gaze = player.mode === "foot" ? this.sight(session) : null;
+    // Selama turun, naik, dan duduk, badan dipandu klip dan kursi.
+    rig.move(dt, player.stride, pose, player.walking ? this.footed : null);
     if (seated > 0) {
       // Kursi ikut miring bersama bodi; berdiri selalu tegak.
       const { seat } = car.spec;
@@ -66,6 +71,17 @@ export class PlayerView {
     rig.root.updateMatrixWorld(true);
     if (seated > 0.02) this.hold(car, seated);
     this.wear(seated > 0.6 ? car.helmet : null);
+  }
+
+  /** Pemain memandang warga yang bisa disapa; saat diam ia mengikuti arah kamera. */
+  private sight(session: GameSession): { x: number; y: number; z: number } | null {
+    const { pose, stride } = session.player;
+    const { eyes } = this;
+    const near = session.people.companion(pose.x, pose.z, pose.yaw);
+    if (near) return Object.assign(eyes, { x: near.x, y: near.y + 1.58, z: near.z });
+    if (stride > 0.3) return null;
+    const { view } = session.viewer;
+    return Object.assign(eyes, { x: pose.x + Math.sin(view) * 12, y: pose.y + 1.6, z: pose.z + Math.cos(view) * 12 });
   }
 
   /** Helm hanya dipakai selama duduk di motor. */

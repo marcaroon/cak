@@ -270,7 +270,7 @@ export class OnFoot {
 
   /** Laju kaki untuk animasi. */
   get stride(): number {
-    return this.walking ? this.walker.speed : 0;
+    return this.walking ? this.walker.pace : 0;
   }
 
   dispose(): void {

@@ -842,7 +842,7 @@ export class GameSession {
     this.garage.afterStep();
     this.traffic?.afterStep(FIXED_DT);
     player.afterStep();
-    if (player.walking && player.walker.grounded) this.stepped += player.walker.speed * FIXED_DT;
+    if (player.walking && player.walker.grounded) this.stepped += player.stride * FIXED_DT;
     this.impact = Math.max(this.impact, this.car.impact);
     if (phase === "driving") this.stepJobs();
     if (phase === "countdown") this.stepCountdown();
@@ -1001,7 +1001,7 @@ export class GameSession {
   private horn(): void {
     if (!this.player.driving) return;
     this.audio.horn(this.car.spec.kind);
-    for (const c of this.people.list) if (!c.gesture && c.state !== "guest" && Math.hypot(c.x - this.pose.x, c.z - this.pose.z) < 18) c.gesture = "look";
+    this.people.notice(this.pose.x, this.pose.y + 1, this.pose.z, 18);
   }
 
   /** Kirim angka HUD ke React. Dibatasi sepuluh kali per detik. */

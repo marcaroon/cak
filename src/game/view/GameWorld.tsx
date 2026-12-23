@@ -108,7 +108,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const skids = new SkidMarks();
     const route = new RouteView(session);
     const blob = createBlobShadow();
-    const player = new PlayerView(assets.player);
+    const player = new PlayerView(assets.player, session);
     const crowd = new CrowdView(session, assets.motions);
     const jobs = new JobView(session, crowd);
     city.apply(jobs.props);

@@ -1,5 +1,6 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
 import { FEET_RAY_GROUPS, PERSON_GROUPS } from "../core/collisionGroups";
+import { swivel } from "./swivel";
 
 export interface WalkInput {
   /** Arah layar: x kanan, y maju. Panjang 0 sampai 1. */
@@ -19,6 +20,12 @@ export interface FootPose {
 export const WALK = { walk: 1.65, run: 4.3, jump: 3.5, gravity: 11, radius: 0.27, height: 1.76 } as const;
 const HALF = WALK.height / 2 - WALK.radius;
 const SKIN = 0.02;
+/** Terangkat kurang dari ini berarti geseran hitungan, bukan pijakan sungguhan. */
+const DRIFT = 0.045;
+/** Percepatan kaki, m/detik²: berlari boleh lebih kasar daripada berjalan. */
+const PUSH = { walk: 6, run: 9, brake: 6.5, brakeRun: 10 };
+/** Putaran badan: laju tertinggi (rad/detik) dan percepatannya. */
+const TURN = { still: 7.5, moving: 5.6, face: 4.2, push: 55 };
 
 export const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const approach = (v: number, to: number, step: number) => (v < to ? Math.min(to, v + step) : Math.max(to, v - step));
@@ -28,9 +35,14 @@ export class Walker {
   readonly previous: FootPose = { x: 0, y: 0, z: 0, yaw: 0 };
   readonly current: FootPose = { x: 0, y: 0, z: 0, yaw: 0 };
   speed = 0;
+  /** Laju yang benar-benar terjadi, dihaluskan; nol saat mendorong tembok. Dipakai langkah kaki. */
+  pace = 0;
   vx = 0;
   vz = 0;
   grounded = true;
+  /** Laju putar badan dan sisa putaran menuju arah tujuan. */
+  spin = 0;
+  turn = 0;
   private vy = 0;
   private jumpHeld = false;
   private wanted: number | null = null;
@@ -63,7 +75,7 @@ export class Walker {
   place(x: number, y: number, z: number, yaw: number): void {
     Object.assign(this.current, { x, y, z, yaw });
     Object.assign(this.previous, this.current);
-    this.speed = this.vx = this.vz = this.vy = 0;
+    this.speed = this.pace = this.vx = this.vz = this.vy = this.spin = this.turn = 0;
     this.grounded = true;
     this.airTime = 0;
     this.wanted = null;
@@ -79,17 +91,23 @@ export class Walker {
   beforeStep(dt: number, input: WalkInput, heading: number): void {
     const size = Math.min(1, Math.hypot(input.x, input.y));
     const top = size > 0.05 ? (input.run ? WALK.run : WALK.walk) * Math.max(0.45, size) : 0;
+    this.previous.yaw = this.current.yaw;
+    const rushed = this.speed > WALK.walk + 0.3;
     if (top > 0) {
       this.wanted = null;
       const wish = heading - Math.atan2(input.x, input.y);
       const turn = wrapAngle(wish - this.current.yaw);
-      // Berbalik di tempat lebih dulu, seperti orang sungguhan, lalu melangkah.
-      const rate = this.speed < 0.8 ? 11 : 8.5;
-      this.current.yaw = wrapAngle(this.current.yaw + turn * (1 - Math.exp(-rate * dt)));
-      this.speed = approach(this.speed, top * Math.max(0.15, Math.cos(turn)), (this.grounded ? 11 : 3) * dt);
+      const sharp = Math.abs(turn);
+      // Berbalik arah saat berlari: menapak dan mengerem dulu, baru berputar.
+      const plant = this.speed > 2 && sharp > 2 ? 0.3 : 1;
+      this.rotate(dt, turn, (this.speed < 0.8 ? TURN.still : TURN.moving) * plant);
+      // Dari diam, badan berputar di tempat sampai kira-kira menghadap tujuan.
+      const goal = sharp > 1.1 && this.speed < 0.7 ? 0 : top * Math.max(0.15, Math.cos(turn));
+      const push = goal > this.speed ? (input.run ? PUSH.run : PUSH.walk) : rushed ? PUSH.brakeRun : PUSH.brake;
+      this.speed = approach(this.speed, goal, (this.grounded ? push : 3) * dt);
     } else {
-      this.speed = approach(this.speed, 0, (this.grounded ? 14 : 2) * dt);
-      if (this.wanted !== null) this.current.yaw = wrapAngle(this.current.yaw + wrapAngle(this.wanted - this.current.yaw) * (1 - Math.exp(-6 * dt)));
+      this.speed = approach(this.speed, 0, (this.grounded ? (rushed ? PUSH.brakeRun : PUSH.brake) : 2) * dt);
+      this.rotate(dt, this.wanted === null ? 0 : wrapAngle(this.wanted - this.current.yaw), TURN.face);
     }
 
     if (input.jump && !this.jumpHeld && this.grounded) {
@@ -108,10 +126,14 @@ export class Walker {
     const p = this.body.translation();
     const next = { x: p.x + m.x, y: p.y + m.y, z: p.z + m.z };
     // Lantai kota berukuran kilometer sehingga geseran kapsul bisa meleset beberapa milimeter
-    // tiap langkah dan menumpuk; sinar ke bawah menjaga telapak tetap di permukaan.
+    // tiap langkah, menumpuk, lalu tersangkut; sinar ke bawah menjaga telapak tetap di permukaan.
     this.ray.origin = { x: next.x, y: next.y, z: next.z };
     const hit = this.world.castRay(this.ray, WALK.height, true, undefined, FEET_RAY_GROUPS);
-    if (hit) next.y = Math.max(next.y, next.y - hit.timeOfImpact + WALK.height / 2 + SKIN);
+    if (hit) {
+      const gap = hit.timeOfImpact - WALK.height / 2 - SKIN;
+      // Di tepi trotoar kapsul memang lebih tinggi daripada tanah di tengahnya; itu dibiarkan.
+      if (gap < 0 || (gap < DRIFT && this.vy <= 0)) next.y -= gap;
+    }
     this.body.setNextKinematicTranslation(next);
     const onGround = this.controller.computedGrounded();
     this.airTime = onGround ? 0 : this.airTime + dt;
@@ -119,16 +141,22 @@ export class Walker {
     this.grounded = onGround && this.vy <= 0;
     this.vx = m.x / dt;
     this.vz = m.z / dt;
-    // Tertahan tembok berarti kaki juga berhenti melangkah.
-    this.speed = Math.min(this.speed, Math.hypot(this.vx, this.vz) + 0.6);
+    const real = Math.hypot(this.vx, this.vz);
+    this.speed = Math.min(this.speed, real + 0.6);
+    this.pace += (Math.min(this.speed, real) - this.pace) * (1 - Math.exp(-28 * dt));
+    if (this.pace < 0.01) this.pace = 0;
+  }
+
+  private rotate(dt: number, turn: number, top: number): void {
+    this.spin = swivel(this.spin, turn, dt, top, TURN.push);
+    this.current.yaw = wrapAngle(this.current.yaw + this.spin * dt);
+    this.turn = turn - this.spin * dt;
   }
 
   afterStep(): void {
-    const { yaw } = this.current;
     this.previous.x = this.current.x;
     this.previous.y = this.current.y;
     this.previous.z = this.current.z;
-    this.previous.yaw = yaw;
     const p = this.body.translation();
     this.current.x = p.x;
     this.current.y = p.y - WALK.height / 2 - SKIN;

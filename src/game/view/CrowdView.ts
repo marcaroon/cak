@@ -8,6 +8,8 @@ import type { Visibility } from "../world/Visibility";
 /** Di luar jarak ini animasi cukup dihitung setiap frame kedua. */
 const FULL_RATE = 30;
 const SHADOW_RANGE = 32;
+/** Telapak kaki dan arah pandang dihitung hanya untuk warga sedekat ini. */
+const FOOTED = { on: 18, off: 21 };
 
 /** Menampilkan warga dari `session.people`. Model diunduh bertahap setelah permainan berjalan. */
 export class CrowdView {
@@ -18,10 +20,12 @@ export class CrowdView {
   /** Menyiapkan shader dan tekstur di balik layar sebelum orangnya muncul. */
   rehearse: (person: THREE.Object3D) => Promise<void> = () => Promise.resolve();
   private readonly models: PersonModel[] = [];
-  private readonly rigs = new Map<number, { rig: PersonRig; look: number }>();
+  private readonly rigs = new Map<number, { rig: PersonRig; look: number; close: boolean }>();
   private readonly spare: PersonRig[][] = CITIZENS.map(() => []);
   private frame = 0;
   private closed = false;
+  private readonly footed = { ground: (x: number, z: number) => this.session.player.ground(x, z, this.above), turn: 0 };
+  private above = 0;
 
   constructor(private readonly session: GameSession, private readonly motions: MotionLibrary) {}
 
@@ -59,7 +63,7 @@ export class CrowdView {
         const rig = this.spare[c.look].pop() ?? new PersonRig(this.models[c.look]);
         rig.root.scale.setScalar(c.size);
         this.group.add(rig.root);
-        entry = { rig, look: c.look };
+        entry = { rig, look: c.look, close: false };
         this.rigs.set(c.id, entry);
       }
       const { rig } = entry;
@@ -67,15 +71,21 @@ export class CrowdView {
         rig.play(c.gesture);
         c.gesture = null;
       }
-      rig.root.position.set(c.x, c.y, c.z);
-      rig.root.rotation.y = c.yaw;
       const far = Math.hypot(c.x - camera.x, c.z - camera.z);
       rig.shadow = this.shadows && far < SHADOW_RANGE;
       // Warga yang tertutup gedung tidak digambar dan tidak dianimasikan.
       rig.root.visible = far < 10 || view.disc(c.x, c.z, 0.8, c.y + 2.1);
-      if (!rig.root.visible) continue;
-      if (far < FULL_RATE) rig.update(dt, c.speed);
-      else if ((this.frame + c.id) % 2 === 0) rig.update(dt * 2, c.speed);
+      entry.close = rig.root.visible && far < (entry.close ? FOOTED.off : FOOTED.on);
+      rig.gaze = c.gaze;
+      this.footed.turn = c.turn;
+      this.above = c.y + 0.6;
+      if (!rig.root.visible) rig.root.position.set(c.x, c.y, c.z);
+      else if (far < FULL_RATE) rig.move(dt, c.speed, c, entry.close ? this.footed : null);
+      else {
+        rig.root.position.set(c.x, c.y, c.z);
+        rig.root.rotation.y = c.yaw;
+        if ((this.frame + c.id) % 2 === 0) rig.update(dt * 2, c.speed);
+      }
     }
     for (const [id, { rig, look }] of this.rigs) {
       if (seen.has(id)) continue;

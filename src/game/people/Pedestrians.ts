@@ -2,6 +2,7 @@ import type RAPIER from "@dimforge/rapier3d-compat";
 import { BLOCK_RAY_GROUPS, FEET_RAY_GROUPS } from "../core/collisionGroups";
 import type { RoadGraph } from "../geo/roadGraph";
 import { SidewalkNet, type Placed, type SidewalkSpot } from "./SidewalkNet";
+import { swivel } from "./swivel";
 import { wrapAngle } from "./Walker";
 
 export type CitizenState = "walk" | "stand" | "talk" | "dodge" | "guest";
@@ -20,6 +21,11 @@ export interface Citizen {
   gesture: "wave" | "look" | "listen" | "shrug" | null;
   /** Skala badan agar orang kembar tidak persis sama. */
   size: number;
+  /** Laju putar badan dan sisa putarannya, untuk langkah kaki. */
+  spin: number;
+  turn: number;
+  /** Titik yang sedang dilihat; null memandang ke depan. */
+  gaze: { x: number; y: number; z: number } | null;
 }
 
 interface Mind extends Citizen {
@@ -36,6 +42,10 @@ interface Mind extends Citizen {
   face: number;
   /** Titik yang didatangi penumpang; null bila menunggu di tempat. */
   goal: { x: number; z: number } | null;
+  /** Sisa waktu melirik, lalu jeda sebelum tertarik lagi. */
+  glance: number;
+  bored: number;
+  sight: { x: number; y: number; z: number };
 }
 
 export interface CarThreat {
@@ -67,6 +77,14 @@ const DODGE_TIME = 1.25;
 /** Jarak terdekat antara dua badan, dari pusat ke pusat. */
 const BODY = 0.55;
 export const TALK_RANGE = 2.6;
+/** Pejalan kaki yang lewat sedekat ini dilirik sebentar. */
+const GLANCE = 5.5;
+/** Tinggi mata dari telapak. */
+const EYES = 1.6;
+/** Laju putar badan (rad/detik) dan percepatannya. */
+const TURN = { calm: 3.4, startled: 9, push: 24, jump: 90 };
+
+const still = () => ({ spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 } });
 
 export class Pedestrians {
   readonly list: Mind[] = [];
@@ -125,7 +143,7 @@ export class Pedestrians {
     this.list.push({
       id: this.nextId++, look, x: p.x, y, z: p.z, yaw: Math.atan2(p.dx, p.dz), speed: 0, state: stand ? "stand" : "walk", gesture: null, size: 0.96 + this.random() * 0.07,
       spot, lateral, shift: 0, pace: 1.05 + this.random() * 0.5, timer: stand ? 6 + this.random() * 14 : 12 + this.random() * 40, check: this.random() * 0.3, floor: y,
-      corner: this.net.corner(spot, lateral), away: { x: 0, z: 0 }, face: Math.atan2(-p.dz * spot.side, p.dx * spot.side), goal: null,
+      corner: this.net.corner(spot, lateral), away: { x: 0, z: 0 }, face: Math.atan2(-p.dz * spot.side, p.dx * spot.side), goal: null, ...still(),
     });
     return true;
   }
@@ -141,7 +159,7 @@ export class Pedestrians {
     const [near] = this.net.lateral(spot.edge);
     const guest: Mind = {
       id: this.nextId++, look: look ?? Math.floor(this.random() * this.looks), x, y, z, yaw: face, speed: 0, state: "guest", gesture: null, size: 1,
-      spot, lateral: near, shift: 0, pace: 1.2, timer: 2, check: 0, floor: y, corner: this.net.corner(spot, near), away: { x: 0, z: 0 }, face, goal: null,
+      spot, lateral: near, shift: 0, pace: 1.2, timer: 2, check: 0, floor: y, corner: this.net.corner(spot, near), away: { x: 0, z: 0 }, face, goal: null, ...still(),
     };
     this.list.push(guest);
     return guest;
@@ -234,8 +252,12 @@ export class Pedestrians {
         }
     }
     const turn = wrapAngle(face - c.yaw);
-    c.yaw = wrapAngle(c.yaw + turn * (1 - Math.exp(-(c.state === "dodge" ? 14 : 5) * dt)));
-    if (Math.abs(turn) > 1.2) want *= 0.25;
+    const startled = c.state === "dodge";
+    c.spin = swivel(c.spin, turn, dt, startled ? TURN.startled : TURN.calm, startled ? TURN.jump : TURN.push);
+    c.yaw = wrapAngle(c.yaw + c.spin * dt);
+    c.turn = turn - c.spin * dt;
+    // Berbalik arah dilakukan di tempat, baru melangkah lagi.
+    if (Math.abs(turn) > 1.2 && !startled) want = 0;
     c.speed += (want - c.speed) * (1 - Math.exp(-(c.state === "dodge" ? 12 : 5) * dt));
     if (c.speed < 0.02) c.speed = 0;
     let mx = Math.sin(c.yaw) * c.speed * dt;
@@ -252,6 +274,48 @@ export class Pedestrians {
       if (c.state === "walk") this.lookAhead(c);
     }
     c.y += (c.floor - c.y) * (1 - Math.exp(-12 * dt));
+    this.watch(c, dt, focus);
+  }
+
+  /** Ke mana warga ini memandang: lawan bicara, mobil yang mengagetkan, atau pejalan yang lewat. */
+  private watch(c: Mind, dt: number, focus: CrowdFocus): void {
+    const { player, car } = focus;
+    c.bored -= dt;
+    c.glance -= dt;
+    const aim = (x: number, y: number, z: number) => {
+      c.sight.x = x;
+      c.sight.y = y;
+      c.sight.z = z;
+      c.gaze = c.sight;
+    };
+    if (c.state === "talk" && player) aim(player.x, c.floor + EYES, player.z);
+    else if (c.state === "guest") c.gaze = null;
+    else if (c.state === "dodge" || (c.state === "stand" && c.gesture === "shrug")) aim(car.x, c.floor + 1, car.z);
+    else if (c.glance > 0) return;
+    else {
+      c.gaze = null;
+      if (!player || c.bored > 0) return;
+      const dx = player.x - c.x;
+      const dz = player.z - c.z;
+      const d = Math.hypot(dx, dz);
+      // Hanya yang datang dari depan atau samping; orang tidak melihat ke belakang.
+      if (d > GLANCE || dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw) < d * 0.1) return;
+      aim(player.x, c.floor + EYES, player.z);
+      c.glance = 1.2 + this.random() * 1.8;
+      c.bored = c.glance + 5 + this.random() * 8;
+    }
+  }
+
+  /** Suara keras di titik ini: warga di sekitarnya menoleh. */
+  notice(x: number, y: number, z: number, range: number): void {
+    for (const c of this.list) {
+      if (c.state === "guest" || c.state === "talk" || Math.hypot(c.x - x, c.z - z) > range) continue;
+      c.sight = { x, y, z };
+      c.gaze = c.sight;
+      c.glance = 1.6 + this.random() * 1.2;
+      // Yang membelakangi sumber suara menengok sekelilingnya.
+      if (!c.gesture && (x - c.x) * Math.sin(c.yaw) + (z - c.z) * Math.cos(c.yaw) < 0) c.gesture = "look";
+    }
   }
 
   private rest(c: Mind): void {
@@ -385,6 +449,11 @@ export class Pedestrians {
       }
     }
     return best;
+  }
+
+  /** Yang pantas dipandang pemain: lawan bicaranya, atau warga yang bisa disapa. */
+  companion(x: number, z: number, yaw: number): Citizen | null {
+    return this.list.find((c) => c.state === "talk" && Math.hypot(c.x - x, c.z - z) < TALK_RANGE + 0.6) ?? this.nearby(x, z, yaw);
   }
 
   greet(citizen: Citizen, from: { x: number; z: number }, seconds: number): void {
