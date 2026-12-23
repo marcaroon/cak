@@ -8,11 +8,20 @@ Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan K2 dan K8 ya
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 168 dari 168 lulus |
+| Tes unit (Vitest) | 172 dari 172 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 28 dari 28 lulus dengan C2 dan C3 |
+| Tes browser (Playwright, Chrome 159) | 31 dari 31 lulus dengan C6, termasuk satu tes yang dijalankan ulang |
+
+## Karakter dan pakaian (C6)
+
+- Empat tes unit tambahan memeriksa daftar karakter dan klip, pemulihan data yang rusak, akses penyimpanan yang ditolak, variasi warna dan transparansi serta satu titik kulit lengan pemain awal.
+- Di build produksi port 3191, `npm run test:e2e -- --workers=2` meluluskan 30 dari 31 tes pada percobaan pertama. Tes baru untuk model yang gagal dimuat menemukan dua elemen `alert`, termasuk pengumuman navigasi Next.js. Setelah pencarian dibatasi ke dialog Karakter, tes tersebut lulus dengan `--workers=1 --last-failed` di build yang sama. Semua tes lama tetap utuh.
+- Ketiga tes browser tambahan mencakup pembatalan, pergantian model, material pemain saat berjalan dan setelah muat ulang, kembali ke pakaian asli, layar sentuh dan kegagalan model tersimpan di Kejar Waktu. Saat berkas model diblokir, pemain awal tersedia. Setelah blokir dilepas, tombol Coba lagi berhasil dan kendaraannya tetap hatchback.
+- Pemeriksaan visual di Chrome 1280 × 720 memakai motif kotak pada kedelapan model. Tampilan belakang juga diperiksa. Maya dengan motif garis terlihat di jalan setelah turun dari mobil. Dialog Karakter muat tanpa gulir di 1280 × 720 dan emulasi sentuh 640 × 360.
+- Pemeriksaan tambahan pada kualitas sedang memakai motor pinjaman. Rani berbaju hijau dan Dimas berbaju merah bergantian di motor yang sama. Helm tetap terpasang lalu dilepas saat turun. Saat penulisan kunci karakter ditolak, Ayu berbaju biru tetap bisa dipakai dan ada pesan bahwa pilihan hanya berlaku untuk sesi tersebut.
+- Bentuk pakaian mengikuti model. Warna dan motif diubah di tekstur pemain. Tidak semua kombinasi karakter, pakaian, kendaraan dan gerakan diperiksa satu per satu. Peta dan pipeline tidak berubah.
 
 ## Layar bersih dan percakapan (C2 dan C3)
 
@@ -185,6 +194,21 @@ Tabel di atas diukur sebelum fasad khas ditambahkan. Sesudahnya, 32 pasang gamba
 Celah di antara gedung yang lebih sempit dari sekitar 4 piksel bisa luput.
 
 ## Performa
+
+### Sesudah C6
+
+Chrome 159 headless di Intel Iris Xe melalui Direct3D 11. Jelajah Bebas, kualitas sedang, 1920 × 1080, siang cerah. Dua perjalanan terpisah masing-masing 65 detik, sekitar 1,26 km tanpa pemindahan posisi oleh alat ukur di sepanjang perjalanan.
+
+| Ukuran | Bayu, pakaian asli | Ayu, motif kotak |
+| --- | --- | --- |
+| FPS median | 59,88 | 59,88 |
+| Waktu frame P95 | 16,8 ms | 16,8 ms |
+| Frame di atas 33 ms | 1 | 3 |
+| Frame terburuk | 33,4 ms | 66,6 ms |
+| Siap dikendarai | 5,82 detik | 7,03 detik |
+| Unduhan awal | 5,99 MB | 6,03 MB |
+
+Pengukuran awal memakai `npm run perf -- --url http://localhost:3191 --quality medium --seconds 65`. Pengukuran kedua memakai salinan skrip di memori dengan pilihan `f2` dan `check` di penyimpanan lokal. Sebelum mengukur, skrip memeriksa bahwa satu model dengan tekstur pakaian hasil pewarnaan memakai peta normal `f2`. Alat ukur di repo tidak berubah. Angka ini mengukur berkendara setelah pemuatan. Biaya membuka pratinjau dan mengganti pakaian saat jeda tidak diukur. Satu perjalanan per pilihan dengan lalu lintas acak belum cukup untuk menjelaskan perbedaan waktu siap atau sendatan.
 
 ### Sesudah C2 dan C3
 

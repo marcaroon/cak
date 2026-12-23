@@ -11,7 +11,7 @@ const LOOK_AFTER = 7;
 
 /** Pemain di layar: berjalan, duduk memegang setir, dan peralihan di antaranya. */
 export class PlayerView {
-  readonly rig: PersonRig;
+  rig: PersonRig;
   private still = 0;
   private reaches = 0;
   private readonly seat = new THREE.Matrix4();
@@ -28,6 +28,12 @@ export class PlayerView {
 
   constructor(model: PersonModel, session: GameSession) {
     this.footed = { ground: (x, z) => session.player.ground(x, z, this.above), turn: 0 };
+    this.rig = new PersonRig(model);
+    this.rig.shadow = true;
+  }
+
+  changeModel(model: PersonModel) {
+    this.rig.dispose();
     this.rig = new PersonRig(model);
     this.rig.shadow = true;
   }

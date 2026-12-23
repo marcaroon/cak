@@ -11,6 +11,7 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 ## Yang sudah ada
 
 - Turun dan naik mobil dengan pintu yang terbuka, jalan, lari, lompat, dan kamera bahu
+- Delapan karakter pemain dengan pilihan warna dan motif pakaian dari menu jeda
 - Tujuh model warga yang berjalan di trotoar dan menghindari mobil. Saat disapa, warga menanggapi jawaban pemain dalam bahasa Suroboyoan.
 - Keterangan sejarah di Siola dan Hotel Majapahit
 - Orang yang mulai, berhenti, dan berbalik dengan langkah yang wajar, telapak yang mengikuti trotoar, dan kepala yang menoleh
@@ -29,7 +30,6 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 | Perbaikan | Alasan | Ukuran |
 | --- | --- | --- |
 | Warga punya kegiatan: menunggu, mengobrol berdua, memotret | Penjual dan pembeli kaki lima sudah ada; sisanya masih hanya lewat | Sedang |
-| Pilih karakter dan pakaian pemain | Tujuh model lain sudah siap dipakai | Kecil |
 
 ## Urutan pengembangan sebelum peta diperluas
 

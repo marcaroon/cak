@@ -1,7 +1,8 @@
 import type * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { loadWorldMap, type WorldMap } from "../geo/mapSource";
-import { loadMotions, loadPerson, type PersonModel } from "../people/models";
+import { loadMotions } from "../people/models";
+import { Wardrobe } from "../progress/wardrobe";
 import type { MotionLibrary } from "../people/motion";
 
 export interface GameAssets {
@@ -9,7 +10,7 @@ export interface GameAssets {
   car: THREE.Group;
   landmarks: Record<string, THREE.Group>;
   facades: THREE.Group;
-  player: PersonModel;
+  wardrobe: Wardrobe;
   motions: MotionLibrary;
 }
 
@@ -40,12 +41,12 @@ export async function loadAssets(onPart: () => void): Promise<GameAssets> {
   };
   const people = async () => {
     const motions = await loadMotions();
-    const player = await loadPerson("player", "m", motions, true);
+    const wardrobe = await Wardrobe.load(motions);
     onPart();
-    return { motions, player };
+    return { motions, wardrobe };
   };
-  const [map, car, siola, majapahit, facades, { motions, player }] = await Promise.all([loadWorldMap(onPart), model(MODELS.car), model(MODELS.siola), model(MODELS.majapahit), model(MODELS.facades), people()]);
-  return { map, car, landmarks: { siola, majapahit }, facades, motions, player };
+  const [map, car, siola, majapahit, facades, { motions, wardrobe }] = await Promise.all([loadWorldMap(onPart), model(MODELS.car), model(MODELS.siola), model(MODELS.majapahit), model(MODELS.facades), people()]);
+  return { map, car, landmarks: { siola, majapahit }, facades, motions, wardrobe };
 }
 
 export function hasWebGL2(): boolean {

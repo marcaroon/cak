@@ -9,6 +9,8 @@ import { useGame } from "@/stores/gameStore";
 import { useSettings } from "@/stores/settingsStore";
 import { Panel } from "../ui/Panel";
 import { SettingsForm } from "../ui/SettingsForm";
+import type { Wardrobe } from "@/game/progress/wardrobe";
+import { CharacterMenu } from "./CharacterMenu";
 import { GarageMenu } from "./GarageMenu";
 import { Controls } from "./Controls";
 
@@ -46,17 +48,19 @@ export function ErrorScreen({ message, onRetry }: { message: string; onRetry?: (
   );
 }
 
-export function PauseMenu({ session, touch }: { session: GameSession; touch: boolean }) {
+export function PauseMenu({ session, touch, wardrobe }: { session: GameSession; touch: boolean; wardrobe: Wardrobe }) {
   const onFoot = useGame((s) => s.onFoot);
   const recover = () => {
     session.resume();
     session.act("reset");
   };
-  const [view, setView] = useState<"menu" | "settings" | "garage">("menu");
+  const [view, setView] = useState<"menu" | "settings" | "garage" | "character">("menu");
   const [{ trips, earned, stars }] = useState(readLedger);
   return (
-    <Panel label={view === "garage" ? "Garasi" : "Jeda"} onClose={() => session.resume()} testId="pause">
-      {view === "garage" ? (
+    <Panel label={view === "character" ? "Karakter" : view === "garage" ? "Garasi" : "Jeda"} onClose={() => session.resume()} testId="pause">
+      {view === "character" ? (
+        <CharacterMenu wardrobe={wardrobe} onBack={() => setView("menu")} />
+      ) : view === "garage" ? (
         <GarageMenu session={session} onBack={() => setView("menu")} />
       ) : view === "settings" ? (
         <>
@@ -74,7 +78,8 @@ export function PauseMenu({ session, touch }: { session: GameSession; touch: boo
             {!session.trial && <button type="button" className="button-plain" onClick={recover}>{onFoot ? "Datangkan mobil" : "Kembali ke jalan"}</button>}
             {!session.trial && <button type="button" className="button-plain text-amber" onClick={() => setView("garage")}>Garasi</button>}
             <button type="button" className="button-plain" onClick={() => setView("settings")}>Pengaturan</button>
-            <Link className="button-plain sm:col-span-2" href="/">Halaman awal</Link>
+            <button type="button" className="button-plain text-amber" onClick={() => setView("character")}>Karakter</button>
+            <Link className="button-plain" href="/">Halaman awal</Link>
           </div>
           <div className="mt-7"><Controls touch={touch} /></div>
         </>

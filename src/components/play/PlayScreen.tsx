@@ -117,7 +117,7 @@ function PlayAttempt({ mode, onRetry }: { mode: GameMode; onRetry: () => void })
           <Hud session={session} base={base} touch={touch} />
           {touch && (phase === "driving" || phase === "countdown") && !mapOpen && <TouchControls session={session} />}
           {mapOpen && <CityMap session={session} base={base} onClose={() => session.toggleMap(false)} />}
-          {phase === "paused" && <PauseMenu session={session} touch={touch} />}
+          {phase === "paused" && assets && <PauseMenu session={session} touch={touch} wardrobe={assets.wardrobe} />}
           {phase === "finished" && <FinishPanel session={session} />}
           {touch && <RotateHint />}
           {/* Tampil beberapa detik di awal dan setiap jeda; selalu ada di peta besar dan halaman kredit. */}

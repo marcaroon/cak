@@ -112,7 +112,12 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const skids = new SkidMarks();
     const route = new RouteView(session);
     const blob = createBlobShadow();
-    const player = new PlayerView(assets.player, session);
+    const player = new PlayerView(assets.wardrobe.active.model, session);
+    assets.wardrobe.onChange = (model) => {
+      player.changeModel(model);
+      city.apply(player.rig.root);
+      root.add(player.rig.root);
+    };
     const crowd = new CrowdView(session, assets.motions);
     const jobs = new JobView(session, crowd);
     city.apply(jobs.props);
@@ -389,7 +394,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         world.removeCollider(floor, false);
         route.dispose();
         player.dispose();
-        disposePerson(assets.player);
+        assets.wardrobe.onChange = undefined;
+        disposePerson(assets.wardrobe.active.model);
         jobs.dispose();
         crowd.dispose();
         feet.dispose();

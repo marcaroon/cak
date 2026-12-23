@@ -54,6 +54,12 @@ Saat berjalan kaki, dekati warga, hadap ke arahnya, lalu tekan **E** atau ketuk 
 
 Aktifkan **Layar bersih** di Pengaturan dari halaman awal atau menu jeda. Minimap, kecepatan, jam, cuaca, nama jalan, petunjuk keyboard, notifikasi biasa, dan FPS disembunyikan. Peta besar (M), kontrol sentuh, peringatan batas peta, percakapan, pesanan, dan waktu lomba tetap tersedia. Pengaturan ini tersimpan di browser. Panduan GPS di jalan bisa dimatikan terpisah.
 
+## Karakter dan pakaian
+
+Buka **Jeda** lalu **Karakter** di Jelajah Bebas atau Kejar Waktu. Pilih satu dari delapan karakter dengan tombol sebelumnya dan berikutnya. Tekan **Putar** untuk melihat bagian belakang. Gunakan Tab dan Enter atau ketuk langsung di layar.
+
+Setiap karakter punya potongan pakaian sendiri dengan enam pilihan tampilan. **Pakai** menerapkan pilihan secara gratis dan menyimpannya di browser. **Kembali** membatalkan pratinjau. Jika penyimpanan ditolak, perubahan hanya berlaku selama sesi itu.
+
 ## Garasi
 
 Buka **Jeda** lalu **Garasi** di Jelajah Bebas. Gunakan Tab dan Enter, atau ketuk pilihan di layar. Saldo berasal dari semua penghasilan narik, termasuk tip dan pesanan lama, dikurangi belanja. Uang hanya berlaku di dalam game.
