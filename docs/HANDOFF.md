@@ -3,7 +3,7 @@
 **Tanggal:** 23 Desember 2026
 **Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), serta detail kota (K8). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Tulisan di layar harus kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
-**Git:** K1, C0, dan C1 sudah digabung ke `master`. K2 dan K8 ada di cabang `claude/k8-detail-kota` dan menunggu persetujuan pemilik untuk digabung. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Git:** K1, C0, C1, K2, dan K8 sudah digabung ke `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Rincian C0 dan C1 ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -51,7 +51,7 @@ Perintah lengkap ada di README. Hasil terakhir:
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus |
 | `npm run map:validate` | 20 lulus |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 23 lulus di cabang K8 |
+| `npm run test:e2e` | 23 lulus dengan K2 dan K8 |
 | `npm run perf` | 60 FPS median di tiga kualitas, juga malam hujan, 1080p, Iris Xe |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
@@ -120,8 +120,8 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 
 ## Langkah berikutnya
 
-1. **Codex:** C2 atau C3, setelah pemilik memberi arahan. Mulai dari `master` terbaru di cabang baru.
-2. **Claude: K2**, gerak orang.
+1. **Codex:** C2 dan C3, sedang dikerjakan. Sesudah itu C6, yang sudah bisa dimulai karena K2 selesai.
+2. **Claude:** meninjau C2 dan C3 terhadap syarat selesai, lalu K3 (warga punya kegiatan).
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
 
 Urutan lengkap ada di `docs/PEMBAGIAN-TUGAS.md`, dan alasannya di `docs/ROADMAP.md`.

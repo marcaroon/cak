@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, cabang `claude/k8-detail-kota`.
+Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, dengan K2 dan K8 yang kini sudah ada di `master`.
 
 ## Ringkasan
 
@@ -12,7 +12,7 @@ Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-4`, cabang `claude/k8-d
 | Tes pipeline (pytest) | 10 dari 10 lulus |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 23 dari 23 lulus di cabang K8 |
+| Tes browser (Playwright, Chrome 159) | 23 dari 23 lulus dengan K2 dan K8 |
 
 ## Garasi
 
