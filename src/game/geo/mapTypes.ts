@@ -20,6 +20,8 @@ export interface BuildingData {
   p?: [number, number, number, number, number];
   lm?: string;
   e?: 1;
+  /** Model landmark yang menutup pandangan sampai setinggi `h`. */
+  o?: 1;
 }
 
 export interface ChunkData {
@@ -123,6 +125,8 @@ export interface MapManifest {
   barriers: number[][];
   spawn: Gate;
   landmarks: Record<string, [number, number]>;
+  /** Fasad khas tanpa cerita warga: nama simpul di tunjungan.glb dan titik beratnya. */
+  facades: Record<string, [number, number]>;
   source: { provider: string; license: string; attribution: string; attributionUrl: string; snapshot: string; sha256: string };
   stats: { playableAreaKm2: number; importedAreaKm2: number; drivableKm: number; coreKm: number; buildings: number };
 }

@@ -8,7 +8,7 @@
 | Snapshot | 2026-12-23T03:33:21Z |
 | Berkas | `tools/map/raw/tunjungan.osm.json` (20,5 MB, tidak dikirim ke browser) |
 | Kueri | `tools/map/query.overpassql` |
-| Versi peta | `2026.12.23-2` |
+| Versi peta | `2026.12.23-3` |
 | Lisensi | ODbL 1.0, © OpenStreetMap contributors |
 
 SHA-256 snapshot tersimpan di `manifest.json` bersama batas wilayah, origin, dan statistik. Game hanya membaca hasil di `public/maps`; tidak ada kueri ke layanan peta saat bermain.
@@ -61,9 +61,17 @@ UTM memiliki faktor skala. Di wilayah ini, 100 m di permukaan bumi menjadi 100 u
 
 Aturan per lajur dibuat karena banyak jalan di Surabaya ditandai begitu. Jalan Tunjungan, misalnya, tercatat `lanes=4 width=4`, padahal lebar total 4 m tidak mungkin untuk empat lajur. Ini tafsiran, bukan hasil ukur.
 
-**Tinggi gedung:** 14 dari tag `height`, 263 dari `building:levels` (3,4 m per lantai), dan 10.829 diperkirakan. Perkiraan memakai luas denah dan kedekatan dengan jalan utama: di bawah 45 m² satu lantai, ruko tepi jalan 2 sampai 4 lantai, rumah 1 sampai 2 lantai. Artinya siluet kota secara umum bukan data asli.
+**Tinggi gedung:** 14 dari tag `height`, 256 dari `building:levels` (3,4 m per lantai), 11 ditetapkan untuk gedung khas, dan 10.826 diperkirakan. Perkiraan memakai luas denah dan kedekatan dengan jalan utama: di bawah 45 m² satu lantai, ruko tepi jalan 2 sampai 4 lantai, rumah 1 sampai 2 lantai. Artinya siluet kota secara umum bukan data asli.
 
 **Siola dan Majapahit** dimodelkan di Blender di atas denah OSM. Tingginya (17,5 m dan 10,5 m) serta detail fasadnya dibuat dari foto referensi, bukan pengukuran.
+
+**Delapan fasad khas** memakai cara yang sama: Locaāhands, Graha Tunjungan, no. 43, no. 37, Varna Hotel, no. 60, Monumen Pers Perjuangan, dan jembatan Tunjungan Romansa. Denah dan letaknya dari OSM. Tinggi, pembagian petak, warna, dan ornamennya taksiran dari foto berlisensi terbuka. Sisi yang tidak terlihat di foto dibuat polos. Merek bank dan toko diganti nomor alamat. Daftarnya di bagian `facades` pada `tools/map/config.json`:
+
+- `covers`: gedung tetangga yang ikut digambar oleh model yang sama
+- `clearance`: tinggi bebas di bawah bangunan yang melintasi jalan. Denahnya tidak dipotong jalan dan tidak punya collider
+- `open`: lantai dasarnya tembus pandang, jadi tidak dihitung sebagai penghalang pandangan
+
+Periode tiap foto berbeda (2010-an sampai 2026), jadi tampilannya bukan keadaan satu hari tertentu.
 
 **Lampu lalu lintas:** simpangnya dari OSM. Letak tiang, garis henti, pembagian fase, dan lamanya hijau (dengan kuning dan jeda merah semua) dibuat oleh pipeline, bukan data Dinas Perhubungan.
 

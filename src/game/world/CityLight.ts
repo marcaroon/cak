@@ -272,6 +272,7 @@ export class CityLight {
           } else {
             pool.add(x, z, 17, 17, 0, 1, 0, c.r, c.g, c.b, 2.1);
             for (const s of [-0.75, 0.75]) glow.add(x + dx * s, rows[i + 1] + 4.12, z + dz * s, 0.95, c.r, c.g, c.b, 1.1, 0, 0);
+            glow.add(x, rows[i + 1] + 4.82, z, 0.95, c.r, c.g, c.b, 1.1, 0, 0);
           }
         }
       });

@@ -323,8 +323,9 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.05) continue;
       if (base < 3 && ring === 0) walls.add(bx, bz, ax, az, -0.5, Math.min(height, COLLIDER_TOP));
-      if (!landmark && base === 0 && ring === 0 && len > 2 && eaves > 2.5) occluders.push(ax, az, bx, bz, eaves);
+      if ((!landmark || b.o) && base === 0 && ring === 0 && len > 2 && eaves > 2.5) occluders.push(ax, az, bx, bz, eaves);
       if (!landmark) addWall(mesh, b, look, { ax, az, bx, bz, len }, base, eaves, parapet, ring === 0 && front.has(i), i, shops);
+      else if (base === 0 && ring === 0 && front.has(i) && len > 3) spillLandmark(shops, ax, az, bx, bz, len);
     }
     start += count;
   });
@@ -342,6 +343,15 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
     }
     for (let i = 0; i < b.i.length; i += 3) mesh.triangle(v0 + b.i[i], v0 + b.i[i + 1], v0 + b.i[i + 2]);
     addRoofClutter(mesh, b, eaves);
+  }
+}
+
+/** Lantai dasar gedung khas buka sampai malam: cahaya hangat tiap petak di sisi jalan. */
+function spillLandmark(shops: number[], ax: number, az: number, bx: number, bz: number, len: number): void {
+  const count = Math.max(1, Math.round(len / 5));
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    shops.push(ax + (bx - ax) * t, az + (bz - az) * t, (bz - az) / len, -(bx - ax) / len, len / count, 0);
   }
 }
 

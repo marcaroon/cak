@@ -31,8 +31,9 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Suara kota | `src/game/audio/CityAudio.ts`, `GameAudio.ts` |
 | Penyaring yang terlihat kamera | `src/game/world/Visibility.ts`, `cells.ts`, `Scatter.ts` |
 | Petunjuk tombol yang hilang sendiri | `src/components/play/Coach.tsx`, `Controls.tsx` |
+| Gedung khas: Siola, Majapahit, delapan fasad Tunjungan | `src/game/world/Landmarks.ts`, `tools/models/facades.py`, `facade_kit.py`, `landmarks.py` |
 | Pipeline peta | `tools/map/build_map.py`, `tools/map/sbymap` |
-| Model kendaraan, Siola, Majapahit, orang | `tools/models` |
+| Model kendaraan dan orang | `tools/models` |
 
 ## Menjalankan dan menguji
 
@@ -41,7 +42,7 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 136 lulus |
+| `npm test` | 149 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus |
 | `npm run map:validate` | 19 lulus |
 | `npm run build` | Berhasil |
@@ -52,10 +53,10 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 
 ## Peta
 
-- Snapshot OSM 2026-12-23T03:33:21Z, versi peta `2026.12.23-2`, origin 691787 E 9197584 N (EPSG:32749).
+- Snapshot OSM 2026-12-23T03:33:21Z, versi peta `2026.12.23-3`, origin 691787 E 9197584 N (EPSG:32749).
 - Diimpor 4,02 km², dapat dimainkan 2,83 km² dengan 24,2 km jalan inti.
 - Akurasi absolut belum terverifikasi.
-- Perkiraan: tinggi 10.829 dari 11.108 gedung, lebar sebagian jalan, waktu lampu merah, dan semua trotoar, marka, pohon, perabot jalan, serta lampu jalan. Medan datar. Aturannya di `docs/MAP-DATA.md`.
+- Perkiraan: tinggi 10.826 dari 11.107 gedung, lebar sebagian jalan, waktu lampu merah, dan semua trotoar, marka, pohon, perabot jalan, serta lampu jalan. Medan datar. Aturannya di `docs/MAP-DATA.md`.
 
 ## Keputusan dan alasannya
 
@@ -67,6 +68,8 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Cuaca lewat server sendiri** (`/api/cuaca`) dengan cache 30 menit, karena BMKG membatasi jumlah permintaan. Kejar Waktu selalu kering supaya rekor adil.
 - **Kendaraan yang sedang dikemudikan warga tidak bisa direbut.** Hanya yang parkir yang bisa dipinjam.
 - **Merek di reklame, gerobak, dan toko adalah rekaan.**
+- **Fasad khas berwarna per titik, bukan per bahan.** Delapan gedung berbagi enam bahan di satu berkas, jadi warnanya bebas tanpa menambah draw call. Bahan bernama `glass` dan `lamp` menyala pada malam hari.
+- **Google Street View tidak dipakai sebagai rujukan** karena pedomannya melarang menjiplak bentuk dari citranya. Rujukannya Mapillary dan Wikimedia Commons, daftarnya di `docs/CREDITS.md`.
 - **Tekstur kota dan suara dibuat saat runtime.** Tidak ada urusan lisensi dan unduhan tetap kecil.
 - **Orang memakai Microsoft Rocketbox (MIT)**, bukan model buatan sendiri, atas permintaan pemilik. Semua avatar memakai rangka yang sama sehingga satu berkas animasi melayani semuanya.
 - **Kecepatan klip mengikuti kecepatan badan** agar kaki tidak meluncur. Waktu animasi diatur oleh `PersonRig`, bukan oleh `AnimationMixer`.
@@ -95,6 +98,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Cuaca di tes.** Selalu tiruan lewat `steady`, supaya hasil tidak bergantung pada cuaca dan jam sungguhan.
 - **Model yang baru muncul.** Benda dengan shader baru harus lewat `rehearse` di `GameWorld.tsx`. Tanpa itu permainan tersendat lebih dari 100 ms.
 - **Benda baru di kota.** Harus ikut disaring lewat `Visibility`, dan bayangannya tetap dihitung walaupun bendanya di luar layar.
+- **Fasad baru.** Tambahkan kuncinya di `facades` pada `tools/map/config.json`, bangun ulang peta, lalu buat fungsi bernama sama di `tools/models/facades.py`. `tests/unit/facades.test.ts` memeriksa letaknya terhadap denah dan jalan.
 - **Versi peta.** Menaikkannya mengosongkan rekor Kejar Waktu, karena rekor dikunci pada versi itu.
 
 Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di konsol. Isinya antara lain `session`, `streamer`, `view`, `useGame`, `useSettings`, dan `autopilot()`.
@@ -102,7 +106,7 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 ## Langkah berikutnya
 
 1. **Codex: C0 dan C1**, kegunaan uang narik.
-2. **Claude: K1**, fasad Tunjungan yang bisa dikenali.
+2. **Claude: K2**, gerak orang, setelah pemilik menyetujui penggabungan K1.
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
 
 Urutan lengkap ada di `docs/PEMBAGIAN-TUGAS.md`, dan alasannya di `docs/ROADMAP.md`.

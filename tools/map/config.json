@@ -1,6 +1,6 @@
 {
   "mapId": "surabaya-pusat",
-  "version": "2026.12.23-2",
+  "version": "2026.12.23-3",
   "title": "Surabaya Pusat: koridor Tunjungan",
   "crs": "EPSG:32749",
   "origin": { "lon": 112.7371, "lat": -7.256 },
@@ -30,6 +30,16 @@
   "landmarks": {
     "siola": { "osm": "w358689843", "height": 17.5 },
     "majapahit": { "osm": "r6669143", "height": 10.5 }
+  },
+  "facades": {
+    "locaahands": { "osm": "w449150538", "height": 9.9, "open": true },
+    "graha_tunjungan": { "osm": "w449177944", "height": 10.4 },
+    "tunjungan_43": { "osm": "w449178052", "height": 11.6 },
+    "tunjungan_37": { "osm": "w449639966", "height": 8.8 },
+    "varna": { "osm": "w155884096", "height": 12.4 },
+    "tunjungan_60": { "osm": "w449786980", "height": 10.0 },
+    "monumen_pers": { "osm": "w155884324", "height": 7.4, "covers": { "w880729316": 15.2 } },
+    "taman_gantung": { "osm": "w358689845", "height": 12.9, "clearance": 5.3 }
   },
   "routes": [
     {

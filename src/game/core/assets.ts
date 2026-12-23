@@ -8,13 +8,14 @@ export interface GameAssets {
   map: WorldMap;
   car: THREE.Group;
   landmarks: Record<string, THREE.Group>;
+  facades: THREE.Group;
   player: PersonModel;
   motions: MotionLibrary;
 }
 
-const MODELS = { car: "hatchback", siola: "siola", majapahit: "majapahit" } as const;
-/** Jumlah bagian yang dilaporkan `onPart`: tiga bagian peta, tiga model, dan pemain. */
-export const ASSET_PARTS = 7;
+const MODELS = { car: "hatchback", siola: "siola", majapahit: "majapahit", facades: "tunjungan" } as const;
+/** Jumlah bagian yang dilaporkan `onPart`: tiga bagian peta, empat model, dan pemain. */
+export const ASSET_PARTS = 8;
 
 /** Model GLB dari public/models, dicoba ulang bila jaringan putus sebentar. */
 export async function loadModel(name: string): Promise<THREE.Group> {
@@ -43,8 +44,8 @@ export async function loadAssets(onPart: () => void): Promise<GameAssets> {
     onPart();
     return { motions, player };
   };
-  const [map, car, siola, majapahit, { motions, player }] = await Promise.all([loadWorldMap(onPart), model(MODELS.car), model(MODELS.siola), model(MODELS.majapahit), people()]);
-  return { map, car, landmarks: { siola, majapahit }, motions, player };
+  const [map, car, siola, majapahit, facades, { motions, player }] = await Promise.all([loadWorldMap(onPart), model(MODELS.car), model(MODELS.siola), model(MODELS.majapahit), model(MODELS.facades), people()]);
+  return { map, car, landmarks: { siola, majapahit }, facades, motions, player };
 }
 
 export function hasWebGL2(): boolean {

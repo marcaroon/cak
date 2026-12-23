@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-2`.
+Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-3`.
 
 ## Ringkasan
 
@@ -8,7 +8,7 @@ Dijalankan pada 23 Desember 2026, peta versi `2026.12.23-2`.
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 136 dari 136 lulus |
+| Tes unit (Vitest) | 149 dari 149 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus |
 | Validasi peta | 19 dari 19 lulus |
 | Production build | Berhasil |
@@ -103,6 +103,18 @@ Diperiksa di peta asli dengan fisika yang sama seperti game (`traffic`, `fleet`,
 - rute narik ditemukan untuk semua pasangan sampel dan tidak pernah melawan arus
 - jam terbit dan terbenam untuk 23 Desember 2026 cocok dengan Open-Meteo
 
+## Fasad khas Tunjungan
+
+Diperiksa oleh `tests/unit/facades.test.ts` terhadap peta dan model yang dikirim ke pemain:
+
+- setiap fasad di peta punya tepat satu model, dan tidak ada model yang tersisa
+- semua titik model berada di atas denah OSM-nya, dengan kelonggaran 2,2 m untuk atap dan lis (16 m untuk Monumen Pers karena ikut menggambar gedung tetangganya)
+- tidak ada bagian di bawah 4,5 m yang berada di atas badan jalan. Tes ini menemukan kanopi yang menjorok 35 cm dan sulur jembatan setinggi 4,29 m; keduanya sudah diperbaiki
+- mobil bisa lewat di bawah jembatan taman, dan dinding gedungnya tetap tidak bisa ditembus
+- gedung yang tertutup tidak digambar, tetapi bayangannya tetap ada bila dekat
+
+Kemiripannya dinilai dengan mata: tangkapan layar game disandingkan dengan foto rujukan, siang, sore, dan malam. Ukuran seperti tinggi lantai dan lebar petak adalah taksiran dari foto, **belum diukur di lapangan**.
+
 ## Hanya menggambar yang terlihat
 
 Kota dibagi menjadi petak 64 m. Tiap frame, petak, pohon, lampu, kendaraan, dan warga yang di luar layar atau tertutup gedung dilewati.
@@ -115,6 +127,8 @@ Kota dibagi menjadi petak 64 m. Tiap frame, petak, pohon, lampu, kendaraan, dan 
 | Segitiga per frame, kualitas sedang | Turun 37 sampai 52 % |
 | Waktu GPU per frame, rata-rata 6 titik, kualitas sedang siang | 7,5 ms menjadi 6,9 ms |
 
+Tabel di atas diukur sebelum fasad khas ditambahkan. Sesudahnya, 32 pasang gambar di Jalan Tunjungan (siang dan malam, kualitas sedang) dibandingkan lagi dengan dan tanpa penyaringan: tidak ada piksel yang berbeda jelas (ambang 24 dari 255).
+
 Celah di antara gedung yang lebih sempit dari sekitar 4 piksel bisa luput.
 
 ## Performa
@@ -122,14 +136,16 @@ Celah di antara gedung yang lebih sempit dari sekitar 4 piksel bisa luput.
 | | Rendah, siang | Sedang, siang | Sedang, malam hujan | Tinggi, malam hujan |
 | --- | --- | --- | --- | --- |
 | FPS median (sasaran 60) | 59,9 | 59,9 | 59,9 | 59,9 |
-| Waktu frame P95 | 16,9 ms | 16,9 ms | 16,8 ms | 16,8 ms |
-| Frame terburuk | 17,2 ms | 17,8 ms | 17,0 ms | 33,4 ms |
-| Draw call, terbanyak | 204 | 294 | 292 | 381 |
-| Segitiga, terbanyak | 142 ribu | 242 ribu | 257 ribu | 296 ribu |
-| Kendaraan di sekitar pemain, terbanyak | 40 | 61 | 58 | 93 |
-| Unduhan sampai bisa menyetir (sasaran ≤ 15 MB) | 4,2 MB | 4,3 MB | 4,3 MB | 4,6 MB |
-| Unduhan selama pengukuran | 6,8 MB | 7,0 MB | 7,0 MB | 7,4 MB |
-| Waktu sampai bisa menyetir, server lokal | 5,3 dtk | 5,6 dtk | 6,0 dtk | 6,3 dtk |
+| Waktu frame P95 | 16,8 ms | 16,9 ms | 16,9 ms | 16,8 ms |
+| Frame terburuk | 17,1 ms | 17,1 ms | 33,4 ms | 17,1 ms |
+| Draw call, terbanyak | 199 | 302 | 309 | 393 |
+| Segitiga, terbanyak | 169 ribu | 325 ribu | 312 ribu | 355 ribu |
+| Kendaraan di sekitar pemain, terbanyak | 40 | 61 | 59 | 93 |
+| Unduhan sampai bisa menyetir (sasaran ≤ 15 MB) | 5,7 MB | 5,5 MB | 5,5 MB | 5,9 MB |
+| Unduhan selama pengukuran | 8,1 MB | 8,2 MB | 8,2 MB | 8,6 MB |
+| Waktu sampai bisa menyetir, server lokal | 5,4 dtk | 6,2 dtk | 6,4 dtk | 6,2 dtk |
+
+Dibanding sebelum ada fasad khas, unduhan awal bertambah sekitar 1,2 MB dan segitiga terbanyak bertambah sampai sepertiga. FPS median tidak berubah.
 
 Kondisi pengukuran:
 
@@ -149,6 +165,7 @@ Yang perlu diperhatikan:
 
 ## Belum diuji
 
+- **Kemiripan fasad oleh orang yang mengenal Tunjungan.** Baru dibandingkan dengan foto. Beberapa foto berumur bertahun-tahun, jadi warna atau papan nama hari ini bisa berbeda.
 - **Ponsel dan tablet fisik.** Kontrol sentuh hanya diuji lewat emulasi Chrome. Sasaran 30 FPS di ponsel belum diukur.
 - **Firefox, Safari, dan Edge.**
 - **Suara.** Keras lembutnya sudah diukur (mesin, hujan, malam, dan jeda berbeda jelas) dan berjalan tanpa error, tetapi mutunya belum dinilai dengan telinga.

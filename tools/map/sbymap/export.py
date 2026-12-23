@@ -135,6 +135,8 @@ def _building(b, ox: float, oz: float) -> dict:
         out["p"] = [round((cx - ox) * CM), round((cz - oz) * CM), round(hl * CM), round(hw * CM), ang]
     if b.landmark:
         out["lm"] = b.landmark
+    if b.solid:
+        out["o"] = 1
     if b.height_source == "estimate":
         out["e"] = 1
     return out

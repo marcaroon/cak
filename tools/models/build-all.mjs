@@ -10,6 +10,7 @@ const jobs = [
   ["motor", "detail"],
   ["motor", "traffic"],
   ["landmarks"],
+  ["facades"],
 ];
 let failed = 0;
 const next = async () => {

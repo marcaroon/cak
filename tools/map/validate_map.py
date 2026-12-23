@@ -32,6 +32,8 @@ from sbymap.surfaces import tile_index  # noqa: E402
 ROOT = HERE.parent.parent
 LAYERS = ("asphalt", "paving", "sidewalk", "ground", "green", "water")
 GEOD = Geod(ellps="WGS84")
+# Bangunan yang alasnya setinggi ini dilewati kendaraan dari bawah (bus 3,3 m).
+CLEARANCE = 4.5
 
 
 def tri_area(v: np.ndarray, idx: np.ndarray) -> np.ndarray:
@@ -127,7 +129,7 @@ def main() -> int:
     # 5. Permukaan: partisi penuh, sambungan chunk, winding.
     boundary = Polygon(manifest["boundary"])
     area = boundary.buffer(cfg["backdropMargin"], join_style="mitre")
-    total, flipped, counts, asphalt_tris, footprints, props = 0.0, 0, Counter(), [], [], []
+    total, flipped, counts, asphalt_tris, footprints, grounded, props = 0.0, 0, Counter(), [], [], [], []
     seam: dict[str, dict] = {}
     for cid in manifest["chunks"]:
         c = json.loads((base / "chunks" / f"{cid}.json").read_text(encoding="utf-8"))
@@ -148,6 +150,8 @@ def main() -> int:
         for b in c["buildings"]:
             v = np.array(b["v"], dtype=float).reshape(-1, 2) / 100 + origin
             footprints.append((b["id"], Polygon(v[: b["r"][0]])))
+            if b.get("m", 0) < CLEARANCE * 100:
+                grounded.append(footprints[-1])
             counts["gedung"] += 1
         for key in ("trees", "lamps", "signs", "furniture"):
             counts[key] += len(c[key])
@@ -162,7 +166,7 @@ def main() -> int:
     inner_tiles = tile_index(asphalt.buffer(-0.2), 128.0)
     drive = unary_union([l.buffer(e["wd"] / 2 - 0.2, cap_style="flat") for l, e in zip(lines, graph["edges"])])
     drive_tiles = tile_index(drive, 128.0)
-    overlap = [(bid, round(sum(p.intersection(drive_tiles.geometries[i]).area for i in drive_tiles.query(p, predicate="intersects")), 2)) for bid, p in footprints]
+    overlap = [(bid, round(sum(p.intersection(drive_tiles.geometries[i]).area for i in drive_tiles.query(p, predicate="intersects")), 2)) for bid, p in grounded]
     overlap = [o for o in overlap if o[1] > 0.5]
     check("Gedung yang memotong jalur mobil", not overlap, overlap[:8] or 0, "0 gedung (> 0,5 m²)")
     blocked = sum(1 for p in props if len(inner_tiles.query(p, predicate="intersects")))
@@ -181,7 +185,8 @@ def main() -> int:
     lost = [p[1] for p in graph["places"] if lines[p[4]].distance(Point(p[2] / 100, p[3] / 100)) > 120]
     check("Tempat misi yang jauh dari ruas jalannya (> 120 m)", not lost, lost or 0, "0")
     points = [manifest["spawn"], *[g for r in routes for g in (r["start"], *r["checkpoints"])]]
-    bad = [g for g in points if len(building_tree.query(Point(g["x"], g["z"]).buffer(2.2), predicate="intersects")) or not len(road_tiles.query(Point(g["x"], g["z"]), predicate="intersects"))]
+    ground_tree = STRtree([p for _, p in grounded])
+    bad = [g for g in points if len(ground_tree.query(Point(g["x"], g["z"]).buffer(2.2), predicate="intersects")) or not len(road_tiles.query(Point(g["x"], g["z"]), predicate="intersects"))]
     check("Titik awal dan checkpoint di luar aspal atau menempel gedung", not bad, len(bad), "0")
     for r in routes:
         p = np.array(r["path"])

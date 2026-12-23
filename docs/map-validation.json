@@ -1,5 +1,5 @@
 {
-  "mapVersion": "2026.12.23-2",
+  "mapVersion": "2026.12.23-3",
   "snapshot": "2026-12-23T03:33:21Z",
   "checks": [
     {
@@ -125,7 +125,7 @@
   ],
   "counts": {
     "segitiga": 62686,
-    "gedung": 11108,
+    "gedung": 11107,
     "trees": 1162,
     "lamps": 1348,
     "signs": 84,

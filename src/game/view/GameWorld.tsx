@@ -18,6 +18,7 @@ import { rideHeight, SPECS, VEHICLE, type VehicleKind } from "../vehicle/config"
 import { BoundaryWalls } from "../world/BoundaryWalls";
 import { ChunkStreamer } from "../world/ChunkStreamer";
 import { CityLight } from "../world/CityLight";
+import { Landmarks } from "../world/Landmarks";
 import { createWorldMaterials } from "../world/materials";
 import { createPropGeometries } from "../world/propGeometry";
 import { QUALITY } from "../world/quality";
@@ -71,23 +72,12 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const boundary = new BoundaryWalls(rapier, world, manifest, materials.facade);
     root.add(boundary.group);
 
-    const places: { id: string; box: THREE.Box3 }[] = [];
-    for (const [name, model] of Object.entries(assets.landmarks)) {
-      const at = manifest.landmarks[name];
-      if (!at) continue;
-      const copy = model.clone();
-      copy.position.set(at[0], 0, at[1]);
-      copy.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
-      });
-      nightGlass(copy, city);
-      root.add(copy);
-      places.push({ id: name, box: new THREE.Box3().setFromObject(copy) });
-    }
+    const landmarks = new Landmarks(assets, manifest, city);
+    root.add(landmarks.group);
 
     const streamer = new ChunkStreamer({ rapier, world, manifest, baseUrl: assets.map.baseUrl, materials, props, viewDistance: QUALITY[useSettings.getState().quality].viewDistance });
     root.add(streamer.group);
-    const session = new GameSession({ rapier, world, stepWorld: step, map: assets.map, streamer, mode, places });
+    const session = new GameSession({ rapier, world, stepWorld: step, map: assets.map, streamer, mode, places: landmarks.places });
     session.surface = gl.domElement;
     const daylight = new Daylight(gl, scene, session.env, city);
     root.add(daylight.group);
@@ -285,6 +275,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         view.begin(camera as THREE.PerspectiveCamera);
         const { shadowRange } = QUALITY[useSettings.getState().quality];
         streamer.cull(view, viewer.x, viewer.z, shadowRange && shadowRange * 2);
+        landmarks.cull(view, viewer.x, viewer.z, shadowRange);
         const paused = phase === "paused" || useGame.getState().mapOpen;
         daylight.update(paused ? 0 : Math.min(delta, 0.1), camera.position, viewer);
         const { night } = session.env;
@@ -377,7 +368,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     };
     if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("uji")) {
       const autopilot = (topSpeed?: number) => (session.autopilot = new Autopilot(session.tracker, session.car, topSpeed));
-      Object.assign(window, { __surabaya: { session, streamer, daylight, city, stats, gl, scene, useGame, useSettings, photo, view, autopilot } });
+      Object.assign(window, { __surabaya: { session, streamer, landmarks, daylight, city, stats, gl, scene, useGame, useSettings, photo, view, autopilot } });
     }
     return () => {
       runtime.current?.dispose();
@@ -388,30 +379,6 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
   // Prioritas negatif: berjalan sebelum R3F merender, tanpa mengambil alih render.
   useFrame((_, delta) => runtime.current?.update(Math.min(delta, 0.25)), -1);
   return null;
-}
-
-/** Sebagian jendela gedung bersejarah menyala pada malam hari. */
-function nightGlass(building: THREE.Object3D, city: CityLight): void {
-  building.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const m = o.material as THREE.MeshStandardMaterial;
-    if (m.name === "glass") {
-      m.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <emissivemap_fragment>",
-          `#include <emissivemap_fragment>
-          if (uNight > 0.002) {
-            vec3 p = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
-            vec2 cell = floor(vec2((p.x + p.z) / 2.9, p.y / 3.6));
-            float chance = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5);
-            totalEmissiveRadiance += vec3(1.0, 0.72, 0.4) * step(p.y < 4.0 ? 0.3 : 1.0 - uLit * 1.2, chance) * (0.3 + 0.4 * fract(chance * 13.0)) * uNight;
-          }`,
-        );
-      };
-      m.customProgramCacheKey = () => "night-glass";
-    }
-  });
-  city.apply(building);
 }
 
 function forwardOf(p: { qx: number; qy: number; qz: number; qw: number }): { x: number; z: number } {

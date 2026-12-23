@@ -115,7 +115,7 @@ def main() -> None:
         "boundary": [[round(x, 2), round(z, 2)] for x, z in boundary.exterior.coords[:-1]],
         "boundaryWgs84": cfg["playableBoundary"],
         "barriers": [[round(v, 2) for xy in l.coords for v in xy] for l in export.lines_in(boundary.exterior.intersection(surf.asphalt.union(surf.paving))) if l.length > 0.5],
-        "spawn": gate, "landmarks": {k: [round(x, 2), round(z, 2)] for k, (x, z) in centers.items()},
+        "spawn": gate, **{group: {k: [round(v, 2) for v in centers[k]] for k in cfg[group]} for group in ("landmarks", "facades")},
         "source": {**{k: cfg["source"][k] for k in ("provider", "license", "attribution", "attributionUrl")}, "snapshot": data.snapshot, "sha256": digest},
         "elevation": "datar (0 m); data elevasi belum dipakai",
         "stats": {

@@ -38,6 +38,7 @@ class Building:
     front: list[int]  # indeks sisi yang menghadap jalan utama
     roof: list[float] | None  # cx, cz, setengah panjang, setengah lebar, sudut
     landmark: str = ""
+    solid: bool = False  # model fasad yang menutup pandangan sampai setinggi `height`
 
 
 @dataclass
@@ -80,7 +81,11 @@ def build_buildings(osm: OsmData, roads: list[Road], main_road: BaseGeometry, ar
     # Jalan kecil yang bisa dilalui juga harus bebas dari gedung.
     keep_clear = unary_union([main_road.buffer(0.5), *[r.line().buffer(r.width / 2 + 0.15, cap_style="flat") for r in roads if r.drivable and not r.main]])
     clear_index = tile_index(keep_clear, 128.0)
-    landmarks = {v["osm"]: (k, v["height"]) for k, v in cfg["landmarks"].items()}
+    landmarks = {v["osm"]: (k, v["height"], 0.0) for k, v in cfg["landmarks"].items()}
+    for k, v in cfg.get("facades", {}).items():
+        landmarks[v["osm"]] = (k, v["height"], v.get("clearance", 0.0))
+        # Bangunan tetangga yang ikut tergambar di model yang sama.
+        landmarks.update({osm_id: ("", height, 0.0) for osm_id, height in v.get("covers", {}).items()})
     result: list[Building] = []
     for key, shape, tags in raw_footprints(osm):
         if not shape.is_valid:
@@ -89,7 +94,8 @@ def build_buildings(osm: OsmData, roads: list[Road], main_road: BaseGeometry, ar
             continue
         hits = [clear_index.geometries[i] for i in clear_index.query(shape, predicate="intersects")]
         clear = unary_union(hits)
-        overlap = shape.intersection(clear).area
+        # Jembatan layang melintas di atas jalan, jadi denahnya tidak dipotong.
+        overlap = 0.0 if landmarks.get(key, ("", 0, 0))[2] else shape.intersection(clear).area
         parts = polygons(shape)
         if overlap > 0.05:
             parts = [p for p in polygons(shape.difference(clear).buffer(-0.3).buffer(0.3, join_style="mitre")) if p.area > 6]
@@ -119,9 +125,9 @@ def _describe(bid, key, ring, tags, landmarks, tree, lines, halves, cfg) -> Buil
     kind = tags.get("building", "yes")
     levels_tag, height_tag = parse_float(tags.get("building:levels")), parse_float(tags.get("height"))
     lh, a = cfg["levelHeight"], ring.area
-    landmark = ""
+    landmark, base = "", parse_float(tags.get("min_height")) or 0.0
     if key in landmarks:
-        landmark, height = landmarks[key]
+        landmark, height, base = landmarks[key]
         source, levels = "landmark", int(levels_tag or 3)
     elif height_tag:
         height, source, levels = height_tag, "height", int(levels_tag or max(1, round(height_tag / lh)))
@@ -131,7 +137,7 @@ def _describe(bid, key, ring, tags, landmarks, tree, lines, halves, cfg) -> Buil
     else:
         levels, source = _guess_levels(a, by_street, seed), "estimate"
         height = levels * (3.1 if a < 150 else lh) + 0.5 + seed * 0.9
-    if landmark:
+    if key in landmarks:
         style = LANDMARK
     elif kind in CIVIC_KINDS or tags.get("amenity") in ("place_of_worship", "school", "townhall"):
         style = CIVIC
@@ -145,7 +151,7 @@ def _describe(bid, key, ring, tags, landmarks, tree, lines, halves, cfg) -> Buil
         style = HOUSE
     front = _street_sides(ring, tree, lines, halves) if by_street else []
     roof = _pitched_roof(ring) if style in (HOUSE, CIVIC) and levels <= 2 and a < 420 else None
-    return Building(bid, ring, round(height, 2), parse_float(tags.get("min_height")) or 0.0, source, levels, style, seed, tags.get("name", ""), front, roof, landmark)
+    return Building(bid, ring, round(height, 2), base, source, levels, style, seed, tags.get("name", ""), front, roof, landmark, landmark in cfg["facades"] and not base and not cfg["facades"][landmark].get("open"))
 
 
 def _guess_levels(area: float, by_street: bool, seed: float) -> int:

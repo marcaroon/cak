@@ -161,21 +161,31 @@ function armLamp(): THREE.BufferGeometry {
   return b.build();
 }
 
-/** Lampu hias bergaya lama di Jalan Tunjungan: tiang hijau tua, dua lentera. */
+/** Lampu hias di Jalan Tunjungan: tiang hitam beraksen emas, dua lentera di lengan dan satu di puncak. */
 function classicLamp(): THREE.BufferGeometry {
   const b = new PropBuilder();
-  const iron: [number, number, number] = [0.03, 0.09, 0.07];
+  const iron: [number, number, number] = [0.03, 0.03, 0.03];
+  const gold: [number, number, number] = [0.5, 0.33, 0.1];
   const glass: [number, number, number] = [1.05, 0.98, 0.8];
+  const v = (x: number, y: number) => new THREE.Vector3(x, y, 0);
   b.box(0, 0.25, 0, 0.2, 0.25, 0.2, iron);
-  b.tube(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0, 1.1, 0), 0.14, 0.07, 8, iron);
-  b.tube(new THREE.Vector3(0, 1.1, 0), new THREE.Vector3(0, 4.1, 0), 0.06, 0.05, 7, iron);
-  b.tube(new THREE.Vector3(-0.75, 3.75, 0), new THREE.Vector3(0.75, 3.75, 0), 0.035, 0.035, 5, iron);
-  b.box(0, 4.18, 0, 0.09, 0.09, 0.09, iron);
+  b.box(0, 0.52, 0, 0.22, 0.03, 0.22, gold);
+  b.tube(v(0, 0.55), v(0, 1.1), 0.14, 0.07, 8, iron);
+  b.tube(v(0, 1.1), v(0, 1.2), 0.1, 0.1, 8, gold);
+  b.tube(v(0, 1.2), v(0, 3.4), 0.06, 0.05, 7, iron);
+  b.tube(v(0, 3.4), v(0, 4.55), 0.075, 0.05, 7, gold);
+  const lantern = (x: number, y: number) => {
+    b.tube(v(x, y - 0.1), v(x, y), 0.05, 0.12, 6, gold);
+    b.tube(v(x, y), v(x, y + 0.4), 0.12, 0.19, 6, glass);
+    b.tube(v(x, y + 0.4), v(x, y + 0.63), 0.23, 0.03, 6, iron);
+  };
   for (const s of [-1, 1]) {
-    b.tube(new THREE.Vector3(s * 0.75, 3.7, 0), new THREE.Vector3(s * 0.75, 3.92, 0), 0.05, 0.12, 6, iron);
-    b.tube(new THREE.Vector3(s * 0.75, 3.92, 0), new THREE.Vector3(s * 0.75, 4.32, 0), 0.12, 0.19, 6, glass);
-    b.tube(new THREE.Vector3(s * 0.75, 4.32, 0), new THREE.Vector3(s * 0.75, 4.55, 0), 0.23, 0.03, 6, iron);
+    // Lengan melengkung turun lalu naik ke lentera.
+    const arm = [v(0, 3.95), v(s * 0.3, 3.62), v(s * 0.6, 3.6), v(s * 0.75, 3.84)];
+    for (let i = 0; i < 3; i++) b.tube(arm[i], arm[i + 1], 0.035, 0.03, 5, gold);
+    lantern(s * 0.75, 3.92);
   }
+  lantern(0, 4.62);
   return b.build();
 }
 

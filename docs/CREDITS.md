@@ -16,13 +16,30 @@ Cuaca dari [BMKG](https://www.bmkg.go.id/data/prakiraan-cuaca), prakiraan untuk 
 | Motor matik dan pengendaranya (`vehicles/motor.glb`, `vehicles/riders.glb`) | Blender, `tools/models/motor.py`. Pengendaranya dari Rocketbox, lihat di bawah |
 | Tiang, kabel, gerobak, halte, reklame, bangku, lampu lalu lintas | Dibentuk saat chunk dimuat, `src/game/world/furniture.ts` dan `src/game/view/SignalView.ts` |
 | Siola dan Majapahit (`siola.glb`, `majapahit.glb`) | Blender, `tools/models/landmarks.py`, di atas denah OSM |
+| Delapan fasad khas Tunjungan (`tunjungan.glb`) | Blender, `tools/models/facades.py` dan `facade_kit.py`, di atas denah OSM. Teksturnya dibuat dengan rumus, bukan dari foto |
 | Tekstur jalan, fasad, papan toko, langit, pohon | Digambar saat game dimuat, `src/game/world` |
 | Suara mesin, ban, klakson, hujan, guntur, burung, jangkrik, penjual keliling | Disintesis dengan Web Audio, `src/game/audio` |
 | Gambar halaman awal | Tangkapan layar game, `tools/capture-hero.mjs` |
 
 Foto referensi untuk bentuk bangunan, tidak disertakan dalam proyek: [Tunjungan Siola di 2022](https://commons.wikimedia.org/wiki/File:Tunjungan_Siola_di_2022.jpg) dan [Hotel Majapahit](https://en.wikipedia.org/wiki/Hotel_Majapahit).
 
-Merek di reklame dan gerobak adalah rekaan. Nama usaha di papan toko bersifat umum dan tidak merujuk ke usaha tertentu.
+### Foto rujukan fasad Tunjungan
+
+Foto-foto ini hanya dilihat untuk menaksir bentuk, tinggi, dan warna. Tidak ada yang disalin ke dalam proyek atau dipakai sebagai tekstur.
+
+| Gedung | Foto | Pembuat dan lisensi |
+| --- | --- | --- |
+| Locaāhands | [2025 (01)](https://commons.wikimedia.org/wiki/File:Loca%C4%81hands,_2025_(01).jpg) | Bahnfrend, CC BY-SA 4.0 |
+| Graha Tunjungan | [2025 (01)](https://commons.wikimedia.org/wiki/File:Graha_Tunjungan,_2025_(01).jpg) | Bahnfrend, CC BY-SA 4.0 |
+| Varna Hotel dan no. 37 | [2025 (01)](https://commons.wikimedia.org/wiki/File:Varna_Culture_Hotel,_2025_(01).jpg), [2025 (02)](https://commons.wikimedia.org/wiki/File:Varna_Culture_Hotel,_2025_(02).jpg) | Bahnfrend, CC BY-SA 4.0 |
+| Suasana dan lampu jalan | [2025 (01)](https://commons.wikimedia.org/wiki/File:Tunjungan,_2025_(01).jpg), [2025 (02)](https://commons.wikimedia.org/wiki/File:Tunjungan,_2025_(02).jpg) | Bahnfrend, CC BY-SA 4.0 |
+| No. 60 | [Rabobank Tunjungan (historical)](https://commons.wikimedia.org/wiki/File:Rabobank_Tunjungan_(historical)_-_panoramio.jpg) | Panoramio, CC BY-SA 3.0 |
+| Monumen Pers Perjuangan | [Gedung Seiko](https://commons.wikimedia.org/wiki/File:Gedung_Seiko_Tunjungan_Surabaya.jpg), [2025 (01)](https://commons.wikimedia.org/wiki/File:Monumen_Pers_Perjuangan_Surabaya,_2025_(01).jpg), [(2)](https://commons.wikimedia.org/wiki/File:Monumen_Pers_Perjuangan_Surabaya_(2).jpg) | Rony Sugiharto, CC BY-SA 4.0; Bahnfrend, CC BY-SA 4.0; pembuat ketiga di halaman berkasnya |
+| Seluruh koridor, termasuk no. 43 dan jembatan | [Mapillary](https://www.mapillary.com/), 23 Oktober 2024 | danbjoseph untuk Palang Merah Indonesia, CC BY-SA 4.0 |
+
+**Google Street View tidak dipakai.** [Pedomannya](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) melarang membuat data dari citra Street View, termasuk menjiplaknya.
+
+Merek di reklame dan gerobak adalah rekaan. Nama usaha di papan toko bersifat umum dan tidak merujuk ke usaha tertentu. Pengecualiannya nama gedung yang memang menjadi penanda tempat, yaitu Varna Hotel dan Graha Tunjungan. Game ini tidak berafiliasi dengan keduanya.
 
 ## Perangkat lunak dan font
 

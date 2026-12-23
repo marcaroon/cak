@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const [name, ...rest] = process.argv.slice(2);
 const script = path.join(here, `${name}.py`);
 if (!name || !existsSync(script)) {
-  console.error("Pakai: node tools/models/run-blender.mjs <" + readdirSync(here).filter((f) => f.endsWith(".py") && f !== "common.py").map((f) => f.slice(0, -3)).join("|") + ">");
+  console.error("Pakai: node tools/models/run-blender.mjs <" + readdirSync(here).filter((f) => f.endsWith(".py") && !["common.py", "footprint.py", "facade_kit.py"].includes(f)).map((f) => f.slice(0, -3)).join("|") + ">");
   process.exit(2);
 }
 const candidates = [process.env.BLENDER_PATH, "D:/Blender/blender.exe", "/Applications/Blender.app/Contents/MacOS/Blender", "/usr/bin/blender"];

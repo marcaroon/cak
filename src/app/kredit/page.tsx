@@ -27,7 +27,7 @@ export default function CreditsPage() {
         <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a> (CC BY 4.0). Sumber yang sedang dipakai tampil di menu jeda.
       </p>
       <h2 className="mt-9 text-2xl font-bold">Aset game</h2>
-      <p className="mt-2 text-white/85">Semua kendaraan, Gedung Siola, Hotel Majapahit, perabot jalan, tekstur bangunan, dan suara dibuat khusus untuk Surabaya Drive. Merek di reklame, gerobak, dan kendaraan adalah rekaan.</p>
+      <p className="mt-2 text-white/85">Semua kendaraan, Gedung Siola, Hotel Majapahit, fasad khas Jalan Tunjungan, perabot jalan, tekstur bangunan, dan suara dibuat khusus untuk Surabaya Drive. Merek di reklame, gerobak, dan kendaraan adalah rekaan. Nama gedung seperti Varna Hotel dan Graha Tunjungan adalah penanda tempat; game ini tidak berafiliasi dengan pemiliknya.</p>
       <p className="mt-3 text-white/85">
         Karakter dan animasi orang berasal dari{" "}
         <a className="underline" href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noreferrer">Microsoft Rocketbox</a>, © 2020 Microsoft, disederhanakan untuk web dan dipakai dengan{" "}
