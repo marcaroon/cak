@@ -21,6 +21,8 @@ export class CarModel {
   private readonly spinning: THREE.Group[] = [];
   private readonly tail: THREE.MeshStandardMaterial[] = [];
   private readonly lamps: THREE.MeshStandardMaterial[] = [];
+  private readonly paintwork: THREE.MeshStandardMaterial[] = [];
+  private color = "";
   private readonly owned: THREE.Material[] = [];
   private readonly door: THREE.Object3D | null;
   private readonly helm: THREE.Object3D | null;
@@ -66,7 +68,7 @@ export class CarModel {
         const m = (o.material as THREE.MeshStandardMaterial).clone();
         this.owned.push(m);
         o.material = m;
-        if (m.name === "paint") m.color.set(paint);
+        if (m.name === "paint") this.paintwork.push(m);
         if (m.name === "taillight") {
           m.emissive.set("#ff1a0d");
           this.tail.push(m);
@@ -78,7 +80,14 @@ export class CarModel {
         if (m.name === "glass") m.envMapIntensity = 1.4;
       });
     }
+    this.setPaint(paint);
     this.setBrake(false);
+  }
+
+  setPaint(color: string): void {
+    if (this.color === color) return;
+    this.color = color;
+    for (const m of this.paintwork) m.color.set(color);
   }
 
   /** Bagian bergerak dari GLB; titik putarnya adalah origin objek di Blender. */

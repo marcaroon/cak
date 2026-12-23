@@ -100,12 +100,13 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       let model = cars.get(ride.id);
       if (!model) {
         const { kind } = ride.sim.spec;
-        model = new CarModel(models.get(kind)!, ride.sim.spec, ride.seed === null ? OWN_PAINT : paintOf(kind, ride.seed));
+        model = new CarModel(models.get(kind)!, ride.sim.spec, ride.seed === null ? session.paint : paintOf(kind, ride.seed));
         cars.set(ride.id, model);
         city.apply(model.root);
         if (model.helmet) city.apply(model.helmet);
         root.add(model.root);
       }
+      if (ride.seed === null) model.setPaint(session.paint);
       return model;
     };
     const signals = new SignalView(session.signals, session.graph);
@@ -192,8 +193,12 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     };
     const loadBorrowable = async () => {
       for (const kind of BORROWABLE) {
-        const model = await loadModel(`vehicles/${kind}`);
+        const model = await loadModel(`vehicles/${kind}`).catch(() => null);
         if (closed) return;
+        if (!model) {
+          useGame.setState((s) => ({ garageModels: { ...s.garageModels, [kind]: "failed" } }));
+          continue;
+        }
         // Disimpan selama permainan: shader ikut terhapus bila materialnya dibuang.
         const understudy = new CarModel(model, SPECS[kind], paintOf(kind, 0));
         understudies.push(understudy);
@@ -202,7 +207,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         await rehearse(understudy.root);
         if (closed) return;
         models.set(kind, model);
-        session.available.add(kind);
+        session.modelReady(kind);
       }
     };
     const fleetReady = session.traffic ? loadFleet().catch((error: unknown) => console.warn("Lalu lintas tidak dimuat:", error)) : Promise.resolve();
@@ -299,7 +304,13 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         for (const ride of rides) {
           const model = carOf(ride);
           const mine = ride === active;
-          model.setPose(mine ? pose : ride.sim.current, ride.sim.lean);
+          const at = mine ? pose : ride.sim.current;
+          const { size } = ride.sim.spec;
+          // Kendaraan dekat tetap bisa membayangi jalan di dalam layar.
+          model.root.visible = mine || Math.hypot(at.x - viewer.x, at.z - viewer.z) <= shadowRange + size.l
+            || view.disc(at.x, at.z, size.l / 2 + 0.6, at.y + size.h + 0.6);
+          if (!model.root.visible) continue;
+          model.setPose(at, ride.sim.lean);
           model.setDoor(mine ? session.player.door : 0);
           model.setHelm(ride.sim.steer);
           model.setWheels(ride.sim.wheels, delta);

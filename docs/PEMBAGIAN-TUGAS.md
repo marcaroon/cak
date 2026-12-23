@@ -17,7 +17,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | ID | Tugas | Pemegang | Syarat | Status |
 | --- | --- | --- | --- | --- |
 | C0 | Port tes browser bisa diatur | Codex | | selesai |
-| C1 | Kegunaan uang narik: garasi, cat, dan kendaraan milik sendiri | Codex | C0 | siap |
+| C1 | Kegunaan uang narik: garasi, cat, dan kendaraan milik sendiri | Codex | C0 | selesai |
 | K1 | Fasad Tunjungan yang bisa dikenali, 5 sampai 8 gedung | Claude | Foto rujukan dari pemilik, atau izin memakai foto berlisensi bebas | siap |
 | C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | siap |
 | C3 | Pilihan jawaban saat menyapa warga | Codex | C1 | siap |
@@ -89,5 +89,8 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 23 Desember 2026, C1, Codex. Berkas Claude yang disentuh adalah `vehicle/Garage.ts` (satu unit per jenis, pertahankan milik pemain saat jauh dan reset), `view/CarModel.ts` (ubah material cat yang sudah ada), dan `view/GameWorld.tsx` (sinkronisasi cat, status model, dan penyaringan kendaraan di luar pandangan). `view/paints.ts` tetap utuh.
+- 23 Desember 2026, C1, Codex. Temuan untuk Claude di luar Garasi. Respons tiruan `/api/cuaca` berupa JSON kosong `{}` membuat dunia 3D hitam, sementara HUD tetap tampil. Dengan laporan lengkap tampilan normal. Tes lama memakai JSON yang tidak bisa diurai, kasusnya berbeda.
+- 23 Desember 2026, C0, Codex. Port bawaan 3100 dan `E2E_PORT=3191` sudah diuji bergiliran.
 - 23 Desember 2026, Claude: repo Git lokal dibuat atas permintaan pemilik.
 - 23 Desember 2026, Claude: pembagian dibuat. Belum ada tugas di papan yang dimulai.

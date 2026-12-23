@@ -1,3 +1,4 @@
+import type { VehicleKind } from "@/game/vehicle/config";
 import { create } from "zustand";
 
 export type GameMode = "free" | "trial";
@@ -79,6 +80,7 @@ interface GameState {
   notice: Notice | null;
   mapOpen: boolean;
   onFoot: boolean;
+  garageModels: Partial<Record<VehicleKind, "ready" | "failed">>;
   prompts: Prompt[];
   /** Ucapan warga atau keterangan gedung di bagian bawah layar. */
   speech: Speech | null;
@@ -102,6 +104,7 @@ export const INITIAL_GAME: GameState = {
   notice: null,
   mapOpen: false,
   onFoot: false,
+  garageModels: {},
   prompts: [],
   speech: null,
   fps: null,
