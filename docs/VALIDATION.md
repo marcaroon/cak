@@ -55,6 +55,8 @@ Pengemudi otomatis menyelesaikan rute 3,3 km di peta asli dalam 3:58. Mobil meli
 
 ## Tes browser
 
+C0 diuji dengan server dari worktree Codex. Semua 19 tes lulus di port bawaan 3100, lalu lulus lagi dengan `E2E_PORT=3191`.
+
 Diuji di atas production build:
 
 - halaman awal sampai mobil berjalan, tanpa error konsol atau berkas yang hilang

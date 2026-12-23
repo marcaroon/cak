@@ -45,7 +45,7 @@ Perintah lengkap ada di README. Hasil terakhir:
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus |
 | `npm run map:validate` | 19 lulus |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 19 lulus |
+| `npm run test:e2e` | 19 lulus di port 3100 dan 3191 (C0) |
 | `npm run perf` | 60 FPS median di tiga kualitas, juga malam hujan, 1080p, Iris Xe |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
@@ -88,7 +88,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 
 ## Jebakan yang sudah pernah kena
 
-- **Build lama di port 3100.** Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.
+- **Build lama di port tes.** Pilih `E2E_PORT` yang kosong (bawaan 3100), lalu sesuaikan `--url` untuk pengukuran. Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.
 - **Tombol sentuh.** Browser tidak mengirim `click` untuk jari kedua selama jari lain menahan gas atau tongkat. Pakai `tapping` di `src/components/play/Hud.tsx`, bukan `onClick` saja.
 - **Simulasi sentuh di tes.** `touchEnd` pada `Input.dispatchTouchEvent` diisi titik yang diangkat, bukan titik yang masih menempel.
 - **Tes browser bersamaan.** Tiga browser sekaligus di kualitas sedang pernah gagal dengan `ERR_INSUFFICIENT_RESOURCES`. Karena itu `openPlay` memakai kualitas rendah.
@@ -101,7 +101,7 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 
 ## Langkah berikutnya
 
-1. **Codex: C0 dan C1**, kegunaan uang narik.
+1. **Codex: C1**, kegunaan uang narik.
 2. **Claude: K1**, fasad Tunjungan yang bisa dikenali.
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan K5 dan K6.
 

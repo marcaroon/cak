@@ -16,7 +16,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 
 | ID | Tugas | Pemegang | Syarat | Status |
 | --- | --- | --- | --- | --- |
-| C0 | Port tes browser bisa diatur | Codex | | siap |
+| C0 | Port tes browser bisa diatur | Codex | | selesai |
 | C1 | Kegunaan uang narik: garasi, cat, dan kendaraan milik sendiri | Codex | C0 | siap |
 | K1 | Fasad Tunjungan yang bisa dikenali, 5 sampai 8 gedung | Claude | Foto rujukan dari pemilik, atau izin memakai foto berlisensi bebas | siap |
 | C2 | Pengaturan "layar bersih" yang juga menyembunyikan minimap | Codex | C1 | siap |
@@ -72,7 +72,7 @@ Yang tetap harus bergiliran:
 
 | Sumber daya | Aturan |
 | --- | --- |
-| Port 3100 | Playwright memakai ulang server apa pun yang sudah ada di port ini. Server pihak lain berarti menguji kode pihak lain. C0 memperbaikinya |
+| Port tes | Playwright memakai ulang server pada port terpilih. Pakai `E2E_PORT` yang berbeda tiap worktree, bawaan 3100 |
 | Port 3000 | Dipakai server pengembangan. Bila sudah terisi, pakai port lain; jangan mematikan server yang bukan milikmu |
 | Folder `.next` | Di folder yang sama, jangan menjalankan `npm run build` saat pihak lain sedang menguji |
 | GPU | Ukur performa hanya saat tidak ada tes browser atau render lain, karena angkanya akan salah |

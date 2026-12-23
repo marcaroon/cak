@@ -61,6 +61,15 @@ Di layar sentuh, tombol setir ada di kiri dan pedal di kanan. Saat jalan kaki, t
 | `npm run models:build` | Bangun ulang semua kendaraan dan gedung ikonik dengan Blender |
 | `npm run models:people` | Bangun ulang orang dan animasinya dari berkas sumber Rocketbox |
 
+Playwright memakai port 3100 secara bawaan dan memakai ulang server yang sudah berjalan. Pilih port kosong untuk menguji build dari worktree ini. Contoh di PowerShell
+
+```powershell
+npm run build
+$env:E2E_PORT = "3191"
+npm run test:e2e
+Remove-Item Env:E2E_PORT
+```
+
 Contoh mengukur performa di PowerShell, dengan server di satu terminal:
 
 ```powershell
