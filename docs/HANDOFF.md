@@ -130,6 +130,8 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - Blender di komputer ini hanya bisa dijalankan lewat `tools/models/run-blender.mjs`; dipanggil langsung, ia menggantung karena WMI.
 - Dua blok bertanda `BEGIN:nextjs` di `AGENTS.md` ditulis ulang oleh `next dev`. Aturan proyek ditulis di luar blok itu.
 - `npm run map:test` memakai Python sistem, yang di komputer ini tidak punya pytest. Pakai perintah venv di atas.
+- **K13:** permainan siap sekitar 1,6 detik lebih lambat daripada sebelumnya, dan tes browser dengan 3 worker sering melewati batas waktu di laptop ini, di kode sebelum K13 pun begitu. Pakai `--workers=1` untuk hasil yang bisa dipercaya. Rinciannya di `docs/VALIDATION.md`.
+- **K13:** rumah pengisi, isi gang, dan watak kampung adalah taksiran, bukan survei. Watak bisa dikoreksi per nama jalan lewat `alleys.characters` di `tools/map/config.json`.
 - `public/maps` berlisensi ODbL dan harus tetap tersedia bila game dipublikasikan.
 
 ## Jebakan yang sudah pernah kena

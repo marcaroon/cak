@@ -14,6 +14,37 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | Production build | Berhasil |
 | Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker pada K11. Setelah kamera diubah: 33 lulus, 3 melewati batas waktu memuat karena berjalan bersamaan dengan tes unit, lalu ketiganya lulus saat diulang di build yang sama |
 
+## Kampung dan gang (K13)
+
+Dijalankan 25 Desember 2026 di cabang `claude/k13-kampung-8d0a9e`, peta `2026.12.23-4-k13`.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| ESLint, TypeScript, build | Tanpa error |
+| Tes unit | 245 dari 245 lulus |
+| Tes pipeline | 20 dari 20 lulus |
+| Validasi peta | 21 dari 21 lulus, termasuk satu pemeriksaan baru: tidak ada rumah, tembok, motor, atau perabot di jalur jalan gang |
+| Tes browser | Ke-36 tes pernah lulus pada build yang sama, tetapi tidak dalam satu putaran: dengan 3 worker 16 lulus dan 20 gagal; ke-20 itu lulus semua saat diulang dengan 1 worker |
+
+- **Tes browser dengan 3 worker belum bisa diandalkan di laptop ini.** Kegagalan yang tercatat berupa batas waktu terlampaui. Tiga tes di antaranya juga gagal pada kode sebelum K13 (`b64bf7a`) dengan cara jalan yang sama. Tidak ada tes atau batas waktu yang dilonggarkan.
+- Enam titik foto dilihat dari tinggi mata sebelum dan sesudah, ditambah malam, dua gapura, pos kamling, warung, dan musala. **Kemiripannya baru dinilai Claude dengan mata.**
+- Isi peta: 343 ruas gang sepanjang 35,2 km, 4.132 rumah pengisi, 2.280 motor di gang, 91 gapura bernama, 222 warung, 34 musala, 58 pos kamling, dan 588 makam. **Letak rumah pengisi dan isi gang karangan yang wajar, bukan survei.** Watak kampung ditaksir dari ukuran denah dan jarak ke Kali Mas.
+
+Performa, kualitas sedang 1920 × 1080, siang, laptop dicolok, build lama dan K13 diukur bergantian (K13, lama, K13):
+
+| Ukuran | Sebelum K13 (2 kali) | K13 (4 kali) |
+| --- | --- | --- |
+| FPS median | 59,88 | 59,88 |
+| Waktu frame P95 | 17,2 dan 33,2 ms | 16,9 sampai 33,2 ms |
+| Frame di atas 33 ms | 45 dan 56 | 25 sampai 62 |
+| Resolusi di akhir | 1920 × 1080 dan 1632 × 918 | 1728 × 972 sampai 1824 × 1026 |
+| Segitiga terbanyak | 477 ribu | 632 ribu |
+| Siap dikendarai, rata-rata | 10,0 detik | 11,6 detik |
+
+- Dua pengukuran K13 sebelumnya hanya 56,5 dan 56,2 FPS median. Hampir semua frame-nya kelipatan 17,8 ms, seolah detak layar Chrome melambat, tetapi patokan halaman kosong tidak diambil saat itu, jadi **sebabnya belum terbukti**. Pada pengukuran di tabel, halaman kosong berdetak 16,7 ms.
+- Berjalan 8 m/detik di dalam gang selama 9 detik: median 16,6 sampai 16,7 ms di Plemahan dan satu gang kedua, siang dan malam. P95 siang 23,8 dan 25,3 ms, malam 19,8 dan 18,3 ms. Diukur sebelum tekstur kampung dipindah ke worker kedua. Tiga gang lain baru diukur dengan kamera diam.
+- **Pemuatan lebih lambat sekitar 1,6 detik.** K13 menambah 16 lapisan tekstur yang digambar saat runtime, dan waktu menyusun geometri seluruh kota kira-kira dua kali lipat. Tekstur kampung sudah digambar worker kedua; keuntungannya tidak terukur jelas.
+
 ## Kamera saat berbelok
 
 Pemilik melaporkan pusing di jalan yang berbelok-belok. Gerak mobil yang sama diputar ulang untuk tiga kamera di lintasan uji, dengan hatchback:
@@ -476,6 +507,7 @@ Yang perlu diperhatikan:
 
 ## Belum diuji
 
+- **Kemiripan kampung K13 oleh pemilik atau warga kampung.** Letak rumah pengisi, isi gang, dan watak kampung adalah taksiran.
 - **Kemiripan suasana oleh orang Surabaya.** Detail K8 dibuat dari ciri umum kota, belum dinilai warga atau pemilik.
 - **Kemiripan fasad oleh orang yang mengenal Tunjungan.** Baru dibandingkan dengan foto. Beberapa foto berumur bertahun-tahun, jadi warna atau papan nama hari ini bisa berbeda.
 - **Ponsel dan tablet fisik.** Kontrol sentuh hanya diuji lewat emulasi Chrome. Sasaran 30 FPS di ponsel belum diukur.
