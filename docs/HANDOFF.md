@@ -4,7 +4,7 @@
 **Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), tampilan bergaya GTA VI di semua menu (K9), kegiatan warga (K3), penyetelan berkendara dan ponsel (K5, K6), dan tampilan yang lebih realistis (K10). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
 **Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan.
-**Git:** K1, C0, C1, K2, K8, C2, C3, C6, dan K9 sudah digabung ke `master`. K3, K5, K6, K10, dan daftar rekaman untuk K7 ada di `claude/k10-visual` dan menunggu persetujuan pemilik. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, dan K10 sudah digabung ke `master`, termasuk daftar rekaman untuk K7. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -143,7 +143,7 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 
 ## Langkah berikutnya
 
-1. **Codex:** belum ada tugas yang siap, karena C4, C5, dan C7 adalah fitur baru yang ditahan pemilik. Setelah `claude/k10-visual` digabung, buat cabang berikutnya dari `master` dan baca `docs/PANDUAN-TAMPILAN.md` dahulu.
+1. **Codex:** belum ada tugas yang siap, karena C4, C5, dan C7 adalah fitur baru yang ditahan pemilik. Buat cabang berikutnya dari `master` terbaru dan baca `docs/PANDUAN-TAMPILAN.md` dahulu.
 2. **Claude:** K7 setelah pemilik mengizinkan unduhan di `docs/SUARA.md`.
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan penyetelan K5 dan K6 berikutnya.
 

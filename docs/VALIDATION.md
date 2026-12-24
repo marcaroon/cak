@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 24 Desember 2026 di cabang `claude/k10-visual` (K3, K5, K6, dan K10), peta versi `2026.12.23-4`. Cabang itu belum digabung ke `master`.
+Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tugas sampai K3, K5, K6, dan K10 yang sudah ada di `master`.
 
 ## Ringkasan
 
