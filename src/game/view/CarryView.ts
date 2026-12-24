@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { reach } from "../people/limbIk";
 import { measureStance, type PersonRig } from "../people/PersonRig";
 
 type Prop = "bag" | "shopping" | "backpack" | "umbrella" | "broom" | "cup" | "peci" | "caping";
@@ -109,6 +110,7 @@ export class CarryView {
   private readonly matrix = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
   private readonly tip = new THREE.Vector3();
+  private readonly goal = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
   private readonly spin = new THREE.Quaternion();
@@ -171,13 +173,21 @@ export class CarryView {
   }
 
   /** Payung tegak di atas tangan kanan, condong sedikit ke depan; `open` 0 sampai 1. */
-  umbrella(rig: PersonRig, id: number, yaw: number, open: number): void {
+  umbrella(rig: PersonRig, id: number, yaw: number, open: number, lift: number): void {
+    // Tangannya setinggi dada di depan bahu, supaya kainnya berada di atas kepala.
+    const upper = rig.bone("RUpperArm");
+    this.at.setFromMatrixPosition(upper.matrixWorld);
+    this.goal.set(this.at.x + Math.sin(yaw) * 0.25 + Math.cos(yaw) * 0.05, this.at.y - 0.13, this.at.z + Math.cos(yaw) * 0.25 - Math.sin(yaw) * 0.05);
+    this.up.set(-Math.cos(yaw) * 0.35, -1, Math.sin(yaw) * 0.35);
+    reach(upper, rig.bone("RForearm"), rig.bone("RHand"), this.goal, this.up, lift);
     this.palm(rig, "R");
     // Gagangnya miring ke kepala supaya kainnya menaungi badan.
     this.tip.setFromMatrixPosition(rig.bone("Head").matrixWorld);
     this.up.set((this.tip.x - this.at.x) * 0.75, 0.9, (this.tip.z - this.at.z) * 0.75).normalize();
     this.turn.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, this.up).multiply(this.spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw));
-    this.put("umbrella", pick(CANOPIES, id), this.size.set(0.12 + 0.88 * open, 1, 0.12 + 0.88 * open));
+    // Tepi kain tidak lebih rendah dari ubun-ubun, setinggi apa pun orangnya.
+    const tall = Math.max(1, (this.tip.y + 0.27 - this.at.y) / 0.655);
+    this.put("umbrella", pick(CANOPIES, id), this.size.set(0.12 + 0.95 * open, tall, 0.12 + 0.95 * open));
   }
 
   cup(rig: PersonRig): void {

@@ -252,7 +252,7 @@ export class CrowdView {
     if (c.outfit === "koko" && CITIZENS[c.look].sex === "m" && !CITIZENS[c.look].capped) things.hat(rig, "peci");
     if (c.outfit === "sweeper" && !CITIZENS[c.look].capped) things.hat(rig, "caping");
     e.open = Math.min(1, Math.max(0, e.open + (rig.holding === "umbrella" && rig.held > 0.8 ? dt : -dt) * 2.5));
-    if (rig.holding === "umbrella" && rig.held > 0.3) things.umbrella(rig, c.id, c.yaw, e.open);
+    if (rig.holding === "umbrella" && rig.held > 0.3) things.umbrella(rig, c.id, c.yaw, e.open, THREE.MathUtils.smoothstep(rig.held, 0.3, 1));
     if (rig.holding === "cup" && rig.held > 0.5) things.cup(rig);
     if (rig.holding === "phone" && rig.held > 0.6) this.phones?.ear(rig, c.yaw);
     if (c.carry === "bag" || c.carry === "shopping") things.hang(rig, c.carry, c.id, c.yaw, Math.min(1, c.speed) * Math.sin(e.clock * 5.6) * 0.12);
