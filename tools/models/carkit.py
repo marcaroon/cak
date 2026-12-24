@@ -174,6 +174,11 @@ class Skin:
                 q = [(u, v), (u + 1, v), (u + 1, v + 1), (u, v + 1)]
                 if all(k in index for k in q):
                     faces.append([index[k] for k in q])
+        # Garis tepi di sisi cermin berputar ke arah sebaliknya; tanpa dibalik, panelnya menghadap ke dalam bodi dan tidak tergambar.
+        if faces:
+            corner = [verts[i] for i in faces[len(faces) // 2]]
+            if (corner[1] - corner[0]).cross(corner[2] - corner[0]).dot(Vector(view((a + c) / 2)[1])) > 0:
+                faces = [f[::-1] for f in faces]
         # Tebalkan tepi ke dalam supaya panel tidak terlihat melayang.
         ob = mesh_object(name, verts, faces, [mat], smooth=True)
         if self.detail < 0.5:
