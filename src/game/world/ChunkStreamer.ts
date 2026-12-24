@@ -10,6 +10,8 @@ import { chunkDistance, planChunks, type ChunkRect, type Focus } from "./chunkPl
 import type { WorldMaterials } from "./materials";
 import type { Post } from "../people/Pedestrians";
 import type { MeshArrays } from "./meshBuilder";
+import { LooseProps, type Plot } from "./LooseProps";
+import { LOOSE } from "./looseKinds";
 import { meshAttributes } from "./meshAttributes";
 import type { PropGeometries } from "./propGeometry";
 import type { SkyShade } from "./SkyShade";
@@ -47,6 +49,10 @@ interface LiveChunk {
   geometry: ChunkGeometry;
   group: THREE.Group;
   colliders: RAPIER.Collider[] | null;
+  /** Collider tiap tiang, dan nomor tiang yang bendanya sudah roboh. */
+  posts: Map<number, RAPIER.Collider>;
+  gone: Set<number>;
+  plot: Plot;
   patches: Patch[];
   /** Kotak pembatas seluruh petak. */
   x0: number;
@@ -84,6 +90,9 @@ export class ChunkStreamer {
   /** Bertambah setiap kali ada chunk masuk atau keluar. */
   version = 0;
 
+  /** Gerobak, kursi, pot, dan benda lain yang roboh saat ditabrak. */
+  readonly loose: LooseProps;
+
   private readonly rects: ChunkRect[];
   private readonly live = new Map<string, LiveChunk>();
   private readonly pending = new Set<string>();
@@ -100,6 +109,7 @@ export class ChunkStreamer {
 
   constructor(private readonly options: StreamerOptions) {
     const size = options.manifest.chunkSize;
+    this.loose = new LooseProps(options.rapier, options.world);
     this.viewDistance = options.viewDistance;
     this.rects = options.manifest.chunks.map((id) => {
       const [cx, cz] = id.split("_").map(Number);
@@ -270,8 +280,13 @@ export class ChunkStreamer {
     group.matrixAutoUpdate = false;
     group.updateMatrix();
     const plant = (data: Float32Array) => (data.length ? planting(data, ox, oz) : null);
+    const plot: Plot = {
+      origin: geometry.origin, props: geometry.props, mesh: geometry.buildings, fallen: new Set(),
+      free: (first, count) => this.free(chunk, first, count),
+      touch: (first, count, x, z, reach, top, from) => this.touch(chunk, first, count, x, z, reach, top, from),
+    };
     const chunk: LiveChunk = {
-      rect: this.rects.find((r) => r.id === geometry.id)!, geometry, group, colliders: null, patches: [], disposables: [], extras: [],
+      rect: this.rects.find((r) => r.id === geometry.id)!, geometry, group, colliders: null, posts: new Map(), gone: new Set(), plot, patches: [], disposables: [], extras: [],
       x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, top: 0,
       trees: geometry.trees.map(plant), lamps: geometry.lamps.map(plant),
     };
@@ -314,12 +329,62 @@ export class ChunkStreamer {
   }
 
   private addColliders(chunk: LiveChunk): void {
-    chunk.colliders = createChunkColliders(this.options.rapier, this.options.world, chunk.geometry);
+    chunk.colliders = createChunkColliders(this.options.rapier, this.options.world, chunk.geometry, chunk.gone, chunk.posts);
+    this.loose.add(chunk.plot);
   }
 
   private removeColliders(chunk: LiveChunk): void {
     for (const c of chunk.colliders ?? []) this.options.world.removeCollider(c, false);
     chunk.colliders = null;
+    chunk.posts.clear();
+    this.loose.remove(chunk.plot);
+  }
+
+  /** Benda yang berdiri di tiang ini roboh: lepas penghalangnya. */
+  private free(chunk: LiveChunk, first: number, count: number): void {
+    for (let i = first; i < first + count; i++) {
+      chunk.gone.add(i);
+      const post = chunk.posts.get(i);
+      if (!post) continue;
+      chunk.posts.delete(i);
+      chunk.colliders?.splice(chunk.colliders.indexOf(post), 1);
+      this.options.world.removeCollider(post, true);
+    }
+  }
+
+  /** Unggah hanya vertex benda yang bergerak, dan lebarkan petak asalnya supaya tidak ikut tersembunyi. */
+  private touch(chunk: LiveChunk, first: number, count: number, x: number, z: number, reach: number, top: number, from: { x: number; z: number }): void {
+    const g = chunk.patches.find((p) => p.casts)?.mesh.geometry;
+    if (!g) return;
+    const position = g.getAttribute("position") as THREE.BufferAttribute;
+    position.addUpdateRange(first * 3, count * 3);
+    position.needsUpdate = true;
+    const facing = (g.getAttribute("normal") as unknown as THREE.InterleavedBufferAttribute).data;
+    facing.addUpdateRange(first * 4, count * 4);
+    facing.needsUpdate = true;
+    for (const p of chunk.patches) {
+      if (!p.casts || from.x < p.x0 - 1 || from.x > p.x1 + 1 || from.z < p.z0 - 1 || from.z > p.z1 + 1) continue;
+      if (x - reach >= p.x0 && x + reach <= p.x1 && z - reach >= p.z0 && z + reach <= p.z1 && top <= p.top) continue;
+      [p.x0, p.z0, p.x1, p.z1, p.top] = [Math.min(p.x0, x - reach), Math.min(p.z0, z - reach), Math.max(p.x1, x + reach), Math.max(p.z1, z + reach), Math.max(p.top, top)];
+      [chunk.x0, chunk.z0, chunk.x1, chunk.z1, chunk.top] = [Math.min(chunk.x0, p.x0), Math.min(chunk.z0, p.z0), Math.max(chunk.x1, p.x1), Math.max(chunk.z1, p.z1), Math.max(chunk.top, p.top)];
+      const [ox, oz] = chunk.geometry.origin;
+      p.mesh.geometry.boundingSphere = sphereOf({ start: 0, count: 0, x0: p.x0 - ox, y0: 0, z0: p.z0 - oz, x1: p.x1 - ox, y1: p.top, z1: p.z1 - oz });
+    }
+  }
+
+  /** Gerobak yang roboh berhenti berjualan dan lampunya padam; bangku yang roboh tidak lagi diduduki. */
+  shut(kind: number, x: number, z: number): void {
+    for (const { geometry: { origin, vendors, posts, shops } } of this.live.values()) {
+      const [lx, lz] = [x - origin[0], z - origin[1]];
+      const clear = (list: Float32Array, step: number, range: number, when: (i: number) => boolean = () => true) => {
+        for (let i = 0; i < list.length; i += step) if (Math.hypot(list[i] - lx, list[i + 1] - lz) < range && when(i)) list[i] = 1e7;
+      };
+      if (kind === LOOSE.cart) {
+        clear(vendors, 2, 1.2);
+        clear(shops, 6, 0.8);
+        this.version++;
+      } else if (kind === LOOSE.stool || kind === LOOSE.bench) clear(posts, 4, kind === LOOSE.stool ? 0.4 : 0.9, (i) => posts[i + 3] % 2 > 0);
+    }
   }
 
   private unload(id: string): void {

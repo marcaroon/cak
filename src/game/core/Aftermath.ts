@@ -6,6 +6,8 @@ import type { Actor, Crash } from "../traffic/Traffic";
 import { SPECS } from "../vehicle/config";
 import { headingOf } from "../vehicle/ChaseCamera";
 import { bruise, shatters, touchPoint, type BodySize, type Dent } from "../vehicle/Damage";
+import { LOOSE, LOOSE_KINDS } from "../world/looseKinds";
+import type { Knock } from "../world/LooseProps";
 import type { GameSession } from "./GameSession";
 
 /** Laju benturan yang melempar pengendara motor, dan yang membuat sopir turun. */
@@ -32,7 +34,19 @@ export interface Blow {
   actor: Actor | null;
   /** Lampu yang baru pecah pada benturan ini, dari kedua kendaraan. */
   glass: ("front" | "rear")[];
+  /** Warna isi yang berhamburan bila yang ditabrak benda jalan; tanpa percikan. */
+  litter?: readonly string[];
 }
+
+const PLASTIC = ["#cc2c28", "#245cb4", "#248c54", "#e8e4d8"];
+const LITTER: Partial<Record<number, readonly string[]>> = {
+  [LOOSE.pot]: ["#a8583a", "#8a4630", "#4a3424", "#6f8a44"],
+  [LOOSE.planter]: ["#b8b2a4", "#4a3424", "#6f8a44", "#d8567a"],
+  [LOOSE.bins]: ["#d8d4c8", "#8a7a5c", "#3f6f9a", "#c8b070"],
+  [LOOSE.cart]: ["#e8dcc0", "#d8a848", "#b03a2c", "#7a9a48", "#f0ece0"],
+  [LOOSE.rack]: ["#d84a3c", "#e2b646", "#4676ac", "#ece8dc"],
+  [LOOSE.crate]: PLASTIC,
+};
 
 /** Lampu yang pecah oleh penyok ini. */
 function lampsOf(size: BodySize, dent: Dent): ("front" | "rear")[] {
@@ -70,6 +84,7 @@ export class Aftermath {
     const crashes = traffic?.crashes.splice(0) ?? [];
     this.spare = Math.max(0, this.spare - dt);
     this.strike();
+    for (const knock of this.session.loose?.knocks.splice(0) ?? []) this.scatter(knock);
     for (const crash of crashes) {
       const { actor, speed } = crash;
       if (actor.rider && speed > THROWN) this.unseat(actor, crash.vx, crash.vz, speed);
@@ -130,6 +145,28 @@ export class Aftermath {
     for (const [front, side] of whole) if (ride.damage.broken(front, side)) glass.push(front === 1 ? "front" : "rear");
     this.spare = 0.1;
     if (ride.seed === null) saveBodywork(car.spec.kind, ride.damage.toJSON());
+  }
+
+  /** Benda jalan roboh: bunyi, isi yang berhamburan, laju yang berkurang, dan pemilik yang marah. */
+  private scatter(k: Knock): void {
+    const { car, camera, audio, player, viewer, people } = this.session;
+    const kind = LOOSE_KINDS[k.kind];
+    const near = Math.max(0, 1 - Math.hypot(k.x - viewer.x, k.z - viewer.z) / 45);
+    audio.clatter(kind.sound, near * Math.min(1, 0.25 + k.speed / 16) * Math.min(1, 0.5 + kind.mass / 60));
+    if (k.by === 0) {
+      const v = car.body.linvel();
+      const keep = car.spec.mass / (car.spec.mass + kind.mass);
+      car.body.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true);
+      if (player.driving) camera.jolt(Math.min(3.2, k.speed * (1 - keep) * 2.4 + 0.25));
+    }
+    const litter = LITTER[k.kind];
+    if (litter && k.speed > 1.5) {
+      const n = Math.hypot(k.vx, k.vz) || 1;
+      this.blows.push({ x: k.x, y: Math.min(k.y, 1.1), z: k.z, floor: 0.12, nx: -k.vx / n, nz: -k.vz / n, strength: Math.min(9, k.speed), vx: k.vx, vz: k.vz, actor: null, glass: [], litter });
+      if (this.blows.length > 12) this.blows.shift();
+    }
+    this.session.closeStall(k.kind, k.x, k.z);
+    if (k.kind === LOOSE.cart || k.kind === LOOSE.becak || k.kind === LOOSE.rack) people.wreck(k.x, k.z, k.kind === LOOSE.cart ? 4 : 7);
   }
 
   /** Kendaraan warga yang disentuh di titik ini. */

@@ -110,6 +110,8 @@ interface Mind extends Citizen {
   /** Laju mobil yang mengagetkannya, m/detik. */
   scare: number;
   why: Grievance;
+  /** Perkara yang belum selesai saat ia terpaksa menghindar; dilanjutkan sesudahnya. */
+  grudge: Grievance | null;
   /** Sisa waktu mengejar, lalu jeda sampai umpatan dan gerak tangan berikutnya. */
   chase: number;
   hush: number;
@@ -181,7 +183,7 @@ const TURN = { calm: 3.4, startled: 9, push: 24, jump: 90 };
 const still = () => ({
   spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, phone: null, post: null,
   partner: null, busy: 0, aloof: 0,
-  fall: null, rise: 0, limp: 0, arms: null, target: { x: 0, y: 0, z: 0 }, flinch: 0, scare: 0, why: "close" as Grievance, chase: 0, hush: 0, fidget: 0, errand: null, inspect: 0, astray: false,
+  fall: null, rise: 0, limp: 0, arms: null, target: { x: 0, y: 0, z: 0 }, flinch: 0, scare: 0, why: "close" as Grievance, grudge: null, chase: 0, hush: 0, fidget: 0, errand: null, inspect: 0, astray: false,
 });
 
 export class Pedestrians {
@@ -503,7 +505,8 @@ export class Pedestrians {
         face = Math.atan2(c.away.x, c.away.z);
         want = 3.4;
         if (c.timer > 0) break;
-        if (c.scare > 5 && this.random() < 0.6) this.provoke(c, "close", 4 + this.random() * 3);
+        if (c.grudge) this.provoke(c, c.grudge, 8 + this.random() * 4);
+        else if (c.scare > 5 && this.random() < 0.6) this.provoke(c, "close", 4 + this.random() * 3);
         else {
           c.state = "stand";
           c.timer = 3.5;
@@ -729,6 +732,7 @@ export class Pedestrians {
     const behind = Math.sin(c.yaw) * ux + Math.cos(c.yaw) * uz > 0.3 ? 0.1 : 0;
     c.flinch = quick + (slow - quick) * this.random() + behind;
     c.scare = speed;
+    if (c.state === "rant" && c.why !== "close") c.grudge = c.why;
     this.drop(c);
     c.state = "dodge";
     c.timer = DODGE_TIME + c.flinch;
@@ -749,6 +753,7 @@ export class Pedestrians {
     this.drop(c);
     c.state = "rant";
     c.why = why;
+    c.grudge = null;
     c.timer = seconds;
     c.chase = why === "close" || why === "bump" ? 0 : 5;
     c.hush = 0.15 + this.random() * 0.4;
@@ -939,6 +944,22 @@ export class Pedestrians {
       c.hush = 1.2;
     }
     return c;
+  }
+
+  /** Lapak di titik ini diterjang: pemiliknya, atau orang terdekat, marah dan mengejar. */
+  wreck(x: number, z: number, range: number): Citizen | null {
+    let owner: Mind | null = null;
+    let least = range;
+    for (const c of this.list) {
+      if (UPSET.has(c.state) || c.state === "guest" || c.fall) continue;
+      const d = Math.hypot(c.x - x, c.z - z) + (c.post ? 0 : 1.5);
+      if (d >= least) continue;
+      least = d;
+      owner = c;
+    }
+    if (owner?.state === "dodge") owner.grudge = "stall";
+    else if (owner) this.provoke(owner, "stall", 9 + this.random() * 5);
+    return owner;
   }
 
   /** Pemain minta maaf: marahnya reda. Mengembalikan jawabannya. */

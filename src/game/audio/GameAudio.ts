@@ -261,7 +261,37 @@ export class GameAudio {
     body.stop(t + 0.3);
   }
 
-  /** Telapak kaki di trotoar: bunyi pendek dan teredam. */
+  /** Benda jalan terpental: benturan pertama, lalu beberapa pantulan yang makin pelan. */
+  clatter(kind: "plastic" | "metal" | "clay" | "wood", level: number): void {
+    if (level < 0.03) return;
+    const [hz, tail] = { plastic: [2100, 0.07], metal: [3400, 0.13], clay: [4200, 0.1], wood: [900, 0.09] }[kind];
+    this.puff(level * 0.7, hz, tail * 1.4);
+    let at = 0.1 + Math.random() * 0.08;
+    for (let i = 0; i < 4; i++) {
+      this.puff(level * 0.42 * 0.62 ** i, hz * (0.75 + Math.random() * 0.5), tail, at);
+      at += 0.09 + Math.random() * 0.14;
+    }
+    if (kind === "metal") this.ring(level * 0.16);
+  }
+
+  /** Dengung lembaran logam yang dipukul. */
+  private ring(level: number): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const t = ctx.currentTime;
+    for (const hz of [612, 1090, 1735]) {
+      const tone = ctx.createOscillator();
+      tone.type = "triangle";
+      tone.frequency.value = hz * (0.94 + Math.random() * 0.12);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(level, t);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.32);
+      tone.connect(g).connect(this.master);
+      tone.start(t);
+      tone.stop(t + 0.34);
+    }
+  }
+
   /** Kap digebrak atau orang tersenggol: pendek dan kering. */
   bang(level: number): void {
     if (level > 0.02) this.puff(level, 1250, 0.09);
@@ -274,6 +304,7 @@ export class GameAudio {
     this.puff(level * 0.6, 520, 0.16);
   }
 
+  /** Telapak kaki di trotoar: bunyi pendek dan teredam. */
   footstep(running: boolean): void {
     if (!this.shot("step", running ? 0.2 : 0.11, 0.9 + Math.random() * 0.2)) this.puff(running ? 0.2 : 0.11, running ? 950 : 700, 0.07);
   }
@@ -289,10 +320,10 @@ export class GameAudio {
     return this.ctx?.state === "running" && !!this.recordings?.shot(name, this.master, level, rate);
   }
 
-  private puff(level: number, hz: number, seconds: number): void {
+  private puff(level: number, hz: number, seconds: number, delay = 0): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running") return;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + delay;
     const burst = ctx.createBufferSource();
     burst.buffer = this.noise;
     burst.playbackRate.value = 0.8 + Math.random() * 0.4;

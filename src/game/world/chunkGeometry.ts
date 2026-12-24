@@ -40,6 +40,8 @@ export interface ChunkGeometry {
   walls: ColliderArrays;
   /** x, z, jari-jari, tinggi. */
   poles: Float32Array;
+  /** Benda di `buildings` yang bisa roboh, lihat looseKinds.ts. */
+  props: Float32Array;
 }
 
 const CM = 0.01;
@@ -108,7 +110,8 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     poles.push(x * CM, z * CM, 0.1, 5);
   }
   addServiceDrops(buildings, data, anchors);
-  addFurniture(buildings, data, poles, shops, vendors, posts);
+  const props: number[] = [];
+  addFurniture(buildings, data, poles, shops, vendors, posts, props);
   addFences(buildings, data, (ax, az, bx, bz, height) => walls.add(ax, az, bx, bz, 0, height));
   const surfaceMesh = surfaces.build();
   const buildingMesh = buildings.build();
@@ -131,12 +134,13 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     raised: raised.build(),
     walls: walls.build(),
     poles: Float32Array.from(poles),
+    props: Float32Array.from(props),
   };
 }
 
 /** Semua buffer yang bisa dipindahkan antar thread tanpa disalin. */
 export function transferables(g: ChunkGeometry): ArrayBuffer[] {
-  const arrays: ArrayBufferView[] = [g.raised.vertices, g.raised.indices, g.walls.vertices, g.walls.indices, g.poles, g.shops, g.vendors, g.posts, g.surfaceCells, g.buildingCells, g.occluders, g.skyline, ...g.trees, ...g.lamps];
+  const arrays: ArrayBufferView[] = [g.raised.vertices, g.raised.indices, g.walls.vertices, g.walls.indices, g.poles, g.props, g.shops, g.vendors, g.posts, g.surfaceCells, g.buildingCells, g.occluders, g.skyline, ...g.trees, ...g.lamps];
   for (const m of [g.surfaces, g.buildings]) arrays.push(m.position, m.normal, m.uv, m.tint, m.index);
   if (g.water) arrays.push(g.water.position, g.water.index);
   return arrays.map((a) => a.buffer as ArrayBuffer);

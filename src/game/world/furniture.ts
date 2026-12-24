@@ -1,5 +1,6 @@
 import type { ChunkData } from "../geo/mapTypes";
 import { AD_LAYERS, FACADE, FURNITURE, LIT, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER } from "./layers";
+import { LOOSE, type Loosen } from "./looseKinds";
 import { WHITE, type MeshBuilder, type Rgb } from "./meshBuilder";
 import { addCable } from "./facadeDetail";
 import { Stand } from "./Stand";
@@ -75,13 +76,32 @@ function cart(p: Stand, seed: number, shops: number[]): void {
   p.sheet([[0.75, 1.74, -0.98], [0.75, 1.74, 0.98], [0.75, 2.0, 0.98], [0.75, 2.0, -0.98]], tarp, FACADE.metal, undefined, false);
   p.wheel(0.02, 0.86, 0.34);
   p.wheel(0.02, -0.86, 0.34);
-  p.post(-0.1, -1.1, 0, 0.62, 0.16, [70, 130, 70], 8);
-  for (let i = 0; i < 3; i++) {
-    const s = -0.9 + i * 0.75;
-    p.post(-0.95 - pick(seed, 40 + i) * 0.25, s, 0, 0.42, 0.14, choose(STOOLS, seed, 5), 7);
-  }
   const [x, , z] = p.at(0.2, 0, 0);
   shops.push(x, z, p.fx, p.fz, 1.8, 0);
+}
+
+/** Tabung gas dan bangku plastik di sekitar gerobak; masing-masing bisa terlempar sendiri. */
+function cartSide(p: Stand, seed: number, loose: Loosen): void {
+  loose(LOOSE.jug, -0.1, -1.1, 0.16, 0.16, () => p.post(-0.1, -1.1, 0, 0.62, 0.16, [70, 130, 70], 8));
+  for (let i = 0; i < 3; i++) {
+    const [f, s] = [-0.95 - pick(seed, 40 + i) * 0.25, -0.9 + i * 0.75];
+    loose(LOOSE.stool, f, s, 0.14, 0.14, () => p.post(f, s, 0, 0.42, 0.14, choose(STOOLS, seed, 5), 7));
+  }
+}
+
+/** Kerucut lalu lintas penjaga tempat parkir. */
+function cone(p: Stand, f: number, s: number): void {
+  const orange: Rgb = [232, 92, 32];
+  p.box(f, 0.02, s, 0.18, 0.02, 0.18, [44, 42, 42]);
+  const rings: [number, number, Rgb][] = [[0.04, 0.135, orange], [0.27, 0.095, [240, 240, 234]], [0.42, 0.068, orange], [0.64, 0.03, orange]];
+  for (let j = 0; j + 1 < rings.length; j++) {
+    const [[y0, r0, color], [y1, r1]] = [rings[j], rings[j + 1]];
+    for (let i = 0; i < 9; i++) {
+      const [a, b] = [(i / 9) * 6.2832, ((i + 1) / 9) * 6.2832];
+      const at = (angle: number, y: number, r: number): [number, number, number] => [f + Math.sin(angle) * r, y, s + Math.cos(angle) * r];
+      p.sheet([at(a, y0, r0), at(b, y0, r0), at(b, y1, r1), at(a, y1, r1)], color, FACADE.metal, undefined, false);
+    }
+  }
 }
 
 function bins(p: Stand): void {
@@ -191,8 +211,8 @@ function becak(p: Stand, seed: number): void {
   p.box(0, 1.0, -0.12, 0.34, 0.018, 0.018, STEEL);
 }
 
-/** Perabot trotoar satu chunk. `poles` menerima x, z, jari-jari, tinggi untuk collider. */
-export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[], shops: number[], vendors: number[], posts: number[]): void {
+/** Perabot trotoar satu chunk. `poles` menerima x, z, jari-jari, tinggi untuk collider; `props` benda yang bisa roboh, lihat looseKinds.ts. */
+export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[], shops: number[], vendors: number[], posts: number[], props: number[]): void {
   data.furniture.forEach(([xc, zc, angle, kind, half = 0], i) => {
     const x = xc * CM;
     const z = zc * CM;
@@ -207,30 +227,37 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
       const [px, , pz] = p.at(f, 0, s);
       posts.push(px, pz, Math.atan2(p.fx * toward, p.fz * toward), (seat ? 1 : 0) + idle * 2);
     };
+    const loose: Loosen = (what, f, s, hf, hs, draw, solids = []) => {
+      const [first, pole] = [mesh.vertexCount, poles.length / 4];
+      mesh.closed = true;
+      draw();
+      mesh.closed = false;
+      for (const [r, h, sf, ss] of solids) solid(r, h, sf, ss);
+      const [px, , pz] = p.at(f, 0, s);
+      props.push(first, mesh.vertexCount - first, px, pz, angle, hf, hs, pole, solids.length, what);
+    };
     mesh.seed = pick(seed, 99);
-    if (addYardItem(p, kind, seed, half, shops, solid, post)) return;
+    if (addYardItem(p, kind, seed, half, shops, solid, post, loose)) return;
     switch (kind) {
       case FURNITURE.utilityPole:
         utilityPole(p, seed);
         return solid(0.14, 6);
       case FURNITURE.cart:
-        cart(p, seed, shops);
+        loose(LOOSE.cart, 0, 0, 0.42, 0.88, () => cart(p, seed, shops), [[0.42, 1.6, 0, -0.42], [0.42, 1.6, 0, 0.42]]);
+        cartSide(p, seed, loose);
         vendors.push(x, z);
         post(-0.62, -0.42, 1, false);
         if (pick(seed, 70) < 0.55) post(-0.95 - pick(seed, 42) * 0.25, 0.6, 1, true);
         else if (pick(seed, 71) < 0.5) post(-0.75, 1.15, 1, false);
-        solid(0.42, 1.6, 0, -0.42);
-        return solid(0.42, 1.6, 0, 0.42);
+        return;
       case FURNITURE.bin:
-        bins(p);
-        return solid(0.3, 1);
+        return loose(LOOSE.bins, 0, 0, 0.2, 0.58, () => bins(p), [[0.3, 1, 0, 0]]);
       case FURNITURE.bench:
-        bench(p);
+        loose(LOOSE.bench, 0, 0, 0.24, 0.78, () => bench(p), [[0.35, 0.6, 0, 0]]);
         for (const [i, s] of [-0.36, 0.36].entries()) if (pick(seed, 72 + i) < 0.5) post(-0.02, s, 1, true, 1);
-        return solid(0.35, 0.6);
+        return;
       case FURNITURE.planter:
-        planter(p, seed);
-        return solid(0.42, 0.7);
+        return loose(LOOSE.planter, 0, 0, 0.33, 0.65, () => planter(p, seed), [[0.42, 0.7, 0, 0]]);
       case FURNITURE.shelter:
         shelter(p, seed, shops);
         for (const [i, s] of [-0.75, 0.05, 0.85].entries()) if (pick(seed, 72 + i) < 0.4) post(-0.33, s, 1, true, 2);
@@ -238,19 +265,22 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
         solid(0.08, 2.4, -0.62, -1.6);
         return solid(0.08, 2.4, -0.62, 1.6);
       case FURNITURE.stopSign:
-        stopSign(p);
+        loose(LOOSE.sign, 0, 0, 0.06, 0.06, () => stopSign(p), [[0.06, 2.6, 0, 0]]);
         if (pick(seed, 72) < 0.55) post(-0.5, 0.7, 1, false, 1);
-        return solid(0.06, 2.6);
+        return;
       case FURNITURE.noParking:
-        noParking(p);
-        return solid(0.06, 2.6);
+        loose(LOOSE.sign, 0, 0, 0.06, 0.06, () => noParking(p), [[0.06, 2.6, 0, 0]]);
+        // Tukang parkir menandai lahannya dengan kerucut di sepanjang trotoar.
+        if (pick(seed, 80) < 0.6) for (let k = 0; k < 3; k++) {
+          const [f, s] = [1.1 + k * 1.2, (pick(seed, 81 + k) - 0.5) * 0.12];
+          loose(LOOSE.cone, f, s, 0.18, 0.18, () => cone(p, f, s));
+        }
+        return;
       case FURNITURE.billboard:
         billboard(p, seed);
         return solid(0.22, 6, -0.2);
       case FURNITURE.becak:
-        becak(p, seed);
-        solid(0.42, 1.5, 0, 0.5);
-        return solid(0.25, 1, 0, -0.8);
+        return loose(LOOSE.becak, 0, -0.18, 0.52, 1.1, () => becak(p, seed), [[0.42, 1.5, 0, 0.5], [0.25, 1, 0, -0.8]]);
     }
   });
   mesh.seed = 0;

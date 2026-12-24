@@ -22,6 +22,8 @@ export class MeshBuilder {
   private index: number[] = [];
   /** Nomor acak 0..1 untuk vertex berikutnya, supaya tiap bangunan punya noda dan isi sendiri. */
   seed = 0;
+  /** Benar untuk benda yang bisa terguling: alasnya ikut digambar karena suatu saat terlihat. */
+  closed = false;
 
   get vertexCount(): number {
     return this.position.length / 3;
@@ -61,7 +63,7 @@ export class MeshBuilder {
     side(1, 1, 1, -1, ax, az, hw * 2);
     side(-1, -1, -1, 1, -ax, -az, hw * 2);
     this.quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1), [0, 1, 0], [0, 0, hl / 2, hw / 2], color, layer);
-    if (bottom) this.quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), [0, -1, 0], [0, 0, hl / 2, hw / 2], color, layer, [0.6, 0.6]);
+    if (bottom || this.closed) this.quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), [0, -1, 0], [0, 0, hl / 2, hw / 2], color, layer, [0.6, 0.6]);
   }
 
   /** Tabung tegak dengan tutup atas. */
@@ -79,10 +81,13 @@ export class MeshBuilder {
       const a = base + i * 2;
       this.index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
     }
-    if (!cap) return;
-    const centre = this.vertex(cx, y1, cz, 0, 1, 0, 0.5, 0.5, color, layer);
-    for (const [c, s] of ring) this.vertex(cx + c * r, y1, cz + s * r, 0, 1, 0, 0.5, 0.5, color, layer);
-    for (let i = 0; i < sides; i++) this.index.push(centre, centre + i + 2, centre + i + 1);
+    const lid = (y: number, up: 1 | -1) => {
+      const centre = this.vertex(cx, y, cz, 0, up, 0, 0.5, 0.5, color, layer, up > 0 ? 1 : 0.7);
+      for (const [c, s] of ring) this.vertex(cx + c * r, y, cz + s * r, 0, up, 0, 0.5, 0.5, color, layer, up > 0 ? 1 : 0.7);
+      for (let i = 0; i < sides; i++) this.index.push(centre, centre + i + (up > 0 ? 2 : 1), centre + i + (up > 0 ? 1 : 2));
+    };
+    if (cap) lid(y1, 1);
+    if (this.closed && r > 0.05) lid(y0, -1);
   }
 
   build(): MeshArrays {

@@ -827,6 +827,7 @@ export class GameSession {
     if (running || phase === "loading") this.updateCamera(dt, camera, v.x, v.z);
     this.updateViewer();
     if (running) {
+      this.loose?.draw(this.alpha);
       this.updateGuest();
       this.updatePeople(dt, v.x, v.z);
       this.aftermath.frame(dt);
@@ -898,20 +899,31 @@ export class GameSession {
     });
   }
 
-  private threat(at: Pose): Omit<CarThreat, "vx" | "vz"> {
+  private threat(at: Pose): Omit<Required<CarThreat>, "vx" | "vz"> {
     const { size } = this.car.spec;
     return { x: at.x, z: at.z, yaw: headingOf(at), half: { x: size.w / 2, z: size.l / 2 }, flat: size.h > 1.8 };
   }
 
   /** Kendaraan warga yang sedang meluncur bebas juga bisa menabrak orang. */
-  private thrown(): CarThreat[] {
-    const out: CarThreat[] = [];
+  private thrown(): Required<CarThreat>[] {
+    const out: Required<CarThreat>[] = [];
     for (const { state, previous: a, current: b, yaw, kind } of this.traffic?.movers ?? []) {
       if (state !== "loose") continue;
       const { size } = SPECS[kind];
       out.push({ x: b.x, z: b.z, yaw, vx: (b.x - a.x) / FIXED_DT, vz: (b.z - a.z) / FIXED_DT, half: { x: size.w / 2, z: size.l / 2 }, flat: size.h > 1.8 });
     }
     return out;
+  }
+
+  /** Benda jalan yang bisa roboh. */
+  get loose(): ChunkStreamer["loose"] | undefined {
+    return this.options.streamer.loose;
+  }
+
+  /** Lapak yang roboh berhenti berjualan dan menyala. */
+  closeStall(kind: number, x: number, z: number): void {
+    this.options.streamer.shut(kind, x, z);
+    if (this.vendor && Math.hypot(this.vendor.x - x, this.vendor.z - z) < 1.5) this.vendor = null;
   }
 
   private step(): void {
@@ -930,7 +942,11 @@ export class GameSession {
       const v = this.car.body.linvel();
       return [{ ...this.threat(this.car.current), vx: v.x, vz: v.z }, ...this.thrown()];
     });
+    const v = this.car.body.linvel();
+    const { size } = this.car.spec;
+    this.loose?.beforeStep(FIXED_DT, [{ ...this.threat(this.car.current), vx: v.x, vz: v.z, shift: size.z, pushing: player.driving && this.driver.forward > 0.3 }, ...this.thrown()]);
     this.options.stepWorld(FIXED_DT);
+    this.loose?.afterStep();
     this.people.afterStep(FIXED_DT);
     this.car.afterStep();
     this.garage.afterStep();

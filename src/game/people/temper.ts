@@ -1,7 +1,7 @@
 import type { Line } from "./dialog";
 
 /** Sebab seseorang marah, dari nyaris tertabrak sampai motornya dijatuhkan. */
-export type Grievance = "close" | "nudge" | "hit" | "bump" | "driver" | "rider";
+export type Grievance = "close" | "nudge" | "hit" | "bump" | "driver" | "rider" | "stall";
 
 const LINES: Record<Grievance | "witness" | "sorry", readonly Line[]> = {
   close: [
@@ -36,6 +36,12 @@ const LINES: Record<Grievance | "witness" | "sorry", readonly Line[]> = {
     { text: "Motorku ajur, rek!", meaning: "Motorku hancur!" },
     { text: "Untung gak nemen-nemen!", meaning: "Untung tidak parah!" },
     { text: "Koen iki iso nyetir ta gak?!", meaning: "Kamu ini bisa menyetir tidak?!" },
+  ],
+  stall: [
+    { text: "Daganganku ambyar kabeh, Cak!", meaning: "Daganganku berantakan semua, Mas!" },
+    { text: "Woi! Ganti rugi, rek!", meaning: "Woi! Ganti rugi!" },
+    { text: "Modalku entek iki, Cak!", meaning: "Modalku habis ini, Mas!" },
+    { text: "Dalan ombo ngono kok nyasar mrene!", meaning: "Jalan selebar itu kok nyasar ke sini!" },
   ],
   witness: [
     { text: "Rek, onok wong ketabrak!", meaning: "Eh, ada orang tertabrak!" },

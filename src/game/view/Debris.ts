@@ -150,6 +150,18 @@ export class Debris {
       const [a, b] = [Math.random() * out, (Math.random() - 0.5) * 2 * wide];
       return { x: -nx * a - nz * b, z: -nz * a + nx * b };
     };
+    const { litter } = blow;
+    if (litter) {
+      for (let i = 0; i < 5; i++) {
+        const v = spray(1, 1.4);
+        this.puff(blow, v.x + blow.vx * 0.35, 0.3 + Math.random() * 0.7, v.z + blow.vz * 0.35, 0.7 + Math.random() * 0.7, 0.4 + hard * 0.5, 1);
+      }
+      for (let i = Math.round(7 + hard * 12); i > 0; i--) {
+        const v = spray(1.6, 2.4);
+        this.shed(blow, v.x + blow.vx * (0.5 + Math.random() * 0.7), 0.9 + Math.random() * (1.2 + hard * 2.2), v.z + blow.vz * (0.5 + Math.random() * 0.7), 0.05 * (0.5 + Math.random()), 0.6, litter[Math.floor(Math.random() * litter.length)]);
+      }
+      return;
+    }
     for (let i = Math.round(6 + hard * 34); i > 0; i--) {
       const v = spray(3, 5 + hard * 4);
       this.puff(blow, v.x + blow.vx * 0.45, 0.6 + Math.random() * (2 + hard * 3), v.z + blow.vz * 0.45, 0.28 + Math.random() * 0.4, 1, 0);
