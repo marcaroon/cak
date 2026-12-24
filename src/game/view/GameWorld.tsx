@@ -315,10 +315,10 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         onReady(session);
         // Warga menyusul di latar; permainan tetap jalan bila unduhannya gagal.
         void fleetReady
-          .then(() => loadRare())
-          .catch((error: unknown) => console.warn("Kendaraan langka tidak dimuat:", error))
           .then(() => crowd.load())
           .catch((error: unknown) => console.warn("Warga tidak dimuat:", error))
+          .then(() => loadRare())
+          .catch((error: unknown) => console.warn("Kendaraan langka tidak dimuat:", error))
           .then(() => (session.traffic ? loadBorrowable() : undefined))
           .catch((error: unknown) => console.warn("Kendaraan pinjaman tidak dimuat:", error));
       });

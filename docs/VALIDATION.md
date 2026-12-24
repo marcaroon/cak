@@ -22,7 +22,7 @@ Diperiksa di cabang `claude/k14-kendaraan-80a32d`, Chrome 159, Iris Xe, kualitas
 | --- | --- |
 | Dua puluh jenis difoto dari depan, belakang, dan jauh, siang dan malam | Tampil benar; lampu kiri dan kanan menyala bersama; sepeda dan becak tanpa lampu |
 | Lima kendaraan baru pemain difoto dari dua sisi | Tampil benar |
-| Menu Garasi di 1280 × 720, 844 × 390, 640 × 360 | Muat di layar lebar; di ponsel daftarnya digulir dan terbuka dari atas |
+| Menu Garasi di 1280 × 720, 844 × 390, 640 × 360 | Muat tanpa digulir di ketiganya; di layar pendek daftarnya dua kolom dan tidak menutupi kendaraan |
 | Unduhan sebelum permainan mulai | 6,13 MB, dibanding 6,18 MB pada K11. Jenis langka (0,46 MB) menyusul, dan bisa ikut terhitung bila tiba tepat saat hitungan mundur (6,6 MB) |
 | Semua yang diunduh sampai kendaraan pinjaman lengkap | 11,6 MB |
 
