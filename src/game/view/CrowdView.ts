@@ -4,7 +4,8 @@ import type { ActingLibrary } from "../people/acting";
 import { CitizenRig } from "../people/CitizenRig";
 import type { HandSign } from "../people/citizen";
 import { readGait } from "../people/gait";
-import { CITIZENS, disposePerson, loadActing, loadPerson, type PersonModel } from "../people/models";
+import { CAST } from "../people/cast";
+import { disposePerson, loadActing, loadPerson, type PersonModel } from "../people/models";
 import type { MotionLibrary } from "../people/motion";
 import { measureStance, PersonRig } from "../people/PersonRig";
 import type { ArmUse, Citizen, PhoneUse } from "../people/Pedestrians";
@@ -80,7 +81,7 @@ export class CrowdView {
       console.warn("Gerakan warga tidak dimuat:", error);
       return null;
     });
-    for (const [look, { id, sex }] of CITIZENS.entries()) {
+    for (const [look, { id, sex }] of CAST.entries()) {
       const model = await loadPerson(id, sex, this.motions, true);
       if (this.closed) {
         disposePerson(model);
@@ -132,7 +133,7 @@ export class CrowdView {
     let rig = this.spare.get(key)?.pop();
     if (!rig) {
       rig = new CitizenRig(styles[style], look, this.prepare);
-      if (this.acting) rig.learn(this.acting, CITIZENS[look].sex);
+      if (this.acting) rig.learn(this.acting, CAST[look].sex);
     }
     return { rig, key, close: false, phone: "scroll", lift: 0, arms: "point", clock: 0, raise: 0, sign: "halt", side: "R", wave: 0, open: 0, sweep: 0 };
   }
@@ -249,8 +250,8 @@ export class CrowdView {
     e.wave = Math.min(1, Math.max(0, e.wave + (c.sign === e.sign ? dt : -dt) * 3.2));
     if (near && e.wave > 0) signal(rig, e.sign, e.side, c.target, c.yaw, e.clock, e.wave);
     if (!things) return;
-    if (c.outfit === "koko" && CITIZENS[c.look].sex === "m" && !CITIZENS[c.look].capped) things.hat(rig, "peci");
-    if (c.outfit === "sweeper" && !CITIZENS[c.look].capped) things.hat(rig, "caping");
+    if (c.outfit === "koko" && CAST[c.look].sex === "m" && !CAST[c.look].capped) things.hat(rig, "peci");
+    if (c.outfit === "sweeper" && !CAST[c.look].capped) things.hat(rig, "caping");
     e.open = Math.min(1, Math.max(0, e.open + (rig.holding === "umbrella" && rig.held > 0.8 ? dt : -dt) * 2.5));
     if (rig.holding === "umbrella" && rig.held > 0.3) things.umbrella(rig, c.id, c.yaw, e.open, THREE.MathUtils.smoothstep(rig.held, 0.3, 1));
     if (rig.holding === "cup" && rig.held > 0.5) things.cup(rig);

@@ -1,5 +1,5 @@
 import type { Bands } from "./bands";
-import { CITIZENS, staff, walkers } from "./cast";
+import { CAST, staff, walkers } from "./cast";
 import { CHAT, still, type CrowdFocus, type Mind, type Post, type Stall } from "./citizen";
 import { journey } from "./journey";
 import { owns, plan, WET, type Destination, type Errands, type Moment } from "./routine";
@@ -212,7 +212,7 @@ export class Arrivals {
   }
 
   private cast(post: Post): readonly number[] {
-    if (post.seat) return this.sitters.filter((look) => !CITIZENS[look]?.guard);
+    if (post.seat) return this.sitters.filter((look) => !CAST[look]?.guard);
     const { role } = post;
     if (role === "guard" || role === "parking" || role === "ojek") return staff(this.looks, role);
     return staff(this.looks, "seller");

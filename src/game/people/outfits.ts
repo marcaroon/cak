@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CITIZENS } from "./cast";
+import { CAST } from "./cast";
 import type { Outfit } from "./routine";
 
 /** Kotak pada gambar badan, simetris kiri dan kanan: jarak dari tengah, lalu tinggi dari atas. */
@@ -119,7 +119,7 @@ const BODY = `
 
 /** Bahan warga yang bajunya bisa diganti warna. Semua memakai satu shader; hanya angkanya yang berbeda. */
 export function dyeable(material: THREE.MeshStandardMaterial, look: number): THREE.MeshStandardMaterial {
-  const cloth = CLOTH[CITIZENS[look].id];
+  const cloth = CLOTH[CAST[look].id];
   const none: Patch = [2, 2, 2, 2];
   const at = (list: readonly Patch[] | undefined, n: number) => Array.from({ length: n }, (_, i) => new THREE.Vector4(...(list?.[i] ?? none)));
   const image = material.map?.image as { width: number; height: number } | undefined;

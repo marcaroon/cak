@@ -15,7 +15,7 @@ export interface CastMember {
 }
 
 /** Warga yang berjalan di trotoar; dimuat berurutan setelah permainan dimulai. */
-export const CITIZENS: readonly CastMember[] = [
+export const CAST: readonly CastMember[] = [
   { id: "m1", sex: "m", suits: ["school", "pupil", "jog", "hangout"] },
   { id: "f1", sex: "f", suits: ["school", "pupil", "hangout", "mosque", "work", "home", "lunch"] },
   { id: "m2", sex: "m", suits: ["school", "pupil", "hangout", "work", "home", "lunch", "mosque"] },
@@ -31,16 +31,19 @@ export const CITIZENS: readonly CastMember[] = [
   { id: "m7", sex: "m", guard: true, capped: true },
 ];
 
-/** Pengendara dan sopir hanya memakai wajah pertama, yang sudah dicocokkan dengan helmnya. */
-const RIDERS = 7;
+/**
+ * Tujuh warga pertama: wajahnya sudah dicocokkan dengan helm, jadi dipakai juga
+ * oleh pengendara, dan bisa dipilih pemain di Garasi (`appearance.ts`).
+ */
+export const CITIZENS: readonly { id: string; sex: Sex }[] = CAST.slice(0, 7).map(({ id, sex }) => ({ id, sex }));
 
 /** Wajah pengendara atau sopir; tetap sama setiap kali orangnya terlihat. `sex` 1 laki-laki, 2 perempuan. */
 export function riderLook(seed: number, sex: 1 | 2): number {
-  const fitting = CITIZENS.slice(0, RIDERS).map((_, i) => i).filter((i) => (CITIZENS[i].sex === "m") === (sex === 1));
+  const fitting = CITIZENS.map((_, i) => i).filter((i) => (CITIZENS[i].sex === "m") === (sex === 1));
   return fitting[Math.floor(((seed * 613.7) % 1) * fitting.length)];
 }
 
-const all = (looks: number, fits: (c: CastMember) => boolean) => Array.from({ length: Math.min(looks, CITIZENS.length) }, (_, i) => i).filter((i) => fits(CITIZENS[i]));
+const all = (looks: number, fits: (c: CastMember) => boolean) => Array.from({ length: Math.min(looks, CAST.length) }, (_, i) => i).filter((i) => fits(CAST[i]));
 
 /** Model yang boleh dipakai pejalan kaki dengan urusan ini, dari `looks` model yang sudah dimuat. */
 export function walkers(looks: number, purpose: Purpose | null): number[] {

@@ -37,7 +37,7 @@ export type PostRole = "seller" | "cook" | "diner" | "guest" | "stop" | "parking
 
 export interface Citizen {
   id: number;
-  /** Indeks ke CITIZENS. */
+  /** Indeks ke CAST. */
   look: number;
   x: number;
   y: number;
