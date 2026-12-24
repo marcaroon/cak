@@ -126,7 +126,7 @@ describe("tinggi dan kegunaan gedung", () => {
       const only = (list: typeof b[]) => buildChunkGeometry({ ...chunk(b.chunk), buildings: list }, manifest.waterLevel).buildings;
       const dressed = only([b]);
       const bare = only([{ ...b, u: undefined }]);
-      const signs = (m: typeof bare) => m.tint.filter((v, i) => i % 4 === 3 && (v & ~LIT) >= FACADE.publicSign).length;
+      const signs = (m: typeof bare) => m.tint.filter((v, i) => i % 4 === 3 && (v & ~LIT) >= FACADE.publicSign && (v & ~LIT) < FACADE.publicSign + PUBLIC_SIGN_LAYERS).length;
       expect(signs(bare), use).toBe(0);
       expect(signs(dressed), use).toBeGreaterThan(0);
     }

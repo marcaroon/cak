@@ -64,6 +64,7 @@ export class Pedestrians {
   /** Posisi pemain di langkah sebelumnya, untuk mengetahui ia berlari. */
   private lastPlayer: { x: number; z: number } | null = null;
   private spawnWait = 0;
+  private parkedWait = 0;
 
   constructor(rapier: typeof RAPIER, world: RAPIER.World, private readonly graph: RoadGraph, ready: (x: number, z: number) => boolean, random: () => number = Math.random) {
     this.net = new SidewalkNet(graph);
@@ -203,6 +204,11 @@ export class Pedestrians {
     const pace = player && this.lastPlayer && dt > 0 ? Math.hypot(player.x - this.lastPlayer.x, player.z - this.lastPlayer.z) / dt : 0;
     this.lastPlayer = player && { x: player.x, z: player.z };
     street.cars = [focus.car, ...(focus.loose ?? [])];
+    this.parkedWait -= dt;
+    if (this.parkedWait <= 0) {
+      this.parkedWait = 0.3;
+      street.parked = focus.parked?.() ?? [];
+    }
     this.crossings.frame();
     this.stalls.update(dt);
     for (const c of list) this.step(c, dt, focus, pace);

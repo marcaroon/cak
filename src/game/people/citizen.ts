@@ -100,6 +100,8 @@ export interface Mind extends Citizen {
   spot: SidewalkSpot;
   lateral: number;
   shift: number;
+  /** Benar selama geserannya dipakai untuk melewati benda, jadi belum boleh kembali ke jalurnya. */
+  detour: boolean;
   pace: number;
   timer: number;
   check: number;
@@ -205,6 +207,8 @@ export interface CrowdFocus {
   loose?: readonly CarThreat[];
   /** Lalu lintas di sekitar; hanya dihitung bila ada yang hendak menyeberang. */
   vehicles?: () => readonly CarThreat[];
+  /** Kendaraan yang sedang diparkir di sekitar. */
+  parked?: () => readonly CarThreat[];
 }
 
 export const HALF_CAR = { x: 0.87, z: 1.93 };
@@ -219,7 +223,7 @@ export const CHAT = 1.05;
 export const UPSET: ReadonlySet<CitizenState> = new Set(["stagger", "fall", "rise", "rant", "return"]);
 
 export const still = () => ({
-  spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, phone: null, post: null,
+  detour: false, spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, phone: null, post: null,
   partner: null, busy: 0, aloof: 0,
   helmet: null, fall: null, rise: 0, limp: 0, arms: null, target: { x: 0, y: 0, z: 0 }, flinch: 0, scare: 0, why: "close" as Grievance, grudge: null, chase: 0, hush: 0, fidget: 0, errand: null, inspect: 0, astray: false,
   act: null, flourish: null, carry: null, outfit: null, brolly: false, sign: null, errands: null, way: [], arrived: false, cross: null, band: null, queue: null, rush: 0, roof: null,

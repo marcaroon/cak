@@ -241,6 +241,52 @@ describe("warga di trotoar", () => {
     expect(walked / (samples / 2)).toBeGreaterThan(0.5);
   }, 30_000);
 
+  it.each([[336, 300, 0], [620, 520, 0], [33, 75, 6], [-300, 330, 6]])("memutari pohon, gerobak, dan motor parkir sekitar %i, %i", async (px, pz, bikesAtLeast) => {
+    const city = await createCity();
+    for (const dx of [-90, 0, 90]) for (const dz of [-90, 0, 90]) city.ensure(px + dx, pz + dz);
+    city.car.place(px + 400, pz, 1, 0);
+    const net = new SidewalkNet(graph);
+    // Motor melintang di trotoar yang lebar, dengan celah di sisi gedung.
+    const parked = graph.edges.flatMap((edge) => {
+      const wide = net.lateral(edge)[1];
+      if (!(edge.roadClass in { secondary: 1, primary: 1, tertiary: 1 }) || wide < 2.4 || net.length(edge) < 40) return [];
+      return ([1, -1] as const).flatMap((side) => [12, 28].flatMap((s) => {
+        const spot = { edge, dir: 1 as const, side, s };
+        const p = net.at(spot, s, 2.2, { x: 0, z: 0, dx: 0, dz: 0 });
+        return net.usable(spot) && Math.hypot(p.x - px, p.z - pz) < 130 ? [{ x: p.x, z: p.z, yaw: Math.atan2(p.dx, p.dz) + Math.PI / 2, vx: 0, vz: 0, half: { x: 0.36, z: 0.95 } }] : [];
+      }));
+    });
+    city.world.step();
+    const crowd = new Pedestrians(RAPIER, city.world, graph, (x, z) => city.loaded.has(`${Math.floor(x / manifest.chunkSize)}_${Math.floor(z / manifest.chunkSize)}`), seeded(11));
+    crowd.looks = 7;
+    crowd.target = 14;
+    const focus: CrowdFocus = { x: px, z: pz, viewX: 0, viewZ: 1, player: null, car: { x: px + 400, z: pz, yaw: 0, vx: 0, vz: 0 }, parked: () => parked };
+    const body = new RAPIER.Capsule(0.35, 0.12);
+    let [samples, inside, bikes, closest] = [0, 0, 0, Infinity];
+    for (let i = 0; i < 60 * 60; i++) {
+      crowd.update(1 / 60, focus);
+      if (i % 10) continue;
+      for (const c of crowd.list) {
+        if (c.state !== "walk") continue;
+        samples++;
+        city.world.intersectionsWithShape({ x: c.x, y: 0.85, z: c.z }, { x: 0, y: 0, z: 0, w: 1 }, body, () => (inside++, false), undefined, (0b1000 << 16) | 0b10);
+        for (const p of parked) {
+          const [dx, dz] = [c.x - p.x, c.z - p.z];
+          const across = Math.abs(Math.cos(p.yaw) * dx - Math.sin(p.yaw) * dz) - p.half.x;
+          const along = Math.abs(Math.sin(p.yaw) * dx + Math.cos(p.yaw) * dz) - p.half.z;
+          closest = Math.min(closest, Math.hypot(dx, dz));
+          if (Math.max(across, along) < 0.05) bikes++;
+        }
+      }
+    }
+    expect(samples).toBeGreaterThan(1500);
+    // Uji ini hanya berarti bila ada yang benar-benar lewat di dekat motornya.
+    expect(parked.length).toBeGreaterThanOrEqual(bikesAtLeast);
+    if (bikesAtLeast) expect(closest).toBeLessThan(1.6);
+    expect(bikes / samples).toBeLessThan(0.001);
+    expect(inside / samples).toBeLessThan(0.004);
+  }, 60_000);
+
   it("setiap jalan inti yang bertrotoar bisa memunculkan warga", () => {
     const net = new SidewalkNet(graph);
     const random = seeded(5);

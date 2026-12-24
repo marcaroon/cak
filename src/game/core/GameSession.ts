@@ -969,6 +969,7 @@ export class GameSession {
       car: { ...this.threat(pose), vx, vz },
       loose: this.thrown(),
       vehicles: this.passing,
+      parked: this.standing,
     });
   }
 
@@ -978,6 +979,13 @@ export class GameSession {
       const { size } = FLEET[kind];
       return { x: current.x, z: current.z, yaw, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, half: { x: size.w / 2, z: size.l / 2 } };
     });
+
+  /** Kendaraan parkir dan milik pemain yang ditinggal; pejalan kaki memutarinya. */
+  private readonly standing = (): CarThreat[] => {
+    const box = (x: number, z: number, yaw: number, size: { w: number; l: number }): CarThreat => ({ x, z, yaw, vx: 0, vz: 0, half: { x: size.w / 2, z: size.l / 2 } });
+    const own = this.garage.rides.filter((r) => r.sim !== this.car).map(({ sim }) => box(sim.current.x, sim.current.z, headingOf(sim.current), sim.spec.size));
+    return [...own, ...(this.traffic?.parked ?? []).map((a) => box(a.current.x, a.current.z, a.yaw, FLEET[a.kind].size))];
+  };
 
   private threat(at: Pose): Omit<Required<CarThreat>, "vx" | "vz"> {
     const { size } = this.car.spec;

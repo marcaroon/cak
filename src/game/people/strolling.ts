@@ -5,12 +5,19 @@ import type { Street } from "./street";
 
 /** Bangunan terkenal dipotret dari jarak ini. */
 const SIGHT = { min: 14, max: 110 };
+/** Geseran yang dicoba untuk melewati benda, dari yang terkecil, dan jarak minimal ke tepi aspal. */
+const DETOURS = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.1, 1.3, 1.5];
+const KERB = 0.3;
+/** Bila trotoarnya tertutup, orang turun selangkah ke tepi aspal. */
+const GUTTER = -0.5;
 
 /** Berjalan di trotoar: mengikuti jalur, memberi jalan, berhenti sejenak, dan menyapa kenalan. */
 export class Strolling {
   /** Bangunan yang pantas dipotret. */
   sights: readonly { x: number; z: number }[] = [];
   private readonly p: Placed = { x: 0, z: 0, dx: 0, dz: 0 };
+  private readonly near: Placed = { x: 0, z: 0, dx: 0, dz: 0 };
+  private readonly far: Placed = { x: 0, z: 0, dx: 0, dz: 0 };
 
   constructor(private readonly street: Street) {}
 
@@ -27,7 +34,7 @@ export class Strolling {
       c.lateral = Math.min(far, Math.max(near, c.lateral));
       c.corner = this.street.net.corner(c.spot, c.lateral);
     }
-    c.shift *= 1 - Math.min(1, dt * 0.35);
+    if (!c.detour) c.shift *= 1 - Math.min(1, dt * 0.35);
     return this.street.net.at(c.spot, c.spot.s + 0.9, c.lateral + c.shift, this.p);
   }
 
@@ -35,20 +42,56 @@ export class Strolling {
     c.spot = this.street.net.turnBack(c.spot, c.spot.s);
     c.corner = this.street.net.corner(c.spot, c.lateral);
     c.shift = 0;
+    c.detour = false;
     // Jalannya buntu, jadi rencananya tidak berlaku lagi.
     c.way = [];
   }
 
+  /** Benar bila jalurnya bebas sampai beberapa langkah di depan dengan geseran ini. */
+  private open(c: Mind, shift: number): boolean {
+    const { net } = this.street;
+    const { near, far } = this;
+    const end = Math.max(c.spot.s, net.length(c.spot.edge) - c.corner.cut);
+    net.at(c.spot, Math.min(end, c.spot.s + 0.9), c.lateral + shift, near);
+    net.at(c.spot, Math.min(end, c.spot.s + 2.2), c.lateral + shift, far);
+    return this.street.open(c.x, c.z, near.x, near.z) && this.street.open(near.x, near.z, far.x, far.z);
+  }
+
+  /** Geseran terkecil yang melewati benda di depan; null bila semuanya tertutup. */
+  private passage(c: Mind): number | null {
+    // Kembali ke jalurnya baru setelah bendanya benar-benar terlewati.
+    if (this.open(c, 0)) return Math.abs(c.shift) < 0.1 || this.open(c, c.shift) ? c.shift : 0;
+    if (Math.abs(c.shift) >= 0.1 && this.open(c, c.shift)) return c.shift;
+    const wide = this.street.net.lateral(c.spot.edge)[1] + 0.45;
+    // Yang sudah bergeser ke satu sisi tidak berpindah sisi di tengah jalan.
+    const first = c.shift < -0.1 ? -1 : 1;
+    let gutter: number | null = null;
+    for (const size of DETOURS) {
+      for (const shift of [size * first, -size * first]) {
+        const lateral = c.lateral + shift;
+        if (lateral > wide || lateral < GUTTER || (lateral < KERB && gutter !== null) || !this.open(c, shift)) continue;
+        if (lateral >= KERB) return shift;
+        gutter = shift;
+      }
+    }
+    return gutter;
+  }
+
   lookAhead(c: Mind): void {
+    const shift = this.passage(c);
+    if (shift !== null) {
+      c.detour = Math.abs(shift) >= 0.1 && !this.open(c, 0);
+      c.shift = shift;
+      return;
+    }
     const dx = Math.sin(c.yaw);
     const dz = Math.cos(c.yaw);
     const what = this.street.obstacle(c.x, c.z, dx, dz, 1.3) ?? this.street.obstacle(c.x + dz * 0.22, c.z - dx * 0.22, dx, dz, 1) ?? this.street.obstacle(c.x - dz * 0.22, c.z + dx * 0.22, dx, dz, 1);
     if (!what) return;
-    const [near, far] = this.street.net.lateral(c.spot.edge);
-    // Tiang dihindari ke sisi yang lebih lapang; tembok berarti jalurnya buntu.
-    if (what === "pole" && Math.abs(c.shift) < 0.1) c.shift = c.lateral + 0.7 <= far + 0.3 ? 0.7 : -0.7;
-    else if (what === "wall" && c.lateral > near + 0.3) c.lateral = near;
-    else if (what === "wall") this.turnAround(c);
+    const [near] = this.street.net.lateral(c.spot.edge);
+    // Tidak ada celah di kedua sisi: jalurnya buntu.
+    if (what === "wall" && c.lateral > near + 0.3) c.lateral = near;
+    else this.turnAround(c);
   }
 
   /**
@@ -97,13 +140,14 @@ export class Strolling {
 
   /** Geser jalurnya menjauhi yang datang; `side` positif bila ia berada di kiri. */
   private aside(c: Mind, side: number): void {
-    if (Math.abs(c.shift) > 0.15) return;
+    if (c.detour || Math.abs(c.shift) > 0.15) return;
     const [near, far] = this.street.net.lateral(c.spot.edge);
     // Jalur bertambah ke arah gedung; bagi yang berjalan dengan jalan di kanannya, itu ke kiri.
     const left = Math.abs(side) > 0.05 ? side < 0 : true;
     const out = (left ? 1 : -1) * c.spot.side;
     const room = out > 0 ? far + 0.3 - c.lateral : c.lateral - near + 0.3;
-    c.shift = room > 0.3 ? out * Math.min(0.55, room) : -out * 0.45;
+    const step = room > 0.3 ? out * Math.min(0.55, room) : -out * 0.45;
+    if (this.open(c, step)) c.shift = step;
   }
 
   converse(a: Mind, b: Mind): void {
