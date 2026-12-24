@@ -1,10 +1,10 @@
 # Serah terima
 
 **Tanggal:** 24 Desember 2026
-**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), tampilan bergaya GTA VI di semua menu (K9), kegiatan warga (K3), penyetelan berkendara dan ponsel (K5, K6), dan tampilan yang lebih realistis (K10). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
+**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), tampilan bergaya GTA VI di semua menu (K9), kegiatan warga (K3), penyetelan berkendara dan ponsel (K5, K6), tampilan yang lebih realistis (K10), rekaman suara (K7), dan kota yang bereaksi terhadap tabrakan (K11). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
-**Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan.
-**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, dan K7 sudah digabung ke `master`. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan. Sesudah itu pemilik menyetujui paket 1 "Kota Bereaksi" (K11), termasuk orang yang bisa tertabrak dan jatuh. **Tanpa darah dan tanpa kematian.** Paket 2 sampai 4 di `docs/ROADMAP.md` masih usulan.
+**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, dan K7 sudah digabung ke `master`. K11 ada di `claude/k11-kota-bereaksi` dan menunggu persetujuan pemilik untuk digabung. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -23,6 +23,11 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Rekor dan ghost lokal | `src/game/modes/records.ts`, `ghost.ts` |
 | Halaman awal, HUD, peta, sentuh | `src/components`, gayanya di `src/app/globals.css` |
 | Kamera menu Karakter dan Garasi | `src/game/view/Showroom.ts` |
+| Akibat tabrakan: siapa jatuh, marah, turun, dan bekasnya | `src/game/core/Aftermath.ts` |
+| Orang jatuh, bangun, pincang, dan memaki | `src/game/people/Ragdoll.ts`, `Tumble.ts`, `rage.ts`, `temper.ts`, `Pedestrians.ts` |
+| Penyok, lampu pecah, dan ongkos perbaikan | `src/game/vehicle/Damage.ts`, `src/game/view/dents.ts`, `src/game/progress/bodywork.ts` |
+| Percikan, serpihan, dan barang yang tercecer | `src/game/view/Debris.ts` |
+| Gerobak, kursi, pot, rambu, dan kerucut yang bisa roboh | `src/game/world/LooseProps.ts`, `looseKinds.ts` |
 | Turun, jalan, naik mobil | `src/game/people/OnFoot.ts`, `Walker.ts`, `FootCamera.ts` |
 | Warga di trotoar dan percakapan | `src/game/people/SidewalkNet.ts`, `Pedestrians.ts`, `dialog.ts` |
 | Animasi orang | `src/game/people/PersonRig.ts`, `motion.ts`, `limbIk.ts`, `src/game/view/PlayerView.ts` |
@@ -56,7 +61,7 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 195 dari 195 lulus |
+| `npm test` | 223 dari 223 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat meninjau C2 dan C3; pipeline tidak berubah sejak K8 |
 | `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
 | `npm run build` | Berhasil |
@@ -91,7 +96,12 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Rekaman suara melapisi suara buatan kode** (`Recordings.ts`). Totalnya 0,9 MB, baru diambil setelah suara dinyalakan, dan tidak diambil bila pemain membisukan suara atau memakai mode hemat data. Bila gagal, suara buatan kode tetap terdengar. Mesin mobil tetap buatan kode karena rekaman kabinnya hanya gemuruh tanpa nada.
 - **Orang memakai Microsoft Rocketbox (MIT)**, bukan model buatan sendiri, atas permintaan pemilik. Semua avatar memakai rangka yang sama sehingga satu berkas animasi melayani semuanya.
 - **Kecepatan klip mengikuti kecepatan badan** agar kaki tidak meluncur. Waktu animasi diatur oleh `PersonRig`, bukan oleh `AnimationMixer`.
-- **Warga bukan benda fisika.** Mereka bergerak di jalur trotoar, memakai sinar untuk tanah dan rintangan, serta selalu didorong keluar dari badan mobil. Tidak ada tabrakan dengan orang.
+- **Warga bukan benda fisika.** Mereka bergerak di jalur trotoar, memakai sinar untuk tanah dan rintangan, serta selalu didorong keluar dari badan mobil. Badan fisika baru dibuat saat orangnya terlempar (`Ragdoll`), paling banyak lima sekaligus, lalu dibuang begitu ia tergeletak diam.
+- **Orang yang tergeletak tidak bertumbukan dengan kendaraan.** Ia tersapu ke samping (`Ragdoll.sweep`), jadi mobil tidak terganjal dan tidak ada yang terlindas. Semua orang bangun sendiri.
+- **Warga yang sibuk terlambat sadar.** Lama terpakunya di `FLINCH`. Orang yang waspada hampir selalu sempat menghindar; yang memegang ponsel, mengobrol, atau membelakangi mobil bisa tertabrak.
+- **Benda roboh tidak menambah draw call.** `LooseProps` menulis ulang titik benda itu di buffer kota. Benda baru yang boleh roboh harus digambar lewat `loose` di `furniture.ts` atau `yardProps.ts` dan punya barisnya sendiri di `LOOSE_KINDS`.
+- **Penyok hanya memindahkan titik model yang sudah ada.** Geometri aslinya dipakai bersama; salinan posisinya baru dibuat untuk panel yang penyok.
+- **Setir lebih tajam di kecepatan kota** (`tire.cornering`, `steering.easeOff`, dan `steering.scrub` di `config.ts`). Menahan belok penuh mengurangi gas dan sedikit mengerem, supaya mobil masuk ke simpang tanpa mundur. Mulai 54 km/jam pengaruhnya berkurang, dan di 90 km/jam tinggal 30%.
 - **Kunci kursor dimatikan di layar sentuh** karena mengacaukan penangkapan jari.
 - **Drei, GeoPandas, dan Osmium tidak dipakai** walaupun disebut di pedoman, karena belum ada bagian yang membutuhkannya.
 - **Layar bersih** mati secara bawaan. Minimap dilepas supaya interval gambarnya ikut berhenti. FPS dan petunjuk keyboard disembunyikan. Peta besar, kontrol sentuh, peringatan (`warn`), pesanan dan dialog tetap bisa dipakai. Pilihan GPS tetap terpisah.
@@ -121,6 +131,8 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 
 ## Jebakan yang sudah pernah kena
 
+- **Pembersihan saat keluar permainan.** `<Physics>` membebaskan dunia fisikanya di `useEffect`, dan milik induk berjalan lebih dulu daripada milik anak. Karena itu `GameWorld` membersihkan diri di `useLayoutEffect`. Bila dipindah kembali, keluar ke halaman awal memunculkan `RuntimeError: unreachable`.
+- **Panel lampu di model.** Panel sisi cermin dulu menghadap ke dalam, jadi hanya satu lampu yang terlihat menyala. `patch()` di `carkit.py` kini membaliknya, dan `tests/unit/lamps.test.ts` menjaganya.
 - **Server yatim di Windows.** Menghentikan `npx next start` kadang hanya mematikan pembungkusnya, dan proses `node`-nya tetap memegang port. Periksa dengan `netstat -ano` setelah menghentikannya, atau jalankan `node node_modules/next/dist/bin/next start` langsung.
 - **Nama bahan di model.** `paint` hanya untuk cat kendaraan, karena Garasi mengganti warnanya.
 - **Build lama di port tes.** Pilih `E2E_PORT` yang kosong (bawaan 3100), lalu sesuaikan `--url` untuk pengukuran. Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.

@@ -4,7 +4,8 @@ Game menyetir dan jalan kaki 3D di browser. Kotanya dibentuk dari data OpenStree
 
 - **Jelajah Bebas**: keliling 24 km jalan di Surabaya Pusat bersama lalu lintas yang berhenti di lampu merah. Turun kapan saja, menyapa warga, atau meminjam motor, angkot, MPV, pikap, dan bus yang terparkir.
 - **Narik**: tekan J untuk mengantar makanan atau penumpang. Menyetir halus dan tepat waktu menaikkan bintang dan tip.
-- **Garasi**: belanjakan hasil narik di menu jeda Jelajah Bebas untuk mengganti cat dan membeli kendaraan.
+- **Garasi**: belanjakan hasil narik di menu jeda Jelajah Bebas untuk mengganti cat, membeli kendaraan, dan memperbaiki bodi yang penyok.
+- **Kota yang bereaksi**: warga mengomel bila diserempet, jatuh lalu bangun dan marah bila tertabrak, dan sopir bisa turun dari mobilnya. Gerobak, kursi, dan rambu bisa roboh. Tanpa darah dan tanpa kematian.
 - **Jam dan cuaca sungguhan**: siang, malam, dan hujan mengikuti Surabaya saat ini lewat data BMKG. Bisa juga dipilih sendiri di Pengaturan.
 - **Kejar Waktu, "Hafal Surabaya?"**: 3,3 km dan 13 checkpoint lewat Majapahit dan Grahadi. Waktu terbaik dan bayangan mobilmu tersimpan di browser.
 
@@ -66,6 +67,7 @@ Buka **Jeda** lalu **Garasi** di Jelajah Bebas. Kendaraan yang kamu bawa diperli
 
 - Hijau gratis. Lima warna lainnya masing-masing Rp50.000. Warna yang dibeli langsung terpasang pada kendaraan milikmu dan bisa dipakai lagi secara gratis.
 - Motor Rp150.000, pikap Rp300.000, dan MPV Rp400.000. Beli sekali, lalu pilih **Datangkan**. Menu menampilkan arah dan jarak dari posisimu. Kembali ke permainan, turun, dekati kendaraan dan tekan F atau ketuk tombol naik.
+- Penyok dan lampu pecah di kendaraan milikmu tersimpan sampai diperbaiki. Baris **Ketok magic** muncul bila ada yang penyok, dan ongkosnya mengikuti jumlah serta dalamnya bekas.
 - Kendaraan milikmu tetap ada saat ditinggal jauh. Jika tepi jalan penuh, pindah tempat dan panggil lagi. Kendaraan pinjaman tetap dikembalikan jika ditinggal lebih dari 140 m.
 - Pilihan cat, belanja, dan kendaraan terakhir yang dipanggil tersimpan di browser pada alamat dan port yang sama. Saat dimuat ulang, kamu mulai di Suro. Kendaraan yang dipanggil disiapkan lagi di tepi jalan setelah modelnya siap jika ada tempat. Kejar Waktu hanya memakai hatchback Suro dengan fisika bawaan.
 

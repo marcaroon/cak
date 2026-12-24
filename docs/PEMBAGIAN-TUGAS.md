@@ -33,9 +33,10 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K8 | Detail bangunan, halaman, jalan, pohon, dan orang di seluruh kota | Claude | K2 | selesai |
 | K9 | Semua menu dan layar mengikuti gaya GTA VI, panduan tampilan untuk kedua agen | Claude | C6, permintaan pemilik | selesai |
 | K10 | Tampilan lebih realistis: langit, cahaya, gedung, jalan, kendaraan, orang, dan tombol sentuh | Claude | Permintaan pemilik | selesai |
+| K11 | Kota Bereaksi: orang bisa tertabrak dan marah, tabrakan berbekas, benda jalan bisa roboh; ditambah lampu kendaraan dan belokan | Claude | Persetujuan pemilik | diperiksa; menunggu pemilik |
 | C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
 
-**Arahan pemilik, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu. Fokusnya tampilan dan UI/UX. K3, K5, K6, dan K7 tetap boleh dilanjutkan; C4, C5, C7, dan K4 ditahan.
+**Arahan pemilik, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu. Fokusnya tampilan dan UI/UX. K3, K5, K6, dan K7 tetap boleh dilanjutkan; C4, C5, C7, dan K4 ditahan. Di hari yang sama pemilik menyetujui satu pengecualian, yaitu paket 1 "Kota Bereaksi" (K11). Paket 2 sampai 4 di `docs/ROADMAP.md` belum disetujui.
 
 Yang bisa berjalan bersamaan: C0 dan C1 dengan K1, lalu C2 dan C3 dengan K2. Memperluas peta belum boleh dikerjakan siapa pun; syaratnya ada di `docs/ROADMAP.md`.
 
@@ -94,6 +95,13 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 24 Desember 2026, K11, Claude: "Kota Bereaksi" selesai di `claude/k11-kota-bereaksi` dan belum digabung. Yang perlu diketahui Codex:
+  - Berkas Codex yang berubah: `settingsStore.ts` (`shake`), `SettingsForm.tsx` (sakelar "Guncangan kamera"), `GarageMenu.tsx` (baris "Ketok magic", hanya muncul bila ada penyok), dan `progress/wallet.ts` (`repairs` dan `payRepair`). `progress/bodywork.ts` adalah berkas baru dengan kunci penyimpanan `surabaya-drive:bodi`.
+  - Saldo kini hasil narik dikurangi belanja dan ongkos perbaikan. Dompet lama tanpa `repairs` tetap terbaca.
+  - `VEHICLE_CONFIG_ID` naik ke `hatch-3`, jadi rekor Kejar Waktu lama tidak terpakai.
+  - `Citizen` punya keadaan baru: `stagger`, `fall`, `rise`, `rant`, `watch`, dan `return`. Orang yang marah bisa disapa untuk minta maaf. Kalimatnya di `people/temper.ts`, terpisah dari `dialog.ts`.
+  - Kejadian tabrakan ditangani `src/game/core/Aftermath.ts`, bukan `GameSession.ts`.
+  - `npm test` memakai satu proses per inti fisik (`vitest.config.mts`). Batas waktu dan isi tes tidak dilonggarkan.
 - 24 Desember 2026, K7, Claude: rekaman diunduh atas izin pemilik dan digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru. Berkas Codex yang berubah hanya `src/app/kredit/page.tsx` (daftar pembuat rekaman). Rekaman tidak diambil selama suara dibisukan. Tes browser tidak membisukan suara, jadi ikut mengambil 0,9 MB rekaman setelah permainan mulai.
 - 24 Desember 2026, K3, K5, K6, dan K10, Claude: selesai dan digabung ke `master` atas persetujuan pemilik. K7 baru sampai daftar calon rekaman. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `globals.css` (bayangan huruf, `touch-pad`, `touch-stick`), `TouchControls.tsx` (ikon tanpa kotak, pedal di kanan bawah; semua `data-testid` tetap), `Hud.tsx` (`Speed` menerima `touch`), `Overlays.tsx` (petunjuk putar ponsel bisa diketuk untuk layar penuh), `Landing.tsx`, `PlayScreen.tsx`, dan `settingsStore.ts`. `src/lib/device.ts` adalah berkas baru.

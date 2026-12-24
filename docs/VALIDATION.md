@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tugas sampai K3, K5, K6, K10, dan K7 yang sudah ada di `master`.
+Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tugas di `master` sampai K7, ditambah K11 di `claude/k11-kota-bereaksi`.
 
 ## Ringkasan
 
@@ -8,11 +8,50 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 195 dari 195 lulus |
+| Tes unit (Vitest) | 223 dari 223 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus, diulang saat meninjau C2 dan C3; pipeline tidak berubah |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
 | Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker |
+
+## Kota Bereaksi (K11)
+
+Dicoba di browser dengan skrip yang menempatkan kendaraan, menabrakkannya, lalu memotret dan mencatat keadaan orangnya.
+
+| Kejadian | Hasil |
+| --- | --- |
+| Menyenggol orang pelan | Terhuyung, menggebrak kap, lalu mengomel |
+| Menabrak orang di 32 km/jam | Jatuh, bangun sendiri, pincang, lalu memaki |
+| Menabrak motor dari belakang di 36 km/jam | Pengendaranya terlempar dengan helm tetap di kepala |
+| Menerjang gerobak | Gerobak roboh, penjualnya menghindar lalu marah soal dagangannya |
+| Berlari menabrak orang di trotoar | Terhuyung dan mengomel sebentar |
+| Memperbaiki bodi di Garasi | Penyok hilang dan saldo berkurang sesuai ongkosnya; tombolnya mati bila uangnya kurang |
+| Meminjam motor parkir yang sudah penyok | Penyoknya ikut, dan tidak tercatat sebagai penyok kendaraan milikmu |
+| Kejar Waktu sampai 12 checkpoint, lalu diulang | Selesai tanpa galat, dengan pengemudi otomatis |
+
+Jarak maju yang dibutuhkan untuk berbelok 90° dari 40 km/jam sambil menahan gas dan setir:
+
+| Kendaraan | Sebelum | Sesudah |
+| --- | --- | --- |
+| Hatchback | 17,6 m | 8,0 m |
+| Motor | 20,6 m | 10,0 m |
+| MPV | Tidak dicatat | 8,0 m |
+| Pikap | Tidak dicatat | 8,9 m |
+| Angkot | Tidak dicatat | 9,0 m |
+| Bus | Tidak dicatat | 12,4 m |
+
+Di browser, mobil masuk dari Jalan Tunjungan ke gang selebar 6 m pada 40 km/jam tanpa menyentuh tembok dan tanpa mundur. Pada 57 km/jam dengan setir yang terlambat, sudut seberang masih tersenggol; di situ pemain memang perlu mengerem. **Rasanya belum dinilai pemilik.**
+
+Yang ditemukan dan diperbaiki saat menguji:
+
+- **Hanya satu sisi lampu yang menyala.** Panel lampu di sisi cermin menghadap ke dalam pada semua kendaraan. Keenam model dibangun ulang, lalu dipotret malam hari dari depan dan belakang. `tests/unit/lamps.test.ts` gagal pada model lama dan lulus pada yang baru.
+- **Keluar ke halaman awal memunculkan `RuntimeError: unreachable`.** Dunia fisika dibebaskan sebelum permainan selesai membersihkan diri, jadi sisa pembersihannya tidak pernah jalan. Sesudah diperbaiki, keluar dan masuk dua kali tidak memunculkan galat.
+- **Penjual gerobak memakai umpatan yang salah.** Menghindar menghapus sebab marahnya. Sebabnya kini diingat sampai ia selesai menghindar.
+- **Satu tes lama sesekali melewati batas 20 detik.** Tes penyaringan gedung butuh 7 detik bila sendirian dan sampai 34 detik saat tujuh proses tes berebut empat inti; di `master` pun begitu. Loop sinarnya kini memakai array datar, dengan jumlah sinar dan petak yang sama persis, dan Vitest memakai satu proses per inti fisik. Batas waktu dan syaratnya tidak diubah.
+
+Tes baru: `impact.test.ts` (9), `loose.test.ts`, `lamps.test.ts`, dan belokan di simpang kota pada `fleet.test.ts`. Tes orang tertabrak dicoba juga pada kode yang sengaja dirusak, dan gagal seperti seharusnya.
+
+Belum diuji: suara benturan dengan telinga, ponsel fisik, dan browser selain Chrome.
 
 ## Rekaman suara (K7)
 

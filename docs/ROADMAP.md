@@ -24,6 +24,9 @@ Kualitas gambar GTA VI tidak bisa dikejar di browser. Rasa bermain ala GTA V dal
 - Suara kota yang berubah menurut jam, hujan, dan keramaian
 - HUD minimalis dengan pengaturan Layar bersih untuk menyembunyikan minimap dan informasi rutin
 - Warga yang mengobrol, memotret, membaca pesan, duduk, dan menunggu bus
+- Kota yang bereaksi: orang yang terserempet mengomel, yang tertabrak jatuh lalu bangun dan marah, sopir turun dari mobilnya, orang sekitar menonton dan merekam
+- Tabrakan yang berbekas: penyok, lampu pecah, percikan, dan serpihan sampai diperbaiki di Garasi
+- Gerobak, kursi plastik, pot, tong sampah, rambu, dan kerucut yang roboh saat ditabrak
 - Hanya yang terlihat kamera yang digambar, termasuk melewati gedung yang tertutup gedung lain. Ini modal utama untuk memperluas peta
 
 ## Urutan pengembangan sebelum peta diperluas
@@ -37,7 +40,16 @@ Lalu lintas, motor, cuaca, detail jalan, misi, dan suara kota sudah dikerjakan. 
 5. **Tur sejarah 10 November** sebagai misi bercerita di Majapahit dan sekitarnya.
 6. **Rekaman percakapan Suroboyoan dan pedagang keliling.** Suara jalan, burung, hujan, guntur, motor, pintu, dan langkah sudah memakai rekaman; dua hal itu belum ditemukan yang berlisensi bebas.
 
-Pada 24 Desember 2026 pemilik meminta fitur baru ditahan dan tampilan didahulukan.
+Pada 24 Desember 2026 pemilik meminta fitur baru ditahan dan tampilan didahulukan. Di hari yang sama pemilik meminta usulan supaya rasa bermainnya makin mirip GTA. Usulannya empat paket:
+
+| Paket | Isi | Status |
+| --- | --- | --- |
+| 1. Kota Bereaksi | Orang tertabrak dan marah, tabrakan berbekas, benda jalan roboh | Disetujui, dikerjakan sebagai K11 |
+| 2. Aturan jalan | Tilang, polisi lalu lintas, dan reputasi | Belum diputuskan pemilik |
+| 3. Isi jalan kaki | Interaksi di warung dan tempat umum, kejadian acak | Belum diputuskan pemilik |
+| 4. Cerita dan suasana | Misi bercerita, radio, kamera sinematik, dan stik | Belum diputuskan pemilik |
+
+Batas untuk semua paket: tidak ada darah, kematian, atau kekerasan yang dijadikan tujuan. Orang yang tertabrak tetap memengaruhi rating usia bila game nanti dirilis.
 
 ### Pengganti "wanted level"
 
