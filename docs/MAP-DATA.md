@@ -102,6 +102,7 @@ Periode tiap foto berbeda (2010-an sampai 2026), jadi tampilannya bukan keadaan 
 1. Ubah `bbox` di `tools/map/query.overpassql`, jalankan kueri sekali, lalu simpan hasilnya ke `tools/map/raw/`.
 2. Sesuaikan `playableBoundary`, `source.file`, dan `version` di `tools/map/config.json`. Versi harus berubah agar rekor dan ghost lama tidak dipakai di peta yang berbeda.
 3. Jalankan `npm run map:build`, `npm run map:validate`, lalu `npm test`.
+4. Jalankan `npm run map:todo`. Hasilnya, `docs/PERLUASAN-PETA.md`, menyebut peningkatan yang sudah ikut otomatis dan yang masih harus dikerjakan di wilayah baru.
 
 Untuk wilayah yang jauh lebih besar, gunakan [ekstrak Jawa dari Geofabrik](https://download.geofabrik.de/asia/indonesia/java/) yang dipotong dengan Osmium, bukan Overpass.
 

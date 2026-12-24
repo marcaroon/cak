@@ -20,6 +20,7 @@
     "models:people": "node tools/models/build-people.mjs",
     "map:build": "python tools/map/build_map.py",
     "map:validate": "python tools/map/validate_map.py",
+    "map:todo": "python tools/map/todo.py --write docs/PERLUASAN-PETA.md",
     "map:test": "python -m pytest tools/map/tests -q"
   },
   "dependencies": {

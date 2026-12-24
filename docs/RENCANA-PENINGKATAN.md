@@ -1,0 +1,129 @@
+# Rencana peningkatan K12 sampai K17
+
+Ditulis 24 Desember 2026 dari permintaan pemilik: kota semirip mungkin dengan Surabaya asli, kendaraan dan warga lebih beragam, dan jalan kaki yang lebih hidup. **Status: usulan, menunggu persetujuan pemilik.** Wilayah peta tidak bertambah.
+
+## Keadaan sekarang, hasil pemeriksaan
+
+| Hal | Temuan |
+| --- | --- |
+| Tinggi gedung | 281 dari 11.107 gedung punya tinggi dari sumber. Sisanya taksiran dari luas denah |
+| Tunjungan Plaza | Satu balok 28 m. Menara Tunjungan Plaza 5 (201 m) dan One Icon (198,2 m) tidak ada, jadi siluet kota salah. Sumber tingginya [CTBUH](https://www.skyscrapercenter.com/city/surabaya/buildings) dan [GoodStats](https://goodstats.id/article/10-gedung-pencakar-langit-tertinggi-di-surabaya-ZZScb) |
+| Tempat terkenal | Hanya Tunjungan, Siola, dan Majapahit yang dibuat khusus. Grahadi tampil seperti gudang, Balai Kota seperti ruko, dan halamannya tanah kosong. 45 tempat bernama masih memakai fasad umum |
+| Gang | 19,1 km, jarak antardinding umumnya 3 sampai 6 m. Rumahnya kotak polos tanpa teras, motor, tanaman, kabel, atau gapura |
+| Kendaraan | Enam jenis. Lalu lintas dekat memakai sekitar 2.300 sampai 3.900 segitiga per kendaraan |
+| Warga | Tujuh model dan sembilan gerakan. Pustaka yang sama menyediakan 257 gerakan, jadi kakunya bisa diperbaiki |
+| Pemain | Berjalan, lari, lompat, menyapa, dan naik-turun kendaraan. Duduk hanya di kursi mobil |
+
+## Enam sesi
+
+Poin 1 dan 5 dari pemilik dipecah menjadi tiga: gedung, gang, dan jalan. Gangnya terlalu besar untuk digabung, dan pembagian ini membuat berkas tiap sesi tidak bertabrakan.
+
+### K12. Lokasi asli dan tinggi gedung (poin 1)
+
+Cabang `claude/k12-lokasi-asli`.
+
+1. Tinggi gedung dari data terbuka. Calon utamanya Google Open Buildings 2.5D Temporal (CC BY 4.0, mencakup Indonesia). Menara diperiksa satu per satu dengan sumber lain, dan tiap gedung menyimpan asal tingginya.
+2. Siluet kota: menara Tunjungan Plaza termasuk Tunjungan Plaza 5 dan One Icon, Sheraton, Sinarmas, dan hotel tinggi di Embong Malang dan Basuki Rahmat.
+3. Tempat khas tahap pertama: Tunjungan Plaza, Grahadi, Balai Kota dan Taman Surya, Balai Pemuda dan Alun-Alun, Monumen Bambu Runcing, dan Pasar Genteng.
+4. Tahap kedua: BG Junction, Pasar Blauran, Pasar Tunjungan, Tunjungan Electronic Centre, DoubleTree, JW Marriott, Kantor Pos, Masjid Peneleh, dan sisa sisi barat Tunjungan.
+5. Gedung umum menurut jenisnya: sekolah, masjid, gereja, pasar, hotel, kantor pemerintah, bank, dealer, dan minimarket punya bentuk sendiri. Bagian ini ikut otomatis ke wilayah baru.
+
+Berkas: `buildings.py`, bagian gedung di `config.json`, `tools/models/facades*.py`, `landmarks.py`, `Landmarks.ts`, dan fasad selain rumah.
+Selesai bila: gedung tanpa sumber tinggi di bawah 10%, enam tempat pertama dikenali dari foto berdampingan, dan 60 FPS tetap tercapai.
+
+### K13. Kampung dan gang (poin 1 dan 5)
+
+Cabang `claude/k13-kampung`.
+
+1. Rumah kampung: teras beratap, pagar rendah, tembok keramik, kusen berwarna, tandon air, kanopi seng, genting dan asbes campur, dan lantai dua tambahan.
+2. Isi gang: motor parkir berderet, pot dan kaleng tanaman, jemuran, kursi plastik, sangkar burung, meteran listrik, kabel rendah, selokan bertutup, polisi tidur, dan tanda "kendaraan harap turun".
+3. Gapura di mulut gang dengan nama kampung, pos kamling, warung rumahan, musala, dan makam Peneleh.
+4. Celah kosong di antara rumah ditutup, supaya gang tidak menyambung ke lapangan semen.
+5. Tiga watak yang berbeda: kampung tua Peneleh, kampung padat Kedungdoro dan Plemahan, dan jalan perumahan Ketabang.
+
+Berkas: berkas baru `tools/map/sbymap/alleys.py` dan `src/game/world/alleyProps.ts`, serta lapisan fasad rumah.
+Selesai bila: enam gang yang difoto untuk rencana ini terlihat penuh dari tinggi mata, masih bisa dilalui motor, dan 60 FPS tetap tercapai.
+
+### K14. Kendaraan (poin 2)
+
+Cabang `claude/k14-kendaraan`.
+
+1. Dari 6 menjadi sekitar 16 jenis: mobil kota, sedan, taksi, SUV, minibus, truk boks, truk bak, bus kota merah, angkot dengan warna trayek, motor bebek, motor sport, motor listrik, ojek berboks, becak, dan sepeda. Ambulans lewat sebagai lalu lintas biasa.
+2. Detail: celah pintu, lampu berlapis, kabin dan sopir yang terlihat, pelek berbeda, spion, wiper, kolong, stiker, debu, muatan, dan pelat L yang sesuai.
+3. Warna dan jenis mengikuti yang umum di jalan Surabaya, dan berbeda menurut kelas jalan.
+4. Mobil kota, sedan, SUV, motor bebek, dan truk boks bisa dikendarai, dengan rasa setir masing-masing.
+
+Bentuknya orisinal tanpa merek. Berkas: `tools/models/cars.py`, `carkit.py`, `motor.py`, `src/game/vehicle`, `src/game/traffic`, `FleetView.ts`, `RiderView.ts`, `paints.ts`.
+Selesai bila: tiap jenis difoto dari dekat dan jauh, tes berkendara lama tetap lulus, dan 60 FPS tetap tercapai.
+
+### K15. Kegiatan warga (poin 3)
+
+Cabang `claude/k15-warga`.
+
+1. Sekitar 30 gerakan baru dan peralihan yang halus: menelepon, minum, mengobrol dengan gerak tangan, tertawa, menunggu, membawa tas, berpayung, dan duduk di meja.
+2. Kegiatan menurut tempat dan jam: berangkat kerja, pulang sekolah, belanja di pasar, nongkrong di warkop, menuju masjid, antre, berteduh saat hujan, dan berfoto di Tunjungan.
+3. Orang yang bekerja: penjual melayani pembeli, juru parkir, satpam, penyapu jalan, dan pengemudi ojek yang menunggu pesanan.
+4. Rombongan berjalan bersama, menyeberang di zebra cross, saling memberi jalan, dan bereaksi terhadap klakson, hujan, dan pemain.
+5. Enam model warga tambahan.
+
+Berkas: `Pedestrians.ts` (dipecah menurut kegiatan), `SidewalkNet.ts`, `CrowdView.ts`, `tools/models/people.py`.
+Selesai bila: berdiri lima menit di empat tempat pada pagi, siang, dan malam memperlihatkan kegiatan yang berbeda, dan reaksi K11 tetap lulus tes.
+
+### K16. Gerak dan interaksi pemain (poin 4)
+
+Cabang `claude/k16-pemain`.
+
+1. Gerak: mulai, berhenti, dan berbalik dengan animasi sendiri, lari cepat, melangkahi pagar rendah, jongkok, dan langkah yang menyesuaikan tangga serta trotoar.
+2. Satu tombol interaksi yang menyesuaikan keadaan: duduk di bangku dan warkop, membeli dan memakan jajanan dengan saldo narik, bersandar, dan membuka ponsel.
+3. Ponsel: memotret kota, swafoto, peta, dan pesanan narik.
+4. Menyapa dengan beberapa sikap, ramah atau ketus, dan warga menanggapi sesuai sikap itu.
+5. Naik becak dan angkot sebagai penumpang, dan bermain basket di lapangan yang memang ada di data peta.
+
+Tanpa senjata dan tanpa kekerasan. Berkas: `OnFoot.ts`, `Walker.ts`, `FootCamera.ts`, `PlayerView.ts`, berkas baru `src/game/people/acts`, dan sedikit HUD menurut `docs/PANDUAN-TAMPILAN.md`.
+Selesai bila: setiap interaksi dicoba dengan papan ketik dan layar sentuh, dan kamera tetap tenang.
+
+### K17. Ukuran jalan dan detail kecil (poin 5)
+
+Cabang `claude/k17-ukuran-detail`.
+
+1. Satu tabel ukuran beserta sumbernya untuk lajur, trotoar, kerb, marka, zebra cross, rambu, tiang, lampu, halte, pohon, pintu, dan pagar. Tes menjaga supaya ukurannya tidak berubah diam-diam.
+2. Trotoar 23 jalan utama ditentukan satu per satu, bukan memakai ukuran bawaan.
+3. Taman sungguhan: Taman Apsari, Taman Prestasi, Taman Ekspresi, dan median jalan. Tanah kosong di depan gedung dirapikan.
+4. Papan nama jalan, pos polisi, tutup got, tambalan aspal, genangan, daun gugur, burung, asap knalpot, dan debu.
+5. Hamparan kerb yang salah di dekat Plemahan Besar diperbaiki.
+
+Berkas: `roads.py`, `surfaces.py`, `markings.py`, `props.py`, `furniture.ts`, `propGeometry.ts`, `surfaceTextures.ts`.
+Selesai bila: semua ukuran di tabel punya sumber atau ditandai taksiran, `map:validate` lulus, dan 60 FPS tetap tercapai.
+
+## Urutan
+
+| Gelombang | Sesi | Alasan |
+| --- | --- | --- |
+| 1 | K12, K13, K14 | Pemandangan kota lebih dulu. Berkasnya terpisah |
+| 2 | K15, K16, K17 | K17 melanjutkan data peta K12. Gerakan untuk K15 dan K16 disiapkan sekali di depan |
+
+Laptop pengembangan punya 4 inti dan RAM 16 GB, dengan sekitar 5 GB kosong saat diperiksa. Tes browser sudah pernah gagal karena berjalan bersamaan dengan tes unit. Karena itu disarankan paling banyak tiga sesi sekaligus.
+
+## Aturan untuk semua sesi
+
+- Satu sesi, satu worktree, satu cabang dari `master` terbaru. Penggabungan satu per satu setelah pemilik setuju. Jangan push.
+- Perintah berat dijalankan bergiliran: `node tools/giliran.mjs npm run test:e2e`, begitu juga `build`, `perf`, dan `models:build`.
+- Port tes: K12 memakai `E2E_PORT` 3112, K13 memakai 3113, dan seterusnya.
+- Worktree baru tidak memuat `tools/map/.venv` dan `tools/models/source`. Pakai yang ada di folder utama lewat alamat lengkapnya, dan jangan mengubah isinya.
+- K12, K13, dan K17 sama-sama membangun ulang `public/maps`. Bila bentrok saat digabung, jalankan `npm run map:build` lagi; jangan menggabungkan berkasnya dengan tangan. Nomor versi ditentukan saat penggabungan.
+- Setiap peningkatan dicatat di `tools/map/expansion/<id>.json`, supaya masuk daftar kerja perluasan peta.
+- Google Street View tidak dipakai. Rujukannya foto berlisensi terbuka dan data yang bisa disebut sumbernya.
+- Merek usaha tetap rekaan. Nama gedung dan tempat umum boleh asli.
+
+## Unduhan yang memerlukan izin pemilik
+
+Tiap sesi meminta izin sendiri sebelum mengunduh.
+
+| Sesi | Berkas | Sumber | Ukuran |
+| --- | --- | --- | --- |
+| K12 | Tinggi gedung untuk wilayah peta | Google Open Buildings 2.5D Temporal | Belum diketahui, diperiksa di awal sesi |
+| K15 | Sekitar 58 berkas gerakan warga | Microsoft Rocketbox, MIT | 232 MB |
+| K15 | Enam model warga | Microsoft Rocketbox, MIT | 80 sampai 110 MB per model |
+| K16 | 23 berkas gerakan pemain | Microsoft Rocketbox, MIT | 38 MB |
+
+Berkas mentah disimpan di `tools/models/source`, di luar Git. Yang dikirim ke pemain hanya hasil olahannya.

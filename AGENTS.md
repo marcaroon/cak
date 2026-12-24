@@ -5,6 +5,7 @@ Proyek ini dikerjakan oleh Claude dan Codex, masing-masing di worktree dan caban
 - Berkomunikasi dengan pemilik dalam bahasa Indonesia. Nama di kode berbahasa Inggris, komentar berbahasa Indonesia.
 - Jangan push, publikasi, deployment, membeli layanan, atau mengunduh aset tanpa izin pemilik.
 - Jangan memperluas peta, dan jangan menghapus atau melonggarkan tes supaya lulus.
+- Setiap peningkatan kota, kendaraan, orang, atau permainan dicatat di `tools/map/expansion`, supaya otomatis menjadi daftar kerja saat peta diperluas (`npm run map:todo`, hasilnya `docs/PERLUASAN-PETA.md`).
 - Tampilan mengikuti `docs/PANDUAN-TAMPILAN.md`: gaya GTA VI, kecil, tanpa kotak, dan di pinggir, termasuk semua menu. Wajib dibaca sebelum membuat atau mengubah menu, HUD, atau tulisan di layar.
 
 <!-- BEGIN:nextjs-agent-rules -->
