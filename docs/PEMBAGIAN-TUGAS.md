@@ -95,7 +95,7 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
-- 24 Desember 2026, K11, Claude: kamera berkendara ditenangkan di `claude/k11-kamera-tenang`, karena pemilik pusing di jalan yang berbelok-belok. Hanya `ChaseCamera.ts` dan tes barunya yang berubah; tidak ada berkas Codex yang tersentuh.
+- 24 Desember 2026, K11, Claude: kamera berkendara ditenangkan karena pemilik pusing di jalan yang berbelok-belok, lalu digabung ke `master` atas persetujuan pemilik. Hanya `ChaseCamera.ts` dan tes barunya yang berubah; tidak ada berkas Codex yang tersentuh.
 - 24 Desember 2026, K11, Claude: "Kota Bereaksi" selesai dan digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `settingsStore.ts` (`shake`), `SettingsForm.tsx` (sakelar "Guncangan kamera"), `GarageMenu.tsx` (baris "Ketok magic", hanya muncul bila ada penyok), dan `progress/wallet.ts` (`repairs` dan `payRepair`). `progress/bodywork.ts` adalah berkas baru dengan kunci penyimpanan `surabaya-drive:bodi`.
   - Saldo kini hasil narik dikurangi belanja dan ongkos perbaikan. Dompet lama tanpa `repairs` tetap terbaca.
