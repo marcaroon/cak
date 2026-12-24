@@ -1,6 +1,6 @@
 {
   "mapId": "surabaya-pusat",
-  "version": "2026.12.23-4",
+  "version": "2026.12.23-4-k12",
   "title": "Surabaya Pusat: koridor Tunjungan",
   "crs": "EPSG:32749",
   "origin": { "lon": 112.7371, "lat": -7.256 },
@@ -13,6 +13,15 @@
     "license": "ODbL 1.0",
     "attribution": "© OpenStreetMap contributors",
     "attributionUrl": "https://www.openstreetmap.org/copyright"
+  },
+  "placesSource": { "file": "raw/places.osm.json", "query": "query-places.overpassql" },
+  "heightSource": {
+    "file": "raw/open-buildings.npz",
+    "index": "manifests/2d_EPSG_32749_2023_06_30.json",
+    "provider": "Google Open Buildings 2.5D Temporal, 30 Juni 2023",
+    "license": "CC BY 4.0",
+    "attribution": "Google Research Open Buildings",
+    "attributionUrl": "https://sites.research.google/gr/open-buildings/temporal/"
   },
   "playableBoundary": [
     [112.7322, -7.2516], [112.7389, -7.2512], [112.7446, -7.2538], [112.7478, -7.2560],
@@ -27,6 +36,7 @@
   "sidewalkByName": { "Jalan Tunjungan": 4.8 },
   "river": { "defaultWidth": 26, "waterLevel": -2.4 },
   "levelHeight": 3.4,
+  "towerLevelHeight": 4.02,
   "landmarks": {
     "siola": { "osm": "w358689843", "height": 17.5 },
     "majapahit": { "osm": "r6669143", "height": 10.5 }
@@ -40,6 +50,38 @@
     "tunjungan_60": { "osm": "w449786980", "height": 10.0 },
     "monumen_pers": { "osm": "w155884324", "height": 7.4, "covers": { "w880729316": 15.2 } },
     "taman_gantung": { "osm": "w358689845", "height": 12.9, "clearance": 5.3 }
+  },
+  "icons": {
+    "tunjungan_plaza": { "osm": "r6664927", "height": 27.0 },
+    "grahadi": {
+      "osm": "w185059885", "height": 8.2, "angle": -18,
+      "grounds": {
+        "lawn": [[-44, 58, 0, 80]],
+        "plaza": [[-42, -35, -3, 85], [46.5, 53.5, -3.5, 85], [-42, 53.5, 13.6, 27]],
+        "fence": { "tone": 0.2, "rect": [-70, 77, 24, 90], "gates": [[-42, -35, 40, 90], [46.5, 53.5, 40, 90]] },
+        "palms": [[-30, 34, 0, 34, 5], [15, 34, 42, 34, 5], [-30, 58, 42, 58, 9]]
+      }
+    },
+    "balai_kota": {
+      "osm": "w155884166", "height": 9.4, "angle": -16, "covers": { "w1499112213": 4.1 },
+      "grounds": {
+        "plaza": [[-80, 80, -34, 41], [-27, 29, 40, 118], [-5, 7, 117, 160]],
+        "fence": { "tone": 0.8, "rect": [-85, 85, -34, 170], "gates": [[-90, -50, 24, 36], [50, 90, 24, 36], [-5, 7, 120, 175]] },
+        "palms": [[-31, 48, -31, 114, 8], [33, 48, 33, 114, 8], [-60, 45, -38, 45, 4], [40, 45, 60, 45, 4]]
+      }
+    },
+    "balai_pemuda": {
+      "osm": "w424619782", "height": 7.2, "angle": -18,
+      "grounds": { "plaza": [[-34, 62, -24, 50]], "palms": [[40, -14, 34, 22, 5]] }
+    },
+    "bambu_runcing": {
+      "osm": "n412341170", "height": 2.4, "at": [112.7444085, -7.2677393], "radius": 5.2, "name": "Monumen Bambu Runcing", "angle": 0,
+      "grounds": { "discs": [[0, 0, 8.6]], "plaza": [[-1.6, 1.6, -40, 40]] }
+    },
+    "pasar_genteng": { "osm": "w449639964", "height": 13.2 },
+    "bg_junction": { "osm": "w155883810", "height": 29.0, "masses": true },
+    "jw_marriott": { "osm": "w30411581", "height": 11.0, "masses": true },
+    "masjid_peneleh": { "osm": "w449662088", "height": 5.0, "angle": -20 }
   },
   "routes": [
     {

@@ -25,7 +25,8 @@ from shapely.geometry import Polygon  # noqa: E402
 from shapely.ops import unary_union  # noqa: E402
 
 from sbymap import buildings as bld  # noqa: E402
-from sbymap import export, markings, osm, props, roads, routes, surfaces, traffic, yards  # noqa: E402
+from sbymap.heights import HeightField  # noqa: E402
+from sbymap import export, grounds, markings, osm, props, roads, routes, surfaces, traffic, yards  # noqa: E402
 from sbymap.projection import LocalProjection  # noqa: E402
 
 ROOT = HERE.parent.parent
@@ -53,17 +54,22 @@ def main() -> None:
     footprints = unary_union([p.buffer(0) for _, p, _ in bld.raw_footprints(data) if p.intersects(area)])
     surf = surfaces.build_surfaces(data, all_roads, footprints, area, cfg)
     log("Permukaan selesai")
-    built, report = bld.build_buildings(data, all_roads, surf.main_road, area, cfg)
+    places_osm = osm.load(HERE / cfg["placesSource"]["file"], proj)
+    built, report = bld.build_buildings(data, all_roads, surf.main_road, area, cfg, places_osm, HeightField.load(HERE / cfg["heightSource"]["file"]))
     log(f"Gedung: {report}")
     marks = markings.build_markings(data, all_roads, surf.asphalt, surf.junctions, area, _stop_lines(graph, signals))
     centers = {b.landmark: (b.ring.centroid.x, b.ring.centroid.y) for b in built if b.landmark}
     furniture = props.build_props(data, all_roads, surf.sidewalk, surf.asphalt, surf.junctions, [b.ring for b in built], centers, boundary)
     occupied = [(i[0], i[1]) for key in ("trees", "lamps", "signs", "furniture") for i in furniture[key]] + [(p[1], p[2]) for p in furniture["parked"]]
     forecourt = yards.pave_forecourts(surf, built)
+    estate = grounds.dress_grounds(cfg, surf, forecourt, built)
+    forecourt = unary_union([forecourt.difference(surf.green), estate.plaza])
     tactile = yards.guiding_path(all_roads, surf, occupied, [b.ring for b in built])
     plots = yards.build_yards(all_roads, surf, built, boundary, occupied)
     for key in ("furniture", "trees", "parked"):
-        furniture[key] += getattr(plots, key)
+        furniture[key] += grounds.keep_clear(getattr(plots, key), estate.whole, int(key == "parked"))
+    furniture["trees"] += estate.trees
+    plots.fences = grounds.keep_clear(plots.fences, estate.whole, 2) + estate.fences
     log(f"Halaman: {forecourt.area:.0f} m2 pelataran, {len(plots.fences)} ruas pagar, {len(plots.furniture)} isi halaman, {len(plots.trees)} pohon, {len(plots.parked)} motor, {tactile.area / 0.3:.0f} m ubin pemandu")
     bridges = props.footbridges(data, area)
     log(f"Properti: {len(furniture['trees'])} pohon, {len(furniture['lamps'])} lampu, {len(furniture['signs'])} papan nama, {len(bridges)} JPO, {len(furniture['furniture'])} perabot, {len(furniture['wires'])} bentang kabel, {len(furniture['parked'])} kendaraan parkir")
@@ -122,8 +128,10 @@ def main() -> None:
         "boundary": [[round(x, 2), round(z, 2)] for x, z in boundary.exterior.coords[:-1]],
         "boundaryWgs84": cfg["playableBoundary"],
         "barriers": [[round(v, 2) for xy in l.coords for v in xy] for l in export.lines_in(boundary.exterior.intersection(surf.asphalt.union(surf.paving))) if l.length > 0.5],
-        "spawn": gate, **{group: {k: [round(v, 2) for v in centers[k]] for k in cfg[group]} for group in ("landmarks", "facades")},
+        "spawn": gate, **{group: {k: [round(v, 2) for v in centers[k]] for k in cfg[group]} for group in ("landmarks", "facades", "icons")},
+        "skyline": export.skyline(built),
         "source": {**{k: cfg["source"][k] for k in ("provider", "license", "attribution", "attributionUrl")}, "snapshot": data.snapshot, "sha256": digest},
+        "heights": {**{k: cfg["heightSource"][k] for k in ("provider", "license", "attribution", "attributionUrl")}, "sha256": hashlib.sha256((HERE / cfg["heightSource"]["file"]).read_bytes()).hexdigest()},
         "elevation": "datar (0 m); data elevasi belum dipakai",
         "stats": {
             "playableAreaKm2": round(boundary.area / 1e6, 3), "importedAreaKm2": round(area.area / 1e6, 3),

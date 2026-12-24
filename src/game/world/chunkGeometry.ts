@@ -5,6 +5,7 @@ import { addFurniture, signUv } from "./furniture";
 import { AD_LAYERS, FACADE, KERB_Y, LIT, MARKING_Y, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
 import { readSpots } from "../people/acts/spots";
 import { MeshBuilder, WHITE, type MeshArrays, type Rgb } from "./meshBuilder";
+import { addPublicForm, publicLook } from "./publicForms";
 import { paintSkyline } from "./skyline";
 import { addFences } from "./yardProps";
 
@@ -296,7 +297,7 @@ interface Facade {
   bay: number;
 }
 
-function describeFacade(b: BuildingData, height: number): Facade {
+export function describeFacade(b: BuildingData, height: number): Facade {
   const seed = b.k;
   const wall = choose(PASTELS, seed, 1);
   const accent = choose(SHOP_ACCENTS, seed, 2);
@@ -350,7 +351,7 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
   const pitched = b.p && height < 9 ? b.p : null;
   const eaves = pitched ? height - 0.5 : height;
   const parapet = pitched ? 0 : b.s === 3 ? 1.2 : 0.55;
-  const look = describeFacade(b, eaves);
+  const look = publicLook(b, describeFacade(b, eaves));
   const front = new Set(b.f);
   mesh.seed = b.k;
 
@@ -388,6 +389,7 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
     addRoofClutter(mesh, b, eaves);
     if (!base) addRebar(mesh, b, eaves + parapet - 0.02);
   }
+  addPublicForm(mesh, b, eaves, pitched ? eaves + (pitched[3] * CM + 0.45) * 0.56 : eaves + parapet);
 }
 
 /** Lantai dasar gedung khas buka sampai malam: cahaya hangat tiap petak di sisi jalan. */
@@ -420,7 +422,7 @@ function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base
   };
   const tiny = e.len < 1.4;
   // Dinding samping ruko biasanya dinding bersama yang polos.
-  const plain = tiny || (b.s === 1 && !isFront) || (b.s === 0 && pick(b.k, 20 + side) < 0.35);
+  const plain = tiny || (!b.u && ((b.s === 1 && !isFront) || (b.s === 0 && pick(b.k, 20 + side) < 0.35)));
   const groundTop = Math.min(top, base + look.groundHeight);
   const face: Face = { mx: (e.ax + e.bx) / 2, mz: (e.az + e.bz) / 2, tx: (e.ax - e.bx) / e.len, tz: (e.az - e.bz) / e.len, nx, nz, len: e.len };
   if (!tiny && base < 1 && b.s < 3 && e.len > 3) addPipe(mesh, face, b.k, side, base, top);
@@ -467,7 +469,7 @@ function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base
   if (isFront && e.len > 2.8) {
     if (base < 1 && b.s < 3) anchors.push([face.mx + face.tx * e.len * 0.4, Math.min(top - 0.35, 5.9), face.mz + face.tz * e.len * 0.4, nx, nz]);
     addRelief(mesh, b, look, e, n, groundTop, top, side);
-    if (b.s === 1 || b.s === 2 || b.s === 3) addShopFront(mesh, b, look, e, n, groundTop, side, shops);
+    if (!b.u && (b.s === 1 || b.s === 2 || b.s === 3)) addShopFront(mesh, b, look, e, n, groundTop, side, shops);
   }
 }
 
@@ -495,7 +497,8 @@ function addRelief(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, n:
   const face: Face = { mx, mz, tx, tz, nx: n[0], nz: n[2], len: e.len };
   if (b.s < 3) addUpperDepth(mesh, b, face, look.upper, look.wall, groundTop, rows, bays, (top - groundTop) / rows, side);
   if (b.s === 4 || look.upper === FACADE.windowAc || look.upper === FACADE.balcony) return;
-  for (let r = b.s === 1 ? 1 : 0; r < rows; r++) {
+  // Baris terbawah gedung umum dipakai papan namanya.
+  for (let r = b.s === 1 || b.u ? 1 : 0; r < rows; r++) {
     for (let i = 0; i < bays; i++) {
       if (pick(b.k, 200 + r * 13 + i * 3 + side) > 0.2) continue;
       addCompressor(mesh, face, ((i + 0.86) / bays - 0.5) * e.len, groundTop + ((top - groundTop) * (r + 0.2)) / rows);

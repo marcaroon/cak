@@ -45,8 +45,8 @@ def heights(area: dict) -> list[str]:
 
 def places(area: dict) -> list[str]:
     config = area["config"]
-    done = {v["osm"] for group in ("landmarks", "facades") for v in config.get(group, {}).values()}
-    done |= {osm for v in config.get("facades", {}).values() for osm in v.get("covers", {})}
+    done = {v["osm"] for group in ("landmarks", "facades", "icons") for v in config.get(group, {}).values()}
+    done |= {osm for group in ("facades", "icons") for v in config.get(group, {}).values() for osm in v.get("covers", {})}
     built = {b["id"].split(".")[0].split("_")[0] for b in area["buildings"]}
     names = []
     for e in area["osm"]:

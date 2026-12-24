@@ -11,9 +11,11 @@ from shapely.geometry.base import BaseGeometry
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
+from .heights import HeightField, SATURATED
 from .osm import OsmData
 from .roads import Road, parse_float
 from .surfaces import polygons, tile_index
+from .uses import Uses
 
 HOUSE, SHOP, OFFICE, MALL, CIVIC, LANDMARK = range(6)
 OFFICE_KINDS = {"office", "hotel", "commercial", "bank", "hospital", "apartments", "government_office"}
@@ -30,7 +32,7 @@ class Building:
     ring: Polygon
     height: float
     min_height: float
-    height_source: str  # height | levels | estimate | landmark
+    height_source: str  # height | levels | satellite | estimate | landmark
     levels: int
     style: int
     seed: float
@@ -39,6 +41,18 @@ class Building:
     roof: list[float] | None  # cx, cz, setengah panjang, setengah lebar, sudut
     landmark: str = ""
     solid: bool = False  # model fasad yang menutup pandangan sampai setinggi `height`
+    use: str = ""  # kegunaan gedung umum, lihat uses.py
+    main: bool = False  # gedung utama di lahannya: yang memasang kubah, papan nama, atau tiang bendera
+
+
+@dataclass
+class Part:
+    """Bagian gedung dengan tingginya sendiri: menara, kaki menara, atau seluruh gedung."""
+    ring: Polygon
+    tags: dict
+    measured: float | None = None
+    tower: bool = False
+    split: bool = False
 
 
 @dataclass
@@ -73,7 +87,19 @@ def raw_footprints(osm: OsmData) -> list[tuple[str, Polygon, dict]]:
     return found
 
 
-def build_buildings(osm: OsmData, roads: list[Road], main_road: BaseGeometry, area: Polygon, cfg: dict):
+def osm_parts(places: OsmData | None) -> list[tuple[Polygon, dict]]:
+    """Bagian gedung (`building:part`) yang berdiri di tanah, dari yang tertinggi."""
+    found = []
+    for wid, w in (places.ways.items() if places else ()):
+        pts = places.coords(wid)
+        if w["tags"].get("building:part") in (None, "no") or w["tags"].get("min_height") or len(pts) < 4:
+            continue
+        shape = Polygon(pts)
+        found.append((shape if shape.is_valid else shape.buffer(0), w["tags"]))
+    return sorted(found, key=lambda p: -(_tagged_height(p[1]) or 0))
+
+
+def build_buildings(osm: OsmData, roads: list[Road], main_road: BaseGeometry, area: Polygon, cfg: dict, places: OsmData | None = None, field: HeightField | None = None):
     report = BuildingReport(by_source={})
     street_lines = [r.line() for r in roads if r.main]
     street_tree = STRtree(street_lines)
@@ -82,12 +108,17 @@ def build_buildings(osm: OsmData, roads: list[Road], main_road: BaseGeometry, ar
     keep_clear = unary_union([main_road.buffer(0.5), *[r.line().buffer(r.width / 2 + 0.15, cap_style="flat") for r in roads if r.drivable and not r.main]])
     clear_index = tile_index(keep_clear, 128.0)
     landmarks = {v["osm"]: (k, v["height"], 0.0) for k, v in cfg["landmarks"].items()}
-    for k, v in cfg.get("facades", {}).items():
+    for k, v in {**cfg.get("facades", {}), **cfg.get("icons", {})}.items():
         landmarks[v["osm"]] = (k, v["height"], v.get("clearance", 0.0))
         # Bangunan tetangga yang ikut tergambar di model yang sama.
         landmarks.update({osm_id: ("", height, 0.0) for osm_id, height in v.get("covers", {}).items()})
+    # Menara gedung khas dari satelit, untuk gedung yang bagian-bagiannya belum digambar di OSM.
+    by_masses = {v["osm"] for v in cfg.get("icons", {}).values() if v.get("masses")}
+    uses, storeys = Uses(places), osm_parts(places)
+    storey_tree = STRtree([p for p, _ in storeys])
     result: list[Building] = []
-    for key, shape, tags in raw_footprints(osm):
+    grounds: dict[int, Building] = {}
+    for key, shape, tags in [*raw_footprints(osm), *_monuments(osm, cfg)]:
         if not shape.is_valid:
             shape = shape.buffer(0)
         if shape.is_empty or not area.contains(shape.representative_point()):
@@ -103,45 +134,158 @@ def build_buildings(osm: OsmData, roads: list[Road], main_road: BaseGeometry, ar
                 report.dropped_on_road += 1
                 continue
             report.clipped_by_road += 1
+        inside = [storeys[i] for i in sorted(storey_tree.query(shape, predicate="intersects")) if storeys[i][0].intersection(shape).area > 0.7 * storeys[i][0].area and storeys[i][0].area < 0.97 * shape.area]
         for i, part in enumerate(parts):
             ring = orient(part.simplify(0.18), -1.0)
             if ring.area < 7 or not ring.is_valid:
                 report.dropped_small += 1
                 continue
             bid = key if i == 0 else f"{key}.{i}"
-            result.append(_describe(bid, key, ring, tags, landmarks, street_tree, street_lines, street_half, cfg))
+            use, ground = uses.find(ring, tags)
+            masses = [Part(ring, tags)] if key in landmarks else _masses(ring, tags, inside, field)
+            built = [_describe(bid if n == 0 else f"{bid}~{n}", key, m, landmarks, street_tree, street_lines, street_half, cfg) for n, m in enumerate(masses)]
+            if key in landmarks and landmarks[key][0]:
+                split = key in by_masses
+                built += _landmark_towers(bid, ring, [(m.ring, {"height": str(m.measured)}) for m in _masses(ring, tags, inside, field) if m.measured] if split else inside, landmarks[key][1])
+            elif key not in landmarks and use:
+                for b in built:
+                    b.use = use
+                    b.front = [i for i in b.front if not _buried(b, i, built)]
+                # Papan nama dan kubah cukup di satu gedung: yang paling luas dan terdekat ke jalan.
+                chief = max(built, key=lambda b: (bool(b.front), b.ring.area))
+                rival = grounds.get(ground) if ground >= 0 else None
+                chief.main = rival is None or _rank(chief) > _rank(rival)
+                if rival and chief.main:
+                    rival.main = False
+                if ground >= 0 and chief.main:
+                    grounds[ground] = chief
+            result += built
     for b in result:
         report.by_source[b.height_source] = report.by_source.get(b.height_source, 0) + 1
     report.total = len(result)
     return result, report
 
 
-def _describe(bid, key, ring, tags, landmarks, tree, lines, halves, cfg) -> Building:
+def _buried(b: Building, side: int, built: list[Building]) -> bool:
+    """Sisi muka yang tertutup bagian lain gedung yang sama; papan nama di sana tidak terlihat dari jalan."""
+    (ax, az), (bx, bz) = b.ring.exterior.coords[side], b.ring.exterior.coords[side + 1]
+    reach = 1.0 / (math.hypot(bx - ax, bz - az) or 1.0)
+    mx, mz, nx, nz = (ax + bx) / 2, (az + bz) / 2, (bz - az) * reach, (ax - bx) * reach
+    sides = [Point(mx + nx * s, mz + nz * s) for s in (1, -1)]
+    return any(o is not b and any(o.ring.contains(p) for p in sides) for o in built)
+
+
+def _rank(b: Building) -> float:
+    return b.ring.area * (2.5 if b.front else 1.0)
+
+
+def _monuments(osm: OsmData, cfg: dict):
+    """Tugu yang di OSM hanya berupa titik diberi denah bundar supaya bisa ditabrak dan ditempati model."""
+    for v in cfg.get("icons", {}).values():
+        if "at" in v:
+            x, z = map(float, osm.projection.to_local(*v["at"]))
+            yield v["osm"], Point(x, z).buffer(v["radius"], quad_segs=3), {"name": v.get("name", "")}
+
+
+def _landmark_towers(bid: str, ring: Polygon, parts, height: float) -> list[Building]:
+    """Menara di atas gedung khas: digambar oleh modelnya, tetapi tetap meneduhi dan menutup pandangan."""
+    out = []
+    for n, (shape, tags) in enumerate(parts):
+        tall = _tagged_height(tags) or 0.0
+        if tall > height + 8:
+            for p in polygons(shape.intersection(ring)):
+                if p.area > 60:
+                    out.append(Building(f"{bid}^{n}", orient(p.simplify(0.4), -1.0), tall, 0.0, "landmark", int(parse_float(tags.get("building:levels")) or 1), LANDMARK, stable_hash(f"{bid}^{n}"), tags.get("name", ""), [], None, "", True))
+    return out
+
+
+def _tagged_height(tags: dict) -> float | None:
+    height, levels = parse_float(tags.get("height")), parse_float(tags.get("building:levels"))
+    return height or (_storey_height(levels) if levels else None)
+
+
+def _storey_height(levels: float) -> float:
+    """Gedung bertingkat banyak memakai lantai 4 m; angka ini cocok dengan tinggi terukurnya."""
+    return levels * 4.02 if levels >= 5 else levels * 3.4 + 0.8
+
+
+def _masses(ring: Polygon, tags: dict, parts, field: HeightField | None) -> list[Part]:
+    """Pecah satu denah menjadi menara dan kakinya: dari OSM bila digambar di sana, kalau tidak dari satelit."""
+    whole = field.read(ring) if field else None
+    single = [Part(ring, tags, whole.height if whole else None)]
+    if parts:
+        taken, out = Polygon(), []
+        for shape, own in parts:
+            for p in polygons(shape.intersection(ring).difference(taken.buffer(0.05))):
+                if p.area > 40:
+                    reading = field.read(p.buffer(-2) if p.area > 300 else p) if field else None
+                    out.append(Part(p, own, reading.p75 if reading else None, True, True))
+            taken = taken.union(shape)
+        for p in polygons(ring.difference(taken.buffer(0.02)).buffer(-0.5, join_style="mitre").buffer(0.5, join_style="mitre")):
+            if p.area > 25:
+                away = p.difference(taken.buffer(5))
+                reading = field.read(away) if field and away.area > 40 else None
+                out.append(Part(p, tags, reading.median if reading else None, False, True))
+    else:
+        out = [Part(m.ring, tags, m.height, m.tower, True) for m in (field.split(ring) if field else [])]
+    clean = []
+    for m in out:
+        for p in polygons(m.ring.simplify(0.18)):
+            if p.area > 12 and p.is_valid:
+                clean.append(Part(orient(p, -1.0), m.tags, m.measured, m.tower, True))
+    return clean if len(clean) > 1 else single
+
+
+def _height(part: Part, by_street: bool, seed: float, cfg: dict) -> tuple[float, int, str]:
+    """Tinggi, jumlah lantai, dan asalnya. Tag OSM dan hasil satelit saling memeriksa."""
+    tags, seen, a = part.tags, part.measured, part.ring.area
+    levels, height = parse_float(tags.get("building:levels")), parse_float(tags.get("height"))
+
+    def agrees(expected: float) -> bool:
+        return seen is None or 0.55 < seen / expected < 1.8 or (seen > SATURATED - 12 and expected > seen)
+
+    if height and agrees(height):
+        return height, int(levels or max(1, round(height / cfg["towerLevelHeight"]))), "height"
+    if levels and seen and not agrees(_storey_height(levels)):
+        # Jumlah lantai rendah pada gedung tinggi biasanya milik kakinya; selain itu orang yang menghitung lebih dipercaya.
+        if levels < 4 or (part.split and (levels <= 6 or not part.tower)):
+            levels = None
+        else:
+            seen = None
+    if seen is not None:
+        return seen, int(levels or 0), "satellite"
+    if levels:
+        return _storey_height(levels), int(levels), "levels"
+    guess = _guess_levels(a, by_street, seed)
+    return guess * (3.1 if a < 150 else cfg["levelHeight"]) + 0.5 + seed * 0.9, guess, "estimate"
+
+
+def _describe(bid, key, part: Part, landmarks, tree, lines, halves, cfg) -> Building:
+    ring, tags = part.ring, part.tags
     seed = stable_hash(bid)
     c = ring.centroid
     near = tree.nearest(c)
     street_gap = lines[near].distance(ring) - halves[near]
     by_street = street_gap < 14
     kind = tags.get("building", "yes")
-    levels_tag, height_tag = parse_float(tags.get("building:levels")), parse_float(tags.get("height"))
-    lh, a = cfg["levelHeight"], ring.area
+    a = ring.area
     landmark, base = "", parse_float(tags.get("min_height")) or 0.0
     if key in landmarks:
         landmark, height, base = landmarks[key]
-        source, levels = "landmark", int(levels_tag or 3)
-    elif height_tag:
-        height, source, levels = height_tag, "height", int(levels_tag or max(1, round(height_tag / lh)))
-    elif levels_tag:
-        levels = int(levels_tag)
-        height, source = levels * lh + 0.8, "levels"
+        source, levels = "landmark", int(parse_float(tags.get("building:levels")) or 3)
     else:
-        levels, source = _guess_levels(a, by_street, seed), "estimate"
-        height = levels * (3.1 if a < 150 else lh) + 0.5 + seed * 0.9
+        height, levels, source = _height(part, by_street, seed, cfg)
+    roof = None
+    if source == "satellite":
+        roof = _pitched_roof(ring) if height < 9.5 and a < 420 else None
+        # Satelit mengukur muka atap; permainan menyimpan tinggi dinding dan menambah atap miring di atasnya.
+        height = max(3.0, height - ((roof[3] + 0.45) * 0.29 - 0.2 if roof else 0.3))
+        levels = levels or max(1, round((height - 0.4) / 3.4) if height < 16 else round(height / 3.9))
     if key in landmarks:
         style = LANDMARK
     elif kind in CIVIC_KINDS or tags.get("amenity") in ("place_of_worship", "school", "townhall"):
         style = CIVIC
-    elif a > 4500 and levels < 10:
+    elif a > 4500 and levels < 12:
         style = MALL
     elif levels >= 5 or kind in OFFICE_KINDS or tags.get("tourism") == "hotel" or a > 900:
         style = OFFICE
@@ -150,8 +294,12 @@ def _describe(bid, key, ring, tags, landmarks, tree, lines, halves, cfg) -> Buil
     else:
         style = HOUSE
     front = _street_sides(ring, tree, lines, halves) if by_street else []
-    roof = _pitched_roof(ring) if style in (HOUSE, CIVIC) and levels <= 2 and a < 420 else None
-    return Building(bid, ring, round(height, 2), base, source, levels, style, seed, tags.get("name", ""), front, roof, landmark, landmark in cfg["facades"] and not base and not cfg["facades"][landmark].get("open"))
+    if source != "satellite":
+        roof = _pitched_roof(ring) if levels <= 2 and a < 420 else None
+    if style not in (HOUSE, CIVIC) or levels > 2:
+        roof = None
+    custom = {**cfg["facades"], **cfg.get("icons", {})}
+    return Building(bid, ring, round(height, 2), base, source, levels, style, seed, tags.get("name", ""), front, roof, landmark, landmark in custom and not base and not custom[landmark].get("open"))
 
 
 def _guess_levels(area: float, by_street: bool, seed: float) -> int:

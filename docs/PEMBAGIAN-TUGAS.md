@@ -34,7 +34,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K9 | Semua menu dan layar mengikuti gaya GTA VI, panduan tampilan untuk kedua agen | Claude | C6, permintaan pemilik | selesai |
 | K10 | Tampilan lebih realistis: langit, cahaya, gedung, jalan, kendaraan, orang, dan tombol sentuh | Claude | Permintaan pemilik | selesai |
 | K11 | Kota Bereaksi: orang bisa tertabrak dan marah, tabrakan berbekas, benda jalan bisa roboh; ditambah lampu kendaraan dan belokan | Claude | Persetujuan pemilik | diperiksa; rasa setir dan suaranya menunggu pemilik |
-| K12 | Lokasi asli dan tinggi gedung | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K12 | Lokasi asli dan tinggi gedung | Claude | Disetujui pemilik | selesai di `claude/k12-lokasi-asli-006c46`; penggabungan menunggu pemilik |
 | K13 | Kampung dan gang | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | selesai di `claude/k14-kendaraan-80a32d`; menunggu persetujuan penggabungan dan penilaian rasa setir |
 | K15 | Kegiatan dan gerak warga | Claude | Disetujui pemilik | selesai di `claude/k15-warga-2ebf6b`, menunggu persetujuan pemilik untuk digabung |
@@ -117,6 +117,11 @@ Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
   - Berkas Codex yang berubah: `Controls.tsx` (daftar tombol jalan kaki), `Hud.tsx` (petunjuk Q, P, dan Spasi, HUD disembunyikan saat memotret), `Overlays.tsx` (album di menu jeda), `TouchControls.tsx` (jongkok, tembak, tongkat ditarik jauh untuk lari kencang), dan `gameStore.ts` (`phone`, `ball`, `album`, serta kunci petunjuk baru).
   - `wallet.ts` mendapat `treats` dan `payTreat` untuk jajan dan ongkos angkot. Dompet lama tetap terbaca. `wardrobe.ts` hanya meminta klip pemain ikut dimuat.
   - Baru: `PhoneMenu.tsx`, `AlbumMenu.tsx`, `tapping.ts` (dipindahkan dari `Hud.tsx`), dan `src/game/progress/album.ts` (foto disimpan di IndexedDB perangkat, tidak dikirim ke mana pun).
+- 25 Desember 2026, K12, Claude: tinggi gedung dari satelit, garis langit jauh, bentuk gedung umum, dan sembilan tempat khas selesai di cabang `claude/k12-lokasi-asli-006c46`, belum digabung. Yang perlu diketahui saat menggabungkan:
+  - Lapisan fasad 46 ke atas (`layers.ts`) dipakai juga oleh K13 dan K17, jadi nomornya perlu diatur ulang. Pagar tempat khas memakai nomor 10.
+  - Peta dibangun ulang dari gabungan semua cabang, tanpa akhiran `-k12`, lalu `docs/PERLUASAN-PETA.md` dibuat ulang.
+  - Berkas bersama yang berubah: `GameSession.ts` (satu baris), `assets.ts` (memuat `khas.glb`), `GameWorld.tsx` (garis langit dan jarak pandang kamera), dan `CityLight.ts` (kabut menipis untuk puncak gedung tinggi).
+  - Berkas Codex yang berubah hanya `src/app/kredit/page.tsx` (sumber data tinggi dan sebutan tempat khas).
 - 24 Desember 2026, K11, Claude: kamera berkendara ditenangkan karena pemilik pusing di jalan yang berbelok-belok, lalu digabung ke `master` atas persetujuan pemilik. Hanya `ChaseCamera.ts` dan tes barunya yang berubah; tidak ada berkas Codex yang tersentuh.
 - 24 Desember 2026, K11, Claude: "Kota Bereaksi" selesai dan digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `settingsStore.ts` (`shake`), `SettingsForm.tsx` (sakelar "Guncangan kamera"), `GarageMenu.tsx` (baris "Ketok magic", hanya muncul bila ada penyok), dan `progress/wallet.ts` (`repairs` dan `payRepair`). `progress/bodywork.ts` adalah berkas baru dengan kunci penyimpanan `surabaya-drive:bodi`.

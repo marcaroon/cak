@@ -12,6 +12,7 @@ const jobs = [
   ...["bebek", "traffic", "people"].map((name) => ["bikes", name]),
   ["landmarks"],
   ["facades"],
+  ["icons"],
 ];
 let failed = 0;
 const next = async () => {

@@ -20,6 +20,7 @@ import { rideHeight, SPECS, VEHICLE, type VehicleKind } from "../vehicle/config"
 import { BoundaryWalls } from "../world/BoundaryWalls";
 import { ChunkStreamer } from "../world/ChunkStreamer";
 import { CityLight } from "../world/CityLight";
+import { createDistantSkyline } from "../world/distantSkyline";
 import { Landmarks } from "../world/Landmarks";
 import { createWorldMaterials } from "../world/materials";
 import { createPropGeometries } from "../world/propGeometry";
@@ -88,7 +89,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     root.add(boundary.group);
 
     const landmarks = new Landmarks(assets, manifest, city, materials.noise);
-    root.add(landmarks.group);
+    root.add(landmarks.group, createDistantSkyline(manifest.skyline, materials.facade));
 
     const streamer = new ChunkStreamer({ rapier, world, manifest, baseUrl: assets.map.baseUrl, materials, props, shade: city.shade, viewDistance: QUALITY[useSettings.getState().quality].viewDistance });
     root.add(streamer.group);
@@ -209,7 +210,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       daylight.applyQuality(q);
       const cam = camera as THREE.PerspectiveCamera;
       cam.near = 0.25;
-      cam.far = q.viewDistance + 420;
+      // Menara di seberang kota tetap terlihat, lihat distantSkyline.ts.
+      cam.far = 2600;
       cam.updateProjectionMatrix();
       blob.mesh.material.uniforms.uStrength.value = q.shadowMap ? 0.55 : 0.85;
       const { dpr, min } = resolution(q);

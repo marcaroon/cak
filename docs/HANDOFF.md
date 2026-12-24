@@ -63,6 +63,10 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Pilihan jawaban saat menyapa | `src/game/people/dialog.ts`, `src/game/core/GameSession.ts`, `InputManager.ts`, `src/components/play/Hud.tsx` |
 | Petunjuk tombol yang hilang sendiri | `src/components/play/Coach.tsx`, `Controls.tsx` |
 | Gedung khas: Siola, Majapahit, delapan fasad Tunjungan | `src/game/world/Landmarks.ts`, `tools/models/facades.py`, `facade_kit.py`, `landmarks.py` |
+| Tempat khas di luar Tunjungan (K12) | `tools/models/icons.py`, `icons_more.py`, `slim_glb.py`, `icons` di `tools/map/config.json`, halamannya `tools/map/sbymap/grounds.py` |
+| Tinggi gedung dari satelit (K12) | `tools/map/fetch_heights.py`, `tools/map/sbymap/heights.py` |
+| Bentuk masjid, pasar, sekolah, bank, dan gedung umum lain (K12) | `tools/map/sbymap/uses.py`, `src/game/world/publicForms.ts` |
+| Menara yang terlihat dari seberang kota (K12) | `src/game/world/distantSkyline.ts` |
 | Pipeline peta | `tools/map/build_map.py`, `tools/map/sbymap` |
 | Model kendaraan dan orang | `tools/models` |
 
@@ -81,6 +85,16 @@ Perintah lengkap ada di README. Hasil terakhir:
 | `npm run perf` | K11, sedang 1080p, Iris Xe: 59,88 FPS median, setara `master` pada kondisi yang sama. P95 33 ms di keduanya karena komputer sedang sibuk; patokan saat sepi tetap K10, 16,8 ms. K15 diukur bergantian dengan `master`: sama-sama 56,5 FPS median dan P95 18,5 ms |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
+
+## Lokasi asli dan tinggi gedung (K12)
+
+Ada di cabang `claude/k12-lokasi-asli-006c46`, belum digabung ke `master`. Bagian ini berlaku untuk cabang itu; angka di bagian Peta di bawah masih milik `master`.
+
+- **Urutan sumber tinggi:** angka yang dicari satu per satu, tag `height` OSM, satelit Google Open Buildings 2.5D, jumlah lantai OSM, lalu taksiran. Tersisa 364 dari 11.219 gedung (3,24%) yang ditaksir.
+- Data satelit jenuh di sekitar 95 m, jadi menara yang lebih tinggi harus punya sumber lain.
+- **Tempat khas:** Tunjungan Plaza, Grahadi, Balai Kota dan Taman Surya, Balai Pemuda, Bambu Runcing, Pasar Genteng, BG Junction, JW Marriott, dan Masjid Peneleh.
+- **Belum dimodelkan:** Pasar Blauran, Pasar Tunjungan, Tunjungan Electronic Centre, DoubleTree, Kantor Pos, dan sisa sisi barat Tunjungan. Foto rujukan berlisensi terbukanya belum ditemukan. Gedungnya tetap ada, dengan tinggi dari data dan bentuk umum.
+- `khas.glb` dibuat ulang dengan `node tools/models/run-blender.mjs icons`. `slim_glb.py` menyimpan warna titik dalam 8 bit, karena Blender selalu menulis 16 bit.
 
 ## Peta
 

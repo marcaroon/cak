@@ -1,5 +1,6 @@
 import type { ChunkData } from "../geo/mapTypes";
 import { BANNER_LAYERS, FACADE, FENCE, FURNITURE, LIT, RAISED_Y, SIGNS_PER_LAYER } from "./layers";
+import { addPalaceFence } from "./palaceFence";
 import { LOOSE, type Loosen } from "./looseKinds";
 import { WHITE, type MeshBuilder, type Rgb } from "./meshBuilder";
 import { Stand } from "./Stand";
@@ -280,6 +281,10 @@ export function addFences(mesh: MeshBuilder, data: ChunkData, block: (ax: number
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.3) continue;
     const [tx, tz] = [(bx - ax) / len, (bz - az) / len];
+    if (kind === FENCE.palace) {
+      block(ax, az, bx, bz, addPalaceFence(mesh, ax, az, tx, tz, len, tone));
+      continue;
+    }
     const paint = FENCE_PAINT[Math.floor(tone * FENCE_PAINT.length) % FENCE_PAINT.length];
     mesh.seed = tone;
     const bar = (t: number, y: number, half: number, hy: number, hw: number, color: Rgb, layer: number, under = false) => mesh.box(ax + tx * t, RAISED_Y + y, az + tz * t, tx, tz, half, hy, hw, color, layer, under);
