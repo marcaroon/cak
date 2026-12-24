@@ -14,6 +14,49 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | Production build | Berhasil |
 | Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker pada K11. Setelah kamera diubah: 33 lulus, 3 melewati batas waktu memuat karena berjalan bersamaan dengan tes unit, lalu ketiganya lulus saat diulang di build yang sama |
 
+## Lokasi asli dan tinggi gedung (K12)
+
+Diuji 24 dan 25 Desember 2026 di cabang `claude/k12-lokasi-asli-006c46`, peta `2026.12.23-4-k12`. Belum digabung ke `master`, jadi ringkasan di atas tidak mencakupnya.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Validasi peta | 21 dari 21 lulus |
+| Tes pipeline (pytest) | 21 dari 21 lulus |
+| Tes unit (Vitest) | 247 dari 247 lulus |
+| ESLint, TypeScript, build | Bersih |
+| Gedung yang tingginya hanya ditaksir | 364 dari 11.219 (3,24%), sasaran di bawah 10% |
+| Tes browser, 3 worker, laptop sibuk | 16 dari 36 lulus |
+| 20 tes yang gagal itu, diulang dengan 1 worker di build yang sama | 20 dari 20 lulus |
+| 20 tes yang sama di versi sebelum K12, 3 worker | 8 gagal |
+
+**Tes browser belum pernah lulus 36 sekaligus.** Tiap tes sudah lulus di build yang sama, tetapi dalam dua kali jalan. Kebanyakan kegagalan berupa batas waktu, dan versi sebelum K12 juga gagal pada keadaan serupa. K12 bisa ikut memperberatnya, karena waktu muatnya bertambah.
+
+Performa diukur bergantian dengan versi sebelum K12 (`b64bf7a`), kualitas sedang, 1920 × 1080, 32 detik, Iris Xe, sementara sesi lain ikut memakai laptop:
+
+| | Sebelum, 1 | K12, 1 | Sebelum, 2 | K12, 2 |
+| --- | --- | --- | --- | --- |
+| FPS median | 59,88 | 59,88 | 59,88 | 59,88 |
+| Waktu frame P95 | 33,4 ms | 33,4 ms | 33,3 ms | 33,3 ms |
+| Frame di atas 33 ms | 79 | 110 | 61 | 28 |
+| Draw call, terbanyak | 320 | 335 | 318 | 315 |
+| Segitiga, terbanyak | 490 ribu | 561 ribu | 464 ribu | 539 ribu |
+| Unduhan sampai bisa menyetir | 6,18 MB | 8,47 MB | 6,18 MB | 8,47 MB |
+| Siap dikendarai | 12,8 dtk | 14,3 dtk | 13,1 dtk | 17,1 dtk |
+
+- Saat laptop lebih sepi, K12 mencatat P95 16,8 ms dan satu frame di atas 33 ms.
+- **K12 memperlambat pemuatan 1,4 dan 4,0 detik** pada dua pasang pengukuran ini. Jumlah shader hampir sama; bagian mana yang menambah waktu belum diukur terpisah. Waktu muat saat laptop sepi belum diukur.
+
+Kesembilan tempat khas dan gedung umum dipotret di browser, lalu dibandingkan dengan foto di `docs/CREDITS.md`.
+
+| Tempat | Yang mengikuti sumber | Yang ditaksir atau direka |
+| --- | --- | --- |
+| Tunjungan Plaza, BG Junction, JW Marriott | Denah OSM, bentuk utama dan warna dari foto | Rincian fasad; sebagian tinggi menara, karena sumbernya bertentangan |
+| Grahadi, Balai Kota, Balai Pemuda, Bambu Runcing | Bentuk, warna, dan susunan muka dari foto | Ukuran halaman, letak palem, sisi belakang |
+| Masjid Peneleh | Denah OSM, atap tajug, menara rangka | Tinggi atap dan letak menara |
+| Pasar Genteng | Denah dan tinggi | **Seluruh mukanya**, karena foto masa kini berlisensi terbuka belum ditemukan. Jadi kemiripannya belum bisa dinilai |
+
+**Belum diuji:** ponsel fisik, dan penilaian pemilik tentang kemiripannya.
+
 ## Kamera saat berbelok
 
 Pemilik melaporkan pusing di jalan yang berbelok-belok. Gerak mobil yang sama diputar ulang untuk tiga kamera di lintasan uji, dengan hatchback:
