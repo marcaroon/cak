@@ -432,7 +432,7 @@ export class Pedestrians {
     for (const at of this.arrivals.crossings.get(spot.edge.id) ?? []) {
       const s = spot.dir > 0 ? at : total - at;
       // Diputuskan sekali, beberapa langkah sebelum sampai.
-      if (s < spot.s + 2.5 || s >= spot.s + 2.5 + Math.max(0.25, c.speed) * CHECK || this.street.random() > 0.35) continue;
+      if (s < spot.s + 2.5 || s >= spot.s + 2.5 + Math.max(0.25, c.speed) * CHECK || this.street.random() > 0.45) continue;
       const over: SidewalkSpot = { ...spot, side: -spot.side as 1 | -1, s };
       for (const o of c.band?.members ?? [c]) if (o === c || o.spot.edge === spot.edge) o.way = [{ spot: { ...spot, s }, over: { ...over } }];
       return;

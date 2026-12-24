@@ -6,7 +6,7 @@ Setiap peningkatan di peta sekarang dicatat di sini, jadi wilayah baru tidak per
 
 Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.25-1`.
 
-## Ikut otomatis (28)
+## Ikut otomatis (29)
 
 - **Jalan, arah, larangan belok, marka, lampu merah, dan GPS** (K0). Terbentuk sendiri dari data OSM wilayah baru. Lokasi: `tools/map/sbymap/roads.py, markings.py, traffic.py`.
 - **Fasad, isi toko, atap, AC, balkon, noda, dan papan nama untuk gedung biasa** (K8). Gaya dipilih dari jenis, luas, dan jumlah lantai. Lokasi: `tools/map/sbymap/buildings.py, src/game/world/facadeTextures.ts`.
@@ -27,6 +27,7 @@ Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.25
 - **Juru parkir, satpam, dan pangkalan ojek** (K15). Dibaca dari jajaran motor parkir serta letak hotel, kantor, dan pasar. Kata kunci tempat ramai ada di CUSTOM. Lokasi: `src/game/people/workplaces.ts`.
 - **Penjual melayani, antrean di gerobak, dan orang makan di tenda** (K15). Peran dibaca dari letak orang terhadap gerobak. Bila ukuran gerobak di furniture.ts berubah, sesuaikan LINE dan roleAt. Lokasi: `src/game/people/stalls.ts, workers.ts, roleAt di workplaces.ts`.
 - **Warga berpayung atau berteduh di emperan saat hujan** (K15). Tembok dicari dari collider gedung di sekitar trotoar. Lokasi: `src/game/people/shelter.ts`.
+- **Warga memutari pohon, gerobak, tempat sampah, dan kendaraan parkir, dan turun ke tepi aspal bila trotoarnya tertutup** (K15). Membaca collider kota dan daftar kendaraan parkir. Perabot jenis baru ikut dihindari bila punya tiang tabrakan di furniture.ts. Lokasi: `src/game/people/strolling.ts, street.ts`.
 - **Bangku, halte, dan kursi plastik yang bisa diduduki, serta lapak yang bisa dibeli jajanannya** (K16). Dibaca dari perabot jalan tiap potongan peta. Perabot jenis baru perlu satu cabang di readSpots. Lokasi: `src/game/people/acts/spots.ts`.
 - **Bersandar di tembok, melangkahi pagar rendah, dan naik tangga** (K16). Memakai tembok fisika yang sudah ada. Lokasi: `src/game/people/acts/Lean.ts, vault.ts, Walker.ts`.
 - **Mencegat angkot di tepi jalan atau menunggunya di halte** (K16). Bekerja di semua jalan yang dilalui angkot. Trayek asli belum dipakai. Lokasi: `src/game/people/acts/Ride.ts, src/game/traffic/Traffic.ts`.

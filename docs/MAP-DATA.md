@@ -22,15 +22,16 @@ Data dari Pemkot Surabaya, DEMNAS, atau survei lapangan belum dipakai.
 | Area yang bisa dijelajahi | 2,83 km² |
 | Area yang diimpor | 4,02 km², termasuk tepi luar sebagai latar |
 | Jalan yang bisa dilalui | 38,7 km, dengan 24,2 km jalan inti |
-| Gedung | 11.107 dari denah OSM, ditambah 4.132 rumah pengisi karangan di celah gang |
+| Gedung | 11.216 gedung dan bagian gedung dari denah OSM, ditambah 4.102 rumah pengisi karangan di celah gang |
 | Chunk | 79, masing-masing 256 × 256 m |
 | Lampu lalu lintas | 23 simpang |
-| Kendaraan parkir | 5.102, termasuk 2.280 motor di gang |
-| Perabot jalan, isi halaman, dan isi gang | 9.536, ditambah 1.703 pohon dan 1.348 lampu jalan |
-| Pagar, selokan, teras, kanopi, dan ruas lain | 24.832 ruas |
-| Kampung | 343 gang, 35,2 km, dan 91 gapura bernama |
-| Pelataran di depan bangunan | 164.224 m² |
-| Ukuran | 6,98 MB, 2,34 MB setelah gzip |
+| Kendaraan parkir | 4.713, termasuk 2.296 motor di gang |
+| Perabot jalan, isi halaman, taman, dan isi gang | 12.143, ditambah 2.276 pohon dan 1.578 lampu |
+| Taman bernama | 5: Prestasi, Ade Irma Suryani Nasution, Ekspresi, Apsari, dan Aksara |
+| Pagar, selokan, teras, kanopi, dan ruas lain | 25.301 ruas |
+| Kampung | 344 gang, 35,2 km, dan 93 gapura bernama |
+| Pelataran di depan bangunan | 186.245 m² |
+| Ukuran | 7,29 MB, 2,48 MB setelah gzip |
 
 Area mencakup Tunjungan, Embong Malang, Blauran, Praban, Genteng Kali, Gubernur Suryo, Yos Sudarso, dan Ketabang Kali. Batasnya mengikuti jaringan jalan agar rute bisa diputar secara legal. Di game, batas tampak sebagai pagar dan garis jingga di peta besar.
 
@@ -59,20 +60,21 @@ UTM memiliki faktor skala. Di wilayah ini, 100 m di permukaan bumi menjadi 100 u
 | Tag `width` | 8,2 km | Dipakai apa adanya |
 | Tag `width` per lajur | 11,9 km | Bila `width` dibagi `lanes` kurang dari 2,5 m, nilainya dibaca sebagai lebar satu lajur |
 | Tag `lanes` | 1,4 km | Jumlah lajur × lebar standar kelas jalan |
-| Warisan | 5,1 km | Median ruas lain yang namanya sama |
+| Ditetapkan per jalan | 0,8 km | `lane` di `streets` pada `config.json`, untuk jalan yang ruangnya tidak cukup bagi lajur bawaan |
+| Warisan | 4,3 km | Median ruas lain yang namanya sama |
 | Kelas jalan | 12,2 km | Perkiraan penuh dari kelas jalan |
 
 Aturan per lajur dibuat karena banyak jalan di Surabaya ditandai begitu. Jalan Tunjungan, misalnya, tercatat `lanes=4 width=4`, padahal lebar total 4 m tidak mungkin untuk empat lajur. Ini tafsiran, bukan hasil ukur.
 
-**Tinggi gedung** (11.219 gedung dan bagian gedung):
+**Tinggi gedung** (11.216 gedung dan bagian gedung):
 
 | Asal | Jumlah | Aturan |
 | --- | --- | --- |
-| Citra satelit | 10.789 | Google Open Buildings 2.5D Temporal, keadaan 30 Juni 2023, petak 0,5 m. Gedung rendah memakai median di dalam denah, menara memakai persentil 75 |
-| Tag `height` | 27 | Dipakai bila tidak bertentangan jauh dengan satelit |
-| Tag `building:levels` | 12 | 4,02 m per lantai untuk lima lantai ke atas |
-| Ditetapkan | 26 | Gedung khas dan menara di atasnya |
-| Taksiran | 365 (3,25%) | Satelit tidak membaca gedung di denahnya, biasanya bangunan sangat kecil |
+| Citra satelit | 10.783 | Google Open Buildings 2.5D Temporal, keadaan 30 Juni 2023, petak 0,5 m. Gedung rendah memakai median di dalam denah, menara memakai persentil 75 |
+| Tag `height` | 25 | Dipakai bila tidak bertentangan jauh dengan satelit |
+| Tag `building:levels` | 11 | 4,02 m per lantai untuk lima lantai ke atas |
+| Ditetapkan | 36 | Gedung khas dan menara di atasnya |
+| Taksiran | 361 (3,22%) | Satelit tidak membaca gedung di denahnya, biasanya bangunan sangat kecil |
 
 Data satelit itu sendiri adalah perkiraan model, bukan hasil ukur. Yang diketahui: tepinya kabur beberapa meter dan tingginya jenuh di sekitar 95 m. Karena itu menara yang lebih tinggi memakai tag OSM. Dibanding tinggi yang diketahui, selisihnya: Sheraton 0 m, Plaza Sinarmas 1,5 m, Four Points 3,5 m, Menara Mandiri 2,9 m, dan Swiss-Belinn 4,2 m. Gedung yang bertingkat dipecah menjadi menara dan kakinya. Asal tiap angka ada di `stats.buildingHeightSource`; taksiran ditandai `e` di chunk.
 

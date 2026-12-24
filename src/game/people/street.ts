@@ -67,7 +67,20 @@ export class Street {
   /** Benar bila badan orang muat lewat lurus dari satu titik ke titik lain. */
   open(x0: number, z0: number, x1: number, z1: number): boolean {
     if (this.parked.some((p) => grazes(p, x0, z0, x1, z1, GIRTH))) return false;
-    return !this.world.castShape({ x: x0, y: 0.85, z: z0 }, { x: 0, y: 0, z: 0, w: 1 }, { x: x1 - x0, y: 0, z: z1 - z0 }, this.torso, 0, 1, false, undefined, BLOCK_RAY_GROUPS);
+    const way = { x: x1 - x0, y: 0, z: z1 - z0 };
+    const hit = this.world.castShape({ x: x0, y: 0.85, z: z0 }, { x: 0, y: 0, z: 0, w: 1 }, way, this.torso, 0, 1, false, undefined, BLOCK_RAY_GROUPS);
+    if (!hit || hit.time_of_impact > 1e-3) return !hit;
+    // Bahunya sudah menempel ke tembok: boleh menjauh selama tidak ada yang melintang di depannya.
+    this.ray.origin = { x: x0, y: 1, z: z0 };
+    this.ray.dir = way;
+    return !this.world.castRay(this.ray, 1, true, undefined, BLOCK_RAY_GROUPS);
+  }
+
+  /** Benar bila ada tembok di antara dua titik; tiang tidak dihitung. */
+  walled(x0: number, z0: number, x1: number, z1: number): boolean {
+    this.ray.origin = { x: x0, y: 1, z: z0 };
+    this.ray.dir = { x: x1 - x0, y: 0, z: z1 - z0 };
+    return !!this.world.castRay(this.ray, 1.05, true, undefined, BLOCK_RAY_GROUPS, undefined, undefined, (c) => c.shapeType() !== 10);
   }
 
   /** Jarak ke tembok pertama pada arah ini; null bila tidak ada, atau yang pertama hanya tiang. */

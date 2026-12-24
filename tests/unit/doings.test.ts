@@ -41,25 +41,30 @@ beforeAll(() => RAPIER.init());
 
 describe("kegiatan menurut tempat dan cuaca", () => {
   it("berjalan berombongan, menyeberang sampai seberang, dan jumlahnya tidak melebihi jatah", async () => {
-    const { crowd, run } = await gather(5, 12);
-    crowd.moment = { hour: 12, rain: 0 };
-    let band = 0;
-    let most = 0;
-    const crossing = new Map<number, number>();
-    const across = new Set<number>();
-    for (let i = 0; i < 180; i++) {
-      run(1, (c) => {
-        if (c.band) band++;
-        if (c.state === "cross" && c.cross?.out) crossing.set(c.id, (crossing.get(c.id) ?? 0) + 1);
-        else if (crossing.has(c.id) && c.state === "walk") across.add(c.id);
-      });
-      most = Math.max(most, crowd.list.filter((c) => !c.post).length);
+    // Dalam tiga menit rata-rata hanya satu atau dua orang yang menyeberang, jadi dilihat empat kelompok.
+    let across = 0;
+    for (const seed of [5, 6, 7, 8]) {
+      const { crowd, run } = await gather(seed, 12);
+      crowd.moment = { hour: 12, rain: 0 };
+      let band = 0;
+      let most = 0;
+      const crossing = new Map<number, number>();
+      const arrived = new Set<number>();
+      for (let i = 0; i < 180; i++) {
+        run(1, (c) => {
+          if (c.band) band++;
+          if (c.state === "cross" && c.cross?.out) crossing.set(c.id, (crossing.get(c.id) ?? 0) + 1);
+          else if (crossing.has(c.id) && c.state === "walk") arrived.add(c.id);
+        });
+        most = Math.max(most, crowd.list.filter((c) => !c.post).length);
+      }
+      across += arrived.size;
+      expect(band).toBeGreaterThan(60);
+      expect(most).toBeLessThanOrEqual(12);
+      // Tidak ada yang tertinggal di tengah jalan: menyeberang paling lama 40 detik.
+      for (const times of crossing.values()) expect(times).toBeLessThan(240);
     }
-    expect(band).toBeGreaterThan(60);
-    expect(across.size).toBeGreaterThan(0);
-    expect(most).toBeLessThanOrEqual(12);
-    // Tidak ada yang tertinggal di tengah jalan: menyeberang paling lama 40 detik.
-    for (const times of crossing.values()) expect(times).toBeLessThan(240);
+    expect(across).toBeGreaterThan(1);
   }, 60_000);
 
   it("saat hujan yang berpayung tetap berjalan dan yang lain berteduh sampai reda", async () => {

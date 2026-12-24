@@ -34,12 +34,12 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K9 | Semua menu dan layar mengikuti gaya GTA VI, panduan tampilan untuk kedua agen | Claude | C6, permintaan pemilik | selesai |
 | K10 | Tampilan lebih realistis: langit, cahaya, gedung, jalan, kendaraan, orang, dan tombol sentuh | Claude | Permintaan pemilik | selesai |
 | K11 | Kota Bereaksi: orang bisa tertabrak dan marah, tabrakan berbekas, benda jalan bisa roboh; ditambah lampu kendaraan dan belokan | Claude | Persetujuan pemilik | diperiksa; rasa setir dan suaranya menunggu pemilik |
-| K12 | Lokasi asli dan tinggi gedung | Claude | Disetujui pemilik | selesai di `claude/k12-lokasi-asli-006c46`; penggabungan menunggu pemilik |
-| K13 | Kampung dan gang | Claude | Disetujui pemilik | diperiksa di `claude/k13-kampung-8d0a9e`; kemiripannya menunggu pemilik, belum digabung |
-| K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | selesai di `claude/k14-kendaraan-80a32d`; menunggu persetujuan penggabungan dan penilaian rasa setir |
-| K15 | Kegiatan dan gerak warga | Claude | Disetujui pemilik | selesai di `claude/k15-warga-2ebf6b`, menunggu persetujuan pemilik untuk digabung |
-| K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | Disetujui pemilik | diperiksa di `claude/k16-pemain-44259f`; becak menunggu K14, penggabungan menunggu pemilik |
-| K17 | Ukuran jalan, taman, dan detail kecil | Claude | Disetujui pemilik | diperiksa di cabang sendiri; penggabungan menunggu pemilik |
+| K12 | Lokasi asli dan tinggi gedung | Claude | Disetujui pemilik | selesai, digabung 25 Desember |
+| K13 | Kampung dan gang | Claude | Disetujui pemilik | digabung 25 Desember; kemiripannya menunggu pemilik |
+| K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | digabung 25 Desember; rasa setir kendaraan baru menunggu pemilik |
+| K15 | Kegiatan dan gerak warga | Claude | Disetujui pemilik | selesai, digabung 25 Desember |
+| K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | Disetujui pemilik | selesai, digabung 25 Desember, termasuk naik becak |
+| K17 | Ukuran jalan, taman, dan detail kecil | Claude | Disetujui pemilik | selesai, digabung 25 Desember |
 | C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
 
 **Arahan pemilik, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu. Fokusnya tampilan dan UI/UX. K3, K5, K6, dan K7 tetap boleh dilanjutkan; C4, C5, C7, dan K4 ditahan. Di hari yang sama pemilik menyetujui satu pengecualian, yaitu paket 1 "Kota Bereaksi" (K11). Paket 2 sampai 4 di `docs/ROADMAP.md` belum disetujui.

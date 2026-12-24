@@ -34,6 +34,7 @@ export class Arrivals {
   crossings: ReadonlyMap<number, readonly number[]> = new Map();
   private nextId = 0;
   private readonly p: Placed = { x: 0, z: 0, dx: 0, dz: 0 };
+  private readonly kerb: Placed = { x: 0, z: 0, dx: 0, dz: 0 };
 
   constructor(private readonly street: Street, private readonly strolling: Strolling, private readonly bands: Bands, private readonly stalls: Stalls) {}
 
@@ -47,7 +48,7 @@ export class Arrivals {
     const p = net.at(spot, spot.s, lateral, this.p);
     if (!this.street.ready(p.x, p.z) || visible(focus, p.x, p.z)) return false;
     if (list.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 3)) return false;
-    if (!this.free(p.x, p.z)) return false;
+    if (!this.free(p.x, p.z) || this.indoors(spot, p)) return false;
     const y = this.street.ground(p.x, p.z, 0.3);
     if (y < 0.05) return false;
     const errands = this.moment && plan(this.moment, p.x, p.z, this.places, random);
@@ -64,6 +65,12 @@ export class Arrivals {
     if (random() >= 0.3) return true;
     if (random() < 0.55 || room < 2 || !this.accompany(c, p)) this.strolling.rest(c);
     return true;
+  }
+
+  /** Benar bila muka gedung maju sampai titik ini berada di baliknya, dilihat dari tepi aspal. */
+  private indoors(spot: SidewalkSpot, p: Placed): boolean {
+    const kerb = this.street.net.at(spot, spot.s, 0.1, this.kerb);
+    return this.street.walled(kerb.x, kerb.z, p.x, p.z);
   }
 
   private free(x: number, z: number): boolean {
@@ -123,7 +130,7 @@ export class Arrivals {
       if (spot.s < 0.5) break;
       const p = net.at(spot, spot.s, lead.lateral + lateral, { x: 0, z: 0, dx: 0, dz: 0 });
       const y = this.street.ready(p.x, p.z) ? this.street.ground(p.x, p.z, 0.3) : 0;
-      if (y < 0.05 || !this.free(p.x, p.z)) continue;
+      if (y < 0.05 || !this.free(p.x, p.z) || this.indoors(spot, p)) continue;
       const c = this.resident(spot, lead.lateral + lateral, p, y, lead.errands);
       c.way = lead.way.map((w) => ({ ...w }));
       c.timer = Infinity;
@@ -141,7 +148,7 @@ export class Arrivals {
     if (s > net.length(c.spot.edge) - c.corner.cut || this.street.obstacle(c.x, c.z, p.dx, p.dz, CHAT + 0.4)) return false;
     const q = net.at(c.spot, s, c.lateral, { x: 0, z: 0, dx: 0, dz: 0 });
     const y = this.street.ready(q.x, q.z) ? this.street.ground(q.x, q.z, 0.3) : 0;
-    if (y < 0.05) return false;
+    if (y < 0.05 || this.indoors({ ...c.spot, s }, q)) return false;
     const o = this.resident({ ...c.spot, s }, c.lateral, q, y, null);
     o.yaw = wrapAngle(c.yaw + Math.PI);
     this.strolling.converse(c, o);

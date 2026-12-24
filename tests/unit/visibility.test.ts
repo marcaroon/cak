@@ -114,12 +114,18 @@ describe("petak kota", () => {
       const seen = patches.map((p) => view.box(p.x0, p.z0, p.x1, p.z1, p.top));
       framed += bare.filter(Boolean).length;
       shown += seen.filter(Boolean).length;
+      // Sinar hanya bisa mengenai tembok yang menghadap titik pandang dan tidak seluruhnya di belakangnya.
+      const facing: number[] = [];
+      for (let i = 0; i < walls.length; i += 5) {
+        const [ax, az, bx, bz] = [walls[i] - x, walls[i + 1] - z, walls[i + 2] - x, walls[i + 3] - z];
+        if (ax * (bz - az) - az * (bx - ax) < 0 && (ax * dx + az * dz > 0 || bx * dx + bz * dz > 0)) facing.push(i);
+      }
       // Tembakkan sinar ke seluruh layar; tembok pertama yang kena harus berada di petak yang digambar.
       for (let c = 0; c < 64; c++) {
         const u = ((c + 0.5) / 32 - 1) * Math.tan((31 * Math.PI) / 180) * (16 / 9);
         const [rx, rz] = [dx + dz * u, dz - dx * u];
         const hits: { t: number; x: number; z: number; top: number }[] = [];
-        for (let i = 0; i < walls.length; i += 5) {
+        for (const i of facing) {
           const ax = walls[i];
           const az = walls[i + 1];
           const ex = walls[i + 2] - ax;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { FLEET, hasGuest } from "../../src/game/traffic/fleet";
 import { openPlay, watchErrors } from "./helpers";
 
 const PHOTOS = process.env.ACT_PHOTOS;
@@ -317,6 +318,54 @@ test("mencegat angkot, menumpang, lalu turun", async ({ page }) => {
   await page.keyboard.press("KeyF");
   await expect.poll(() => mode(page), { timeout: 40_000 }).toBe("foot");
   await shot(page, "angkot-turun");
+  expect(errors).toEqual([]);
+});
+
+test("mencegat becak, menumpang, lalu turun", async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = watchErrors(page);
+  await walkOut(page);
+  // Trotoar kiri Jalan Tunjungan, menghadap jalan.
+  const at = await page.evaluate(() => {
+    const { graph, viewer } = window.__surabaya.session;
+    const { x, z, dx, dz } = graph.poseOnRoad(viewer.x, viewer.z)!;
+    const out = graph.nearest(x, z, 30)!.edge.width / 2 + 1.2;
+    return { x: x + dz * out, z: z - dx * out, yaw: Math.atan2(-dz, dx) };
+  });
+  await stand(page, at.x, at.z, at.yaw);
+  const empty = Array.from({ length: 200 }, (_, i) => i / 200).find((seed) => !FLEET.becak.guests.some((_, i) => hasGuest(seed, i)))!;
+  // Becak berjalan pelan dari jauh, jadi waktunya dipercepat dengan langkah tetap yang sama.
+  const waitFor = (text: string) => page.evaluate(async ([text, x, z, seed]) => {
+    const { session } = window.__surabaya;
+    const inner = session as unknown as { step(): void };
+    const label = () => document.querySelector('[data-testid="prompts"]')?.textContent ?? "";
+    const limit = performance.now() + 60_000;
+    for (let n = 0; !label().includes(text as string) && performance.now() < limit; n++) {
+      if (text === "Cegat becak") {
+        const { traffic } = session;
+        const near = traffic!.movers.some((m) => m.kind === "becak" && Math.hypot(m.current.x - (x as number), m.current.z - (z as number)) < 140);
+        if (n % 60 === 0 && !near) traffic!.bring("becak", x as number, z as number);
+        for (const m of traffic!.movers) if (m.kind === "becak") m.seed = seed as number;
+      }
+      for (let i = 0; i < 5; i++) inner.step();
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return label();
+  }, [text, at.x, at.z, empty] as const);
+  expect(await waitFor("Cegat becak")).toContain("Cegat becak");
+  await shot(page, "becak-datang");
+  await page.keyboard.press("KeyF");
+  expect(await waitFor("Naik becak")).toContain("Naik becak");
+  await shot(page, "becak-menepi");
+  await page.keyboard.press("KeyF");
+  await expect(prompts(page)).toContainText("Kiri! Turun", { timeout: 20_000 });
+  const from = await page.evaluate(() => ({ ...window.__surabaya.session.viewer }));
+  await pass(page, 4);
+  await shot(page, "becak-jalan");
+  await expect.poll(() => page.evaluate((f) => Math.hypot(window.__surabaya.session.viewer.x - f.x, window.__surabaya.session.viewer.z - f.z), from), { timeout: 45_000 }).toBeGreaterThan(12);
+  await page.keyboard.press("KeyF");
+  await expect.poll(() => mode(page), { timeout: 40_000 }).toBe("foot");
+  await shot(page, "becak-turun");
   expect(errors).toEqual([]);
 });
 

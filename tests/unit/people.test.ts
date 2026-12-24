@@ -263,12 +263,18 @@ describe("warga di trotoar", () => {
     const focus: CrowdFocus = { x: px, z: pz, viewX: 0, viewZ: 1, player: null, car: { x: px + 400, z: pz, yaw: 0, vx: 0, vz: 0 }, parked: () => parked };
     const body = new RAPIER.Capsule(0.35, 0.12);
     let [samples, inside, bikes, closest] = [0, 0, 0, Infinity];
+    // Berbalik arah di ruas yang sama: wajar sesekali di ujung buntu, tetapi tidak bolak-balik di satu titik.
+    const ways = new Map<number, { edge: number; dir: number; turns: number }>();
     for (let i = 0; i < 60 * 60; i++) {
       crowd.update(1 / 60, focus);
       if (i % 10) continue;
       for (const c of crowd.list) {
         if (c.state !== "walk") continue;
         samples++;
+        const { spot } = c as unknown as { spot: { edge: { id: number }; dir: number } };
+        const way = ways.get(c.id) ?? { edge: spot.edge.id, dir: spot.dir, turns: 0 };
+        if (way.edge === spot.edge.id && way.dir !== spot.dir) way.turns++;
+        ways.set(c.id, { ...way, edge: spot.edge.id, dir: spot.dir });
         city.world.intersectionsWithShape({ x: c.x, y: 0.85, z: c.z }, { x: 0, y: 0, z: 0, w: 1 }, body, () => (inside++, false), undefined, (0b1000 << 16) | 0b10);
         for (const p of parked) {
           const [dx, dz] = [c.x - p.x, c.z - p.z];
@@ -285,6 +291,7 @@ describe("warga di trotoar", () => {
     if (bikesAtLeast) expect(closest).toBeLessThan(1.6);
     expect(bikes / samples).toBeLessThan(0.001);
     expect(inside / samples).toBeLessThan(0.004);
+    expect(Math.max(...[...ways.values()].map((w) => w.turns))).toBeLessThan(4);
   }, 60_000);
 
   it("setiap jalan inti yang bertrotoar bisa memunculkan warga", () => {
