@@ -50,6 +50,8 @@ export interface Citizen {
   gaze: { x: number; y: number; z: number } | null;
   seated: boolean;
   phone: PhoneUse | null;
+  /** Nomor acak motornya bila ia masih memakai helm; menentukan warnanya. */
+  helmet: number | null;
   /** Badan yang sedang atau baru saja terlempar; null bila berdiri. */
   fall: Ragdoll | null;
   /** Kemajuan bangun dari jatuh, 0 sampai 1. */
@@ -183,7 +185,7 @@ const TURN = { calm: 3.4, startled: 9, push: 24, jump: 90 };
 const still = () => ({
   spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, phone: null, post: null,
   partner: null, busy: 0, aloof: 0,
-  fall: null, rise: 0, limp: 0, arms: null, target: { x: 0, y: 0, z: 0 }, flinch: 0, scare: 0, why: "close" as Grievance, grudge: null, chase: 0, hush: 0, fidget: 0, errand: null, inspect: 0, astray: false,
+  helmet: null, fall: null, rise: 0, limp: 0, arms: null, target: { x: 0, y: 0, z: 0 }, flinch: 0, scare: 0, why: "close" as Grievance, grudge: null, chase: 0, hush: 0, fidget: 0, errand: null, inspect: 0, astray: false,
 });
 
 export class Pedestrians {

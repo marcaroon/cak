@@ -225,6 +225,7 @@ export class Aftermath {
       actor.rider = rider;
       return;
     }
+    if (SPECS[actor.kind].bike) citizen.helmet = actor.seed;
     actor.vacant = true;
     this.crews.push({ actor, citizen, errand, rider });
   }

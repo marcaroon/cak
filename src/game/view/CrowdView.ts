@@ -63,6 +63,12 @@ export class CrowdView {
     return this.models[look] ? new PersonRig(this.models[look]) : null;
   }
 
+  /** Badan warga ini bila sedang tergambar. */
+  rigOf(id: number): PersonRig | null {
+    const rig = this.rigs.get(id)?.rig;
+    return rig?.root.parent ? rig : null;
+  }
+
   update(dt: number, camera: THREE.Vector3, view: Visibility): void {
     this.frame++;
     const { list } = this.session.people;

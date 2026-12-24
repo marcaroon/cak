@@ -2,7 +2,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useRapier } from "@react-three/rapier";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { GROUND_GROUPS } from "../core/collisionGroups";
 import { ASSET_PARTS, loadModel, type GameAssets } from "../core/assets";
@@ -373,7 +373,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         if (phase !== "paused" || staged) {
           signals.update(clock, !session.traffic);
           signals.night.value = night;
-          riders.update(session.traffic, session.alpha, camera.position);
+          riders.update(session.traffic, session.alpha, camera.position, session.people.list);
           fleet?.update(session.traffic!, session.alpha, camera, view, clock, (a) => riders.holds(a));
         }
         ghost.root.visible = session.ghostVisible;
@@ -443,10 +443,13 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       const autopilot = (topSpeed?: number) => (session.autopilot = new Autopilot(session.tracker, session.car, topSpeed));
       Object.assign(window, { __surabaya: { session, streamer, landmarks, daylight, city, crowd, riders, stats, gl, scene, useGame, useSettings, photo, view, autopilot } });
     }
-    return () => {
-      runtime.current?.dispose();
-      runtime.current = null;
-    };
+  }, []);
+
+  // Harus lebih dulu daripada <Physics>, yang membebaskan dunia fisikanya di useEffect;
+  // sesudah itu setiap pelepasan badan gagal dan sisa memorinya tidak pernah dibersihkan.
+  useLayoutEffect(() => () => {
+    runtime.current?.dispose();
+    runtime.current = null;
   }, []);
 
   // Prioritas negatif: berjalan sebelum R3F merender, tanpa mengambil alih render.

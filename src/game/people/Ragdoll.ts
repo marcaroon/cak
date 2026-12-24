@@ -93,16 +93,21 @@ export class Ragdoll {
 
   constructor(rapier: typeof RAPIER, private readonly world: RAPIER.World, at: { x: number; y: number; z: number; yaw: number; size: number }, shove: Shove, twist = 0, clear = false) {
     this.low = clear;
-    const turn = { x: 0, y: Math.sin(at.yaw / 2), z: 0, w: Math.cos(at.yaw / 2) };
+    // Yang terlempar dari motor sudah condong ke depan saat lepas dari joknya.
+    const lean = clear ? 0.55 : 0;
+    const [sy, cy, sl, cl] = [Math.sin(at.yaw / 2), Math.cos(at.yaw / 2), Math.sin(lean / 2), Math.cos(lean / 2)];
+    const turn = { x: cy * sl, y: sy * cl, z: -sy * sl, w: cy * cl };
     const k = at.size;
+    const hip = SPECS[0].from[1];
     for (const s of SPECS) {
-      const [ox, oy, oz] = rotate(turn, s.from[0] * k, s.from[1] * k, s.from[2] * k);
+      // Condongnya berporos di panggul, supaya kakinya tidak masuk ke tanah.
+      const [ox, oy, oz] = rotate(turn, s.from[0] * k, (s.from[1] - hip) * k, s.from[2] * k);
       const seg = s.to.map((v, i) => (v - s.from[i]) * k) as [number, number, number];
       const length = Math.hypot(...seg);
       const lift = clamp((s.from[1] - 0.6) / 0.8, 0, 1);
       const share = 1 + (shove.top - 1) * lift;
       const body = world.createRigidBody(
-        rapier.RigidBodyDesc.dynamic().setTranslation(at.x + ox, at.y + oy + 0.02, at.z + oz).setRotation(turn)
+        rapier.RigidBodyDesc.dynamic().setTranslation(at.x + ox, at.y + hip * k + oy + 0.02, at.z + oz).setRotation(turn)
           .setLinvel(shove.vx * share, shove.vy, shove.vz * share).setAngvel({ x: 0, y: twist, z: 0 })
           .setLinearDamping(0.12).setAngularDamping(1.6).setCanSleep(false).setCcdEnabled(s.parent <= 0),
       );

@@ -3,6 +3,7 @@ import { interpolate } from "../core/GameSession";
 import { reach } from "../people/limbIk";
 import { riderLook } from "../people/models";
 import type { PersonRig } from "../people/PersonRig";
+import type { Citizen } from "../people/Pedestrians";
 import type { Actor, Traffic } from "../traffic/Traffic";
 import { SPECS } from "../vehicle/config";
 import type { Pose } from "../vehicle/VehicleSim";
@@ -38,6 +39,10 @@ export class RiderView {
   private readonly goal = new THREE.Vector3();
   private readonly pole = new THREE.Vector3();
   private readonly tint = new Map<string, THREE.Material>();
+  /** Helm yang dipakai pengendara yang sedang turun atau terlempar dari motornya. */
+  private readonly worn = new Map<number, THREE.Mesh>();
+  /** Putaran helm terhadap tulang kepala, per rupa. */
+  private readonly grip = new Map<number, THREE.Quaternion>();
 
   constructor(private readonly crowd: CrowdView, private readonly prepare: (material: THREE.Material) => void) {}
 
@@ -59,7 +64,7 @@ export class RiderView {
     return this.seats.has(a.id);
   }
 
-  update(traffic: Traffic | null, alpha: number, eye: THREE.Vector3): void {
+  update(traffic: Traffic | null, alpha: number, eye: THREE.Vector3, citizens: readonly Citizen[]): void {
     for (const s of this.seats.values()) s.used = false;
     if (traffic && this.helmetParts.length) {
       const near = traffic.movers
@@ -82,6 +87,49 @@ export class RiderView {
       this.group.remove(s.rig.root, s.helmet);
       this.spare.push(s);
     }
+    this.follow(citizens);
+  }
+
+  /** Helm tetap di kepala pengendara yang terlempar, ikut berputar bersama badannya. */
+  private follow(citizens: readonly Citizen[]): void {
+    for (const [id, helmet] of this.worn) {
+      if (citizens.some((c) => c.id === id && c.helmet !== null)) continue;
+      this.group.remove(helmet);
+      this.worn.delete(id);
+    }
+    for (const c of citizens) {
+      if (c.helmet === null || !this.helmetParts.length) continue;
+      let helmet = this.worn.get(c.id);
+      if (!helmet) {
+        helmet = this.shape();
+        this.paint(helmet, c.helmet);
+        this.worn.set(c.id, helmet);
+        this.group.add(helmet);
+      }
+      const rig = this.crowd.rigOf(c.id);
+      const grip = this.grip.get(c.look);
+      helmet.visible = !!rig && !!grip;
+      if (!rig || !grip) continue;
+      const head = rig.bone("Head");
+      head.updateWorldMatrix(true, false);
+      helmet.quaternion.setFromRotationMatrix(this.seat.extractRotation(head.matrixWorld)).multiply(grip);
+      helmet.position.setFromMatrixPosition(head.matrixWorld).add(this.goal.set(0, 0.085, -0.02).applyQuaternion(helmet.quaternion));
+    }
+  }
+
+  private shape(): THREE.Mesh {
+    const helmet = new THREE.Mesh();
+    for (const { geometry } of this.helmetParts) helmet.add(new THREE.Mesh(geometry));
+    return helmet;
+  }
+
+  private paint(helmet: THREE.Mesh, seed: number): void {
+    const color = helmetOf(seed);
+    this.helmetParts.forEach((p, i) => {
+      const part = helmet.children[i] as THREE.Mesh;
+      part.material = p.paint ? this.painted(p.material, color) : p.material;
+      part.castShadow = part.receiveShadow = true;
+    });
   }
 
   private mount(a: Actor): Seat | null {
@@ -92,16 +140,9 @@ export class RiderView {
       const rig = this.crowd.person(look);
       if (!rig) return null;
       rig.seated = 1;
-      const helmet = new THREE.Mesh();
-      for (const { geometry } of this.helmetParts) helmet.add(new THREE.Mesh(geometry));
-      s = { rig, look, helmet, used: true };
+      s = { rig, look, helmet: this.shape(), used: true };
     }
-    const color = helmetOf(a.seed);
-    this.helmetParts.forEach((p, i) => {
-      const part = s.helmet.children[i] as THREE.Mesh;
-      part.material = p.paint ? this.painted(p.material, color) : p.material;
-      part.castShadow = part.receiveShadow = true;
-    });
+    this.paint(s.helmet, a.seed);
     this.group.add(s.rig.root, s.helmet);
     this.seats.set(a.id, s);
     return s;
@@ -118,7 +159,7 @@ export class RiderView {
     return m;
   }
 
-  private ride(a: Actor, { rig, helmet }: Seat, alpha: number): void {
+  private ride(a: Actor, { rig, helmet, look }: Seat, alpha: number): void {
     const { pose, base, goal, pole } = this;
     interpolate(a.previous, a.current, alpha, pose);
     base.compose(this.at.set(pose.x, pose.y, pose.z), this.turn.set(pose.qx, pose.qy, pose.qz, pose.qw), this.one);
@@ -143,6 +184,7 @@ export class RiderView {
     helmet.rotateY(Math.PI);
     helmet.position.setFromMatrixPosition(head.matrixWorld);
     helmet.position.add(goal.set(0, 0.085, -0.02).applyQuaternion(helmet.quaternion));
+    if (!this.grip.has(look)) this.grip.set(look, new THREE.Quaternion().setFromRotationMatrix(this.seat.extractRotation(head.matrixWorld)).invert().multiply(helmet.quaternion));
   }
 
   dispose(): void {
