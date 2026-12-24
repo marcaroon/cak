@@ -105,6 +105,10 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 25 Desember 2026, K16, Claude: gerak dan interaksi pemain dikerjakan di `claude/k16-pemain-44259f`, belum digabung. Yang perlu diketahui Codex:
+  - Berkas Codex yang berubah: `Controls.tsx` (daftar tombol jalan kaki), `Hud.tsx` (petunjuk Q, P, dan Spasi, HUD disembunyikan saat memotret), `Overlays.tsx` (album di menu jeda), `TouchControls.tsx` (jongkok, tembak, tongkat ditarik jauh untuk lari kencang), dan `gameStore.ts` (`phone`, `ball`, `album`, serta kunci petunjuk baru).
+  - `wallet.ts` mendapat `treats` dan `payTreat` untuk jajan dan ongkos angkot. Dompet lama tetap terbaca. `wardrobe.ts` hanya meminta klip pemain ikut dimuat.
+  - Baru: `PhoneMenu.tsx`, `AlbumMenu.tsx`, `tapping.ts` (dipindahkan dari `Hud.tsx`), dan `src/game/progress/album.ts` (foto disimpan di IndexedDB perangkat, tidak dikirim ke mana pun).
 - 24 Desember 2026, K11, Claude: kamera berkendara ditenangkan karena pemilik pusing di jalan yang berbelok-belok, lalu digabung ke `master` atas persetujuan pemilik. Hanya `ChaseCamera.ts` dan tes barunya yang berubah; tidak ada berkas Codex yang tersentuh.
 - 24 Desember 2026, K11, Claude: "Kota Bereaksi" selesai dan digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `settingsStore.ts` (`shake`), `SettingsForm.tsx` (sakelar "Guncangan kamera"), `GarageMenu.tsx` (baris "Ketok magic", hanya muncul bila ada penyok), dan `progress/wallet.ts` (`repairs` dan `payRepair`). `progress/bodywork.ts` adalah berkas baru dengan kunci penyimpanan `surabaya-drive:bodi`.

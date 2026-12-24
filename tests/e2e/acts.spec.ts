@@ -6,6 +6,7 @@ const shot = async (page: Page, name: string) => void (PHOTOS && (await page.scr
 const prompts = (page: Page) => page.getByTestId("prompts");
 const act = (page: Page) => page.evaluate(() => window.__surabaya.session.acts.act?.constructor.name ?? null);
 const mode = (page: Page) => page.evaluate(() => window.__surabaya.session.player.mode);
+const SMALL = { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const TOUCH = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 
 /** Turun dari mobil di siang hari dengan sedikit uang. */
@@ -59,6 +60,89 @@ const freeBench = async (page: Page) => {
   return (await find())!;
 };
 
+/** Tembok terdekat yang bisa disandari, dicari melingkar dari tempat pemain. */
+const findWall = async (page: Page) => {
+  const wall = await page.evaluate(() => {
+    const { session } = window.__surabaya;
+    const { acts, viewer, player } = session;
+    const inner = acts as unknown as { look(): void; wall: { x: number; z: number; yaw: number } | null; seat: unknown };
+    const { x: cx, z: cz } = viewer;
+    for (let r = 2; r < 45; r += 0.5) for (let a = 0; a < 24; a++) {
+      const [x, z] = [cx + Math.sin(a * 0.2618) * r, cz + Math.cos(a * 0.2618) * r];
+      player.walker.place(x, player.ground(x, z, 1), z, 0);
+      player.walker.grounded = true;
+      inner.look();
+      if (inner.wall && !inner.seat && !session.placeNear()) return inner.wall;
+    }
+    return null;
+  });
+  expect(wall).not.toBeNull();
+  return wall!;
+};
+
+/** Pagar atau penghalang rendah terdekat, beserta arah melangkahinya. */
+const findFence = async (page: Page) => {
+  const fence = await page.evaluate(() => {
+    const { session: { viewer, player } } = window.__surabaya;
+    const { x: cx, z: cz } = viewer;
+    for (let r = 2; r < 60; r += 0.5) for (let a = 0; a < 24; a++) {
+      const [x, z] = [cx + Math.sin(a * 0.2618) * r, cz + Math.cos(a * 0.2618) * r];
+      for (let k = 0; k < 8; k++) {
+        player.walker.place(x, player.ground(x, z, 1), z, k * 0.7854);
+        const v = player.walker.overcome();
+        if (v && v.top - v.from.y > 0.7) return { x, z, yaw: k * 0.7854 };
+      }
+    }
+    return null;
+  });
+  expect(fence).not.toBeNull();
+  return fence!;
+};
+
+const vaulting = (page: Page) => page.evaluate(() => {
+  const v = window.__surabaya.session.player.walker.vault;
+  return v ? v.time / v.seconds : 0;
+});
+
+/** Lapak terdekat yang penjualnya sudah ada di tempat. */
+const openStall = async (page: Page) => {
+  const stall = async () => page.evaluate(() => {
+    const { session, streamer } = window.__surabaya;
+    for (const s of streamer.spotsNear(session.viewer.x, session.viewer.z, 70, 1)) if (session.people.list.some((c) => c.state === "post" && Math.hypot(c.x - s.x, c.z - s.z) < 0.7)) return s;
+    return null;
+  });
+  const cart = (await spots(page, 1))[0];
+  await stand(page, cart.x + Math.sin(cart.yaw) * 2.2, cart.z + Math.cos(cart.yaw) * 2.2, cart.yaw + Math.PI);
+  await expect.poll(stall, { timeout: 45_000 }).not.toBeNull();
+  return (await stall())!;
+};
+
+/** Lima meter dari ring lapangan basket, dengan bola di depan kaki. */
+const courtside = async (page: Page) => {
+  await stand(page, 794.56, 1100.04, 2.7965);
+  await expect.poll(() => page.evaluate(() => !!window.__surabaya.session.acts.court), { timeout: 20_000 }).toBe(true);
+  // Lima meter dari ring utara, menghadap ring.
+  return page.evaluate(() => {
+    const court = window.__surabaya.session.acts.court!;
+    const [h] = court.hoops;
+    const { yaw } = court.place;
+    const at = { x: h.x - Math.sin(yaw) * 5, z: h.z - Math.cos(yaw) * 5, yaw };
+    court.release({ x: at.x + Math.sin(yaw) * 0.6, y: court.floor + 0.2, z: at.z + Math.cos(yaw) * 0.6 }, { x: 0, y: 0, z: 0 });
+    return at;
+  });
+};
+
+/** Beberapa jari sekaligus, seperti ibu jari kiri di tongkat dan kanan di tombol. */
+async function fingers(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number; id: number }[]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+  const middle = async (id: string) => {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  return { send, middle };
+}
+
 test("duduk di bangku, bersandar, dan jongkok", async ({ page }) => {
   const errors = watchErrors(page);
   await walkOut(page);
@@ -81,25 +165,12 @@ test("duduk di bangku, bersandar, dan jongkok", async ({ page }) => {
   await shot(page, "jongkok");
   await page.keyboard.press("KeyX");
 
-  const wall = await page.evaluate(() => {
-    const { session } = window.__surabaya;
-    const { acts, viewer, player } = session;
-    const inner = acts as unknown as { look(): void; wall: { x: number; z: number; yaw: number } | null; seat: unknown };
-    for (let r = 2; r < 45; r += 0.5) for (let a = 0; a < 24; a++) {
-      const [x, z] = [viewer.x + Math.sin(a * 0.2618) * r, viewer.z + Math.cos(a * 0.2618) * r];
-      player.walker.place(x, player.ground(x, z, 1), z, 0);
-      player.walker.grounded = true;
-      inner.look();
-      if (inner.wall && !inner.seat && !session.placeNear()) return inner.wall;
-    }
-    return null;
-  });
-  expect(wall).not.toBeNull();
-  await stand(page, wall!.x + Math.sin(wall!.yaw) * 0.7, wall!.z + Math.cos(wall!.yaw) * 0.7, wall!.yaw + 3);
+  const wall = await findWall(page);
+  await stand(page, wall.x + Math.sin(wall.yaw) * 0.7, wall.z + Math.cos(wall.yaw) * 0.7, wall.yaw + 3);
   await expect(prompts(page)).toContainText("Bersandar");
   await page.keyboard.press("KeyE");
   await expect(prompts(page)).toContainText("Berdiri", { timeout: 15_000 });
-  await page.evaluate((yaw) => Object.assign(window.__surabaya.session.footCamera, { yaw: yaw + 2.4 }), wall!.yaw);
+  await page.evaluate((yaw) => Object.assign(window.__surabaya.session.footCamera, { yaw: yaw + 2.4 }), wall.yaw);
   await pass(page, 0.7);
   await shot(page, "bersandar");
   await page.keyboard.down("KeyW");
@@ -111,15 +182,7 @@ test("duduk di bangku, bersandar, dan jongkok", async ({ page }) => {
 test("membeli jajan lalu memakannya, dan menyapa dengan ketus", async ({ page }) => {
   const errors = watchErrors(page);
   await walkOut(page);
-  const stall = async () => page.evaluate(() => {
-    const { session, streamer } = window.__surabaya;
-    for (const s of streamer.spotsNear(session.viewer.x, session.viewer.z, 70, 1)) if (session.people.list.some((c) => c.state === "post" && Math.hypot(c.x - s.x, c.z - s.z) < 0.7)) return s;
-    return null;
-  });
-  const cart = (await spots(page, 1))[0];
-  await stand(page, cart.x + Math.sin(cart.yaw) * 2.2, cart.z + Math.cos(cart.yaw) * 2.2, cart.yaw + Math.PI);
-  await expect.poll(stall, { timeout: 45_000 }).not.toBeNull();
-  const open = (await stall())!;
+  const open = await openStall(page);
   await stand(page, open.x - Math.sin(open.yaw) * 1.1, open.z - Math.cos(open.yaw) * 1.1, open.yaw);
   await expect(prompts(page)).toContainText("beli jajan");
   await expect(prompts(page)).toContainText("Ketus");
@@ -143,6 +206,23 @@ test("membeli jajan lalu memakannya, dan menyapa dengan ketus", async ({ page })
   await page.keyboard.press("Digit2");
   await expect(page.getByTestId("speech").getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("speech").locator("p")).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test("melangkahi pagar rendah", async ({ page }) => {
+  const errors = watchErrors(page);
+  await walkOut(page);
+  const fence = await findFence(page);
+  await stand(page, fence.x, fence.z, fence.yaw);
+  await page.keyboard.down("KeyW");
+  await page.keyboard.down("Space");
+  await expect.poll(() => vaulting(page), { intervals: [30] }).toBeGreaterThan(0.12);
+  await shot(page, "pagar");
+  await page.keyboard.up("Space");
+  await page.keyboard.up("KeyW");
+  await expect.poll(() => vaulting(page)).toBe(0);
+  const moved = await page.evaluate((f) => Math.hypot(window.__surabaya.session.viewer.x - f.x, window.__surabaya.session.viewer.z - f.z), fence);
+  expect(moved).toBeGreaterThan(0.7);
   expect(errors).toEqual([]);
 });
 
@@ -220,17 +300,7 @@ test("mencegat angkot, menumpang, lalu turun", async ({ page }) => {
 test("bermain basket di lapangan dari peta", async ({ page }) => {
   const errors = watchErrors(page);
   await walkOut(page);
-  await stand(page, 794.56, 1100.04, 2.7965);
-  await expect.poll(() => page.evaluate(() => !!window.__surabaya.session.acts.court), { timeout: 20_000 }).toBe(true);
-  // Lima meter dari ring utara, menghadap ring.
-  const at = await page.evaluate(() => {
-    const court = window.__surabaya.session.acts.court!;
-    const [h] = court.hoops;
-    const { yaw } = court.place;
-    const at = { x: h.x - Math.sin(yaw) * 5, z: h.z - Math.cos(yaw) * 5, yaw };
-    court.release({ x: at.x + Math.sin(yaw) * 0.6, y: court.floor + 0.2, z: at.z + Math.cos(yaw) * 0.6 }, { x: 0, y: 0, z: 0 });
-    return at;
-  });
+  const at = await courtside(page);
   await stand(page, at.x, at.z, at.yaw);
   await expect(prompts(page)).toContainText("Ambil bola");
   await shot(page, "basket-lapangan");
@@ -276,6 +346,86 @@ test("semua kegiatan bisa dipakai dengan layar sentuh", async ({ browser }) => {
   await page.getByRole("button", { name: "Berdiri" }).tap();
   await expect.poll(() => mode(page), { timeout: 10_000 }).toBe("foot");
   await shot(page, "sentuh-jalan");
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test("jajan, ketus, bersandar, dan pagar dengan layar sentuh kecil saat malam hujan", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const context = await browser.newContext(SMALL);
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  await walkOut(page, true);
+  const open = await openStall(page);
+  await stand(page, open.x - Math.sin(open.yaw) * 1.1, open.z - Math.cos(open.yaw) * 1.1, open.yaw);
+  await page.getByRole("button", { name: "beli jajan" }).tap();
+  const offer = page.getByTestId("speech").getByRole("button").first();
+  await expect(offer).toContainText("Rp");
+  await shot(page, "sentuh-jajan");
+  await offer.tap();
+  await expect.poll(() => page.evaluate(() => window.__surabaya.session.acts.snack?.snack.name ?? null)).not.toBeNull();
+  await pass(page, 1);
+  await shot(page, "sentuh-makan");
+  await expect(page.getByTestId("speech")).toHaveCount(0, { timeout: 15_000 });
+  await page.getByRole("button", { name: "Ketus" }).tap({ timeout: 15_000 });
+  await expect(page.getByTestId("speech").getByRole("button")).toHaveCount(2);
+  await shot(page, "sentuh-ketus");
+
+  await page.evaluate(() => window.__surabaya.useSettings.getState().set({ time: "night", weather: "rain" }));
+  const wall = await findWall(page);
+  await stand(page, wall.x + Math.sin(wall.yaw) * 0.7, wall.z + Math.cos(wall.yaw) * 0.7, wall.yaw + 3);
+  await page.getByRole("button", { name: "Bersandar" }).tap();
+  await expect(page.getByRole("button", { name: "Berdiri" })).toBeVisible({ timeout: 15_000 });
+  await pass(page, 0.7);
+  await shot(page, "sentuh-bersandar");
+  await page.getByRole("button", { name: "Berdiri" }).tap();
+  await expect.poll(() => mode(page), { timeout: 10_000 }).toBe("foot");
+
+  const fence = await findFence(page);
+  await stand(page, fence.x, fence.z, fence.yaw);
+  const { send, middle } = await fingers(page);
+  const [stick, jump] = [await middle("touch-stick"), await middle("touch-jump")];
+  const ahead = { x: stick.x, y: stick.y - 45, id: 1 };
+  await send("touchStart", [{ ...stick, id: 1 }]);
+  await send("touchMove", [ahead]);
+  await send("touchStart", [ahead, { ...jump, id: 2 }]);
+  await expect.poll(() => vaulting(page), { intervals: [30] }).toBeGreaterThan(0.12);
+  await shot(page, "sentuh-pagar");
+  await send("touchEnd", []);
+  await expect.poll(() => vaulting(page)).toBe(0);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test("angkot dan basket dengan layar sentuh kecil saat malam hujan", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext(SMALL);
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  await walkOut(page, true);
+  await page.evaluate(() => window.__surabaya.useSettings.getState().set({ time: "night", weather: "rain" }));
+  const stop = (await spots(page, 2, 150))[0];
+  await stand(page, stop.x + Math.sin(stop.yaw) * 0.6, stop.z + Math.cos(stop.yaw) * 0.6, stop.yaw);
+  await page.getByRole("button", { name: /Tunggu angkot|Cegat angkot/ }).tap({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Naik angkot" }).tap({ timeout: 60_000 });
+  const off = page.getByRole("button", { name: "Kiri! Turun" });
+  await expect(off).toBeVisible({ timeout: 20_000 });
+  await pass(page, 3);
+  await shot(page, "sentuh-angkot");
+  await off.tap();
+  await expect.poll(() => mode(page), { timeout: 40_000 }).toBe("foot");
+
+  const at = await courtside(page);
+  await stand(page, at.x, at.z, at.yaw);
+  await page.getByRole("button", { name: "Ambil bola" }).tap();
+  await pass(page, 0.9);
+  const { send, middle } = await fingers(page);
+  const shoot = await middle("touch-jump");
+  await send("touchStart", [{ ...shoot, id: 1 }]);
+  await expect.poll(() => page.evaluate(() => window.__surabaya.session.acts.court!.charge ?? 0), { intervals: [30] }).toBeGreaterThan(0.3);
+  await shot(page, "sentuh-basket");
+  await send("touchEnd", []);
+  await expect.poll(() => page.evaluate(() => window.__surabaya.session.acts.court!.holding)).toBe(false);
   expect(errors).toEqual([]);
   await context.close();
 });

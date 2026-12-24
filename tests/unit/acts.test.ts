@@ -26,13 +26,34 @@ function yard(): RAPIER.World {
   return world;
 }
 
+/** Jarak tegak terkecil dari `y` ke segitiga yang menutupi titik (x, z), dengan kelonggaran 8 cm ke samping. */
+function seatGap(mesh: { position: Float32Array; index?: ArrayLike<number> | null }, x: number, z: number, y: number): number {
+  const { position: p, index } = mesh;
+  const corner = (k: number) => (index ? index[k] : k) * 3;
+  let least = Infinity;
+  for (let k = 0; k < (index ? index.length : p.length / 3); k += 3) {
+    const [a, b, c] = [corner(k), corner(k + 1), corner(k + 2)];
+    if (Math.abs(p[a + 1] - y) > 0.2 || Math.abs(p[a] - x) > 4 || Math.abs(p[a + 2] - z) > 4) continue;
+    const area = (p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[c] - p[a]) * (p[b + 2] - p[a + 2]);
+    if (Math.abs(area) < 1e-5) continue;
+    for (const [ox, oz] of [[0, 0], [0.08, 0], [-0.08, 0], [0, 0.08], [0, -0.08]]) {
+      const [px, pz] = [x + ox - p[a], z + oz - p[a + 2]];
+      const v = (px * (p[c + 2] - p[a + 2]) - (p[c] - p[a]) * pz) / area;
+      const w = ((p[b] - p[a]) * pz - px * (p[b + 2] - p[a + 2])) / area;
+      if (v < 0 || w < 0 || v + w > 1) continue;
+      least = Math.min(least, Math.abs(p[a + 1] + v * (p[b + 1] - p[a + 1]) + w * (p[c + 1] - p[a + 1]) - y));
+    }
+  }
+  return least;
+}
+
 describe("tempat duduk dan lapak dari peta", () => {
   it("tiap kursi berada tepat di atas dudukan yang digambar", () => {
     let seats = 0;
     const menus = new Set<number>();
     for (const id of manifest.chunks.filter((_, i) => i % 5 === 0)) {
       const g = buildChunkGeometry(chunk(id), manifest.waterLevel);
-      const points = [...Object.values(g) as unknown[]].flatMap((v) => (v && typeof v === "object" && "position" in v ? [(v as { position: Float32Array }).position] : []));
+      const points = [...Object.values(g) as unknown[]].flatMap((v) => (v && typeof v === "object" && "position" in v ? [v as { position: Float32Array; index?: ArrayLike<number> | null }] : []));
       expect(points.length).toBeGreaterThan(0);
       for (let i = 0; i < g.spots.length; i += SPOT_FIELDS) {
         const [kind, x, z, , a] = g.spots.subarray(i, i + SPOT_FIELDS);
@@ -43,8 +64,9 @@ describe("tempat duduk dan lapak dari peta", () => {
         }
         if (kind !== SPOT.seat) continue;
         seats++;
+        // Bidang dudukan tepat di bawah kursi, bukan sudut terdekatnya: bangku halte satu papan sepanjang 2,6 m.
         let least = Infinity;
-        for (const p of points) for (let k = 0; k < p.length; k += 3) if (Math.hypot(p[k] - x, p[k + 2] - z) < 0.75) least = Math.min(least, Math.abs(p[k + 1] - 0.12 - a));
+        for (const mesh of points) least = Math.min(least, seatGap(mesh, x, z, a + 0.12));
         expect(least, `kursi di ${id}`).toBeLessThan(0.05);
       }
     }

@@ -55,9 +55,9 @@ export function vaultPose(rig: PersonRig, v: Vault, u: number): void {
   rig.root.updateMatrixWorld(true);
   const height = clamp01((v.top - v.from.y - 0.3) / 0.8);
   // Badan rebah ke tangan yang bertumpu, kepala tetap melihat ke depan.
-  for (const [name, pitch, roll] of [["Pelvis", 0.42, -0.14], ["Spine", 0.26, -0.1], ["Spine1", 0.26, -0.1], ["Neck", -0.3, 0.1], ["Head", -0.3, 0.1]] as const) rig.tilt(name, pitch * into * height, roll * into * height);
-  // Makin tinggi pagarnya makin lama tangannya menahan.
-  const lean = smooth(clamp01(Math.min((u - 0.06) / 0.18, (0.78 - u) / 0.2))) * clamp01((v.top - v.from.y - 0.32) / 0.2);
+  for (const [name, pitch, roll] of [["Pelvis", 0.55, -0.14], ["Spine", 0.34, -0.1], ["Spine1", 0.34, -0.1], ["Neck", -0.4, 0.1], ["Head", -0.4, 0.1]] as const) rig.tilt(name, pitch * into * height, roll * into * height);
+  // Tangan menjangkau sejak awal, selagi bahu masih di atas pagar, lalu lepas saat badan sudah lewat.
+  const lean = smooth(clamp01(Math.min(u / 0.14, (0.68 - u) / 0.24))) * clamp01((v.top - v.from.y - 0.32) / 0.2);
   hand(rig, "R", goal.set(v.hand.x, v.hand.y + 0.04, v.hand.z), lean, [0.9, 0.1, -0.6]);
   for (const [side, lead] of [["L", true], ["R", false]] as const) {
     const at = vaultFoot(v, u, lead, side === "L" ? 0.1 : -0.1);
