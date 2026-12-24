@@ -45,6 +45,11 @@ def use(spec):
         "rimdark": material("rimdark", "#1c1e21", 0.45, 0.5),
         "stripe": material("stripe", spec.stripe, 0.4),
         "sign": material("sign", "#ffb347", 0.4, 0.0, emit=1.2),
+        # Bidang bergambar; gambarnya disusun game dari UV "art" (lihat src/game/view/liveries.ts).
+        "decal": material("decal", spec.paint, 0.4),
+        "sticker": material("sticker", "#ffffff", 0.5),
+        "led": material("led", "#0a0b0d", 0.3),
+        "tag": material("tag", "#f3f3ee", 0.45),
     })
     # Kaca gelap yang tetap memperlihatkan orang di dalam.
     next(n for n in M["glass"].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.5
@@ -139,6 +144,9 @@ class Skin:
 
     def ribbon(self, name, points, view, mat, width=0.007, lift=0.0018, step=0.03):
         """Garis tipis (celah pintu, kap) mengikuti permukaan."""
+        if self.detail < 0.5:
+            # Versi ringan: ruas lebih panjang, garis sedikit lebih tebal supaya tetap terbaca.
+            step, width, lift = 0.16, width * 1.35, lift * 2.4
         pts = []
         for a, b in zip(points, points[1:]):
             a, b = Vector(a), Vector(b)
@@ -158,17 +166,22 @@ class Skin:
                 faces.append((k - 4, k - 3, k - 1, k - 2))
         return mesh_object(name, verts, faces, [mat])
 
-    def patch(self, name, outline, view, mat, lift=0.006, nu=14, nv=5):
-        """Panel melengkung dari empat sisi: outline = (kiri-bawah, kanan-bawah, kanan-atas, kiri-atas)."""
+    def patch(self, name, outline, view, mat, lift=0.006, nu=14, nv=5, art=None):
+        """Panel melengkung dari empat sisi: outline = (kiri-bawah, kanan-bawah, kanan-atas, kiri-atas).
+
+        `art` adalah nomor bidang gambar; gambarnya terbaca dari titik pertama ke titik kedua.
+        """
         a, b, c, d = (Vector(p) for p in outline)
-        nu, nv = max(1, round(nu * self.detail)), max(1, round(nv * self.detail))
+        if art is None:
+            nu, nv = max(1, round(nu * self.detail)), max(1, round(nv * self.detail))
         grid = [[self.hit(*view(a.lerp(b, u / nu).lerp(d.lerp(c, u / nu), v / nv)), lift) for u in range(nu + 1)] for v in range(nv + 1)]
-        verts, index, faces = [], {}, []
+        verts, index, faces, drawn = [], {}, [], []
         for v, row in enumerate(grid):
             for u, p in enumerate(row):
                 if p is not None:
                     index[(u, v)] = len(verts)
                     verts.append(p)
+                    drawn.append((u / nu, v / nv))
         for v in range(nv):
             for u in range(nu):
                 q = [(u, v), (u + 1, v), (u + 1, v + 1), (u, v + 1)]
@@ -181,6 +194,9 @@ class Skin:
                 faces = [f[::-1] for f in faces]
         # Tebalkan tepi ke dalam supaya panel tidak terlihat melayang.
         ob = mesh_object(name, verts, faces, [mat], smooth=True)
+        if art is not None:
+            paint_art(ob, drawn, art)
+            return ob
         if self.detail < 0.5:
             return ob
         sol = ob.modifiers.new("t", "SOLIDIFY")
@@ -188,6 +204,22 @@ class Skin:
         sol.offset = -1
         apply_modifiers(ob)
         return ob
+
+
+def paint_art(ob, coords, art):
+    """Tulis koordinat gambar per titik ke lapisan UV "art"."""
+    layer = ob.data.uv_layers.new(name="art")
+    for loop in ob.data.loops:
+        u, v = coords[loop.vertex_index]
+        layer.data[loop.index].uv = (art + 0.002 + 0.996 * u, v)
+
+
+def picture(name, center, right, up, mat, art=0):
+    """Bidang datar bergambar. `right` dan `up` adalah setengah sisi menurut orang yang melihatnya."""
+    c, r, u = Vector(center), Vector(right), Vector(up)
+    ob = mesh_object(name, [c - r - u, c + r - u, c + r + u, c - r + u], [(0, 1, 2, 3)], [mat])
+    paint_art(ob, [(0, 0), (1, 0), (1, 1), (0, 1)], art)
+    return ob
 
 
 def side(sign):
@@ -206,33 +238,35 @@ def top(p):
     return (p[0], p[1], 6), (0, 0, -1)
 
 
-def inside(y, z):
+def inside(y, z, outline=None):
     hit = False
-    for (ay, az), (by, bz) in zip(S.door, S.door[1:] + S.door[:1]):
+    outline = outline or S.door
+    for (ay, az), (by, bz) in zip(outline, outline[1:] + outline[:1]):
         if (az > z) != (bz > z) and y < (by - ay) * (z - az) / (bz - az) + ay:
             hit = not hit
     return hit
 
 
-def split_door(ob):
-    """Potong bodi di garis pintu, lalu pisahkan panelnya menjadi objek sendiri."""
+def split_door(ob, outline=None, sign=1):
+    """Potong bodi di garis pintu, lalu pisahkan panelnya menjadi objek sendiri. `sign` -1 untuk sisi kiri."""
+    outline = outline or S.door
     bm = bmesh.new()
     bm.from_mesh(ob.data)
-    for (ay, az), (by, bz) in zip(S.door, S.door[1:] + S.door[:1]):
+    for (ay, az), (by, bz) in zip(outline, outline[1:] + outline[:1]):
         along = Vector((0, by - ay, bz - az))
         length = along.length
         along.normalize()
         normal = Vector((0, -along.z, along.y))
         near = []
         for f in bm.faces:
-            if min(v.co.x for v in f.verts) < S.half * 0.52:
+            if min(v.co.x * sign for v in f.verts) < S.half * 0.52:
                 continue
             ts = [(v.co - Vector((0, ay, az))).dot(along) for v in f.verts]
             if max(ts) > -0.01 and min(ts) < length + 0.01:
                 near.append(f)
         geom = list({e for f in near for e in f.edges} | {v for f in near for v in f.verts}) + near
         bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, ay, az), plane_no=normal, dist=1e-4)
-    panel = {f for f in bm.faces if f.calc_center_median().x > S.half * 0.52 and f.normal.x > 0.05 and inside(f.calc_center_median().y, f.calc_center_median().z)}
+    panel = {f for f in bm.faces if f.calc_center_median().x * sign > S.half * 0.52 and f.normal.x * sign > 0.05 and inside(f.calc_center_median().y, f.calc_center_median().z, outline)}
     door = bm.copy()
     bm.faces.index_update()
     chosen = {f.index for f in panel}
@@ -303,10 +337,9 @@ def apply_scale(ob):
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 
-def helm():
+def helm(n=28, k=8):
     """Setir: bidangnya XZ, origin di pusat, dimiringkan lewat rotasi objek."""
     verts, faces = [], []
-    n, k = 28, 8
     for i in range(n):
         a = i * math.tau / n
         for j in range(k):
@@ -334,12 +367,17 @@ def helm():
 
 
 def number_plate(skin, text=True):
-    """Plat putih bergaya Indonesia. L = Surabaya, 1293 = tahun lahir kota."""
+    """Plat putih bergaya Indonesia. L = Surabaya, 1293 = tahun lahir kota.
+
+    Tanpa `text`, nomornya digambar game supaya tiap kendaraan berbeda.
+    """
     out = []
     for name, view, z, facing in (("f", front, S.plates[0], 1), ("r", rear, S.plates[1], -1)):
         p = skin.hit(*view((0, z)), 0)
         y = p.y + facing * 0.018
-        out.append(box("plate" + name, (0, y, z), (0.39, 0.008, 0.115), M["plate"], 0.003, 1))
+        out.append(box("plate" + name, (0, y, z), (0.39, 0.008, 0.115), M["plate"], 0.003 if text else 0, 1))
+        if not text:
+            out.append(picture("tag", (0, y + facing * 0.007, z), (-0.192 * facing, 0, 0), (0, 0, 0.056), M["tag"]))
         for body, size, dz in ((("L 1293 SD", 0.074, 0.004), ("12.31", 0.022, -0.042)) if text else ()):
             curve = bpy.data.curves.new("t", "FONT")
             curve.body = body
@@ -397,8 +435,8 @@ def wheel_well(s, y, segments=20):
     return mesh_object("well", verts, faces, [M["trim"]])
 
 
-def wheel():
-    """Roda menghadap +X (sisi luar), berpusat di origin."""
+def wheel(spokes=5, spread=0.16, width=1.0):
+    """Roda menghadap +X (sisi luar), berpusat di origin, jari-jari 0,305 m. `spread` jarak pasangan jari-jari."""
     parts = []
     # Profil ban diputar mengelilingi sumbu X.
     prof = [(-0.085, 0.205), (-0.098, 0.235), (-0.100, 0.272), (-0.088, 0.296), (-0.060, 0.304), (0.060, 0.304), (0.088, 0.296), (0.100, 0.272), (0.098, 0.235), (0.085, 0.208)]
@@ -406,15 +444,15 @@ def wheel():
     parts.append(lathe("barrel", [(0.092, 0.212), (0.088, 0.204), (0.070, 0.196), (-0.060, 0.186), (-0.085, 0.205)], M["rim"], 40))
     parts.append(lathe("back", [(-0.03, 0.190), (-0.03, 0.02)], M["rimdark"], 28))
     parts.append(lathe("disc", [(0.004, 0.135), (0.004, 0.05)], M["chrome"], 28))
-    for i in range(5):
-        a = i * math.tau / 5
-        for off in (-0.16, 0.16):
+    for i in range(spokes):
+        a = i * math.tau / spokes
+        for off in (-spread, spread) if spread else (0,):
             verts, faces = [], []
             # Jari-jari ganda meruncing dari pusat ke pelek.
             for r, w, x in ((0.035, 0.020, 0.058), (0.11, 0.015, 0.066), (0.200, 0.013, 0.078)):
                 ang = a + off * (r / 0.2) ** 0.6
                 c, s = math.cos(ang), math.sin(ang)
-                for dw, dx in ((-w, -0.022), (-w * 0.7, 0), (w * 0.7, 0), (w, -0.022)):
+                for dw, dx in ((-w * width, -0.022), (-w * width * 0.7, 0), (w * width * 0.7, 0), (w * width, -0.022)):
                     verts.append((x + dx, c * r - s * dw, s * r + c * dw))
             for j in range(2):
                 for k in range(3):
@@ -471,9 +509,56 @@ def steel_wheel(radius, width, segments=32, dual=False):
     return ob
 
 
+def plain_alloy(spokes=5, twin=0.0, width=0.16, segments=20, dark=False):
+    """Pelek aluminium ringan untuk lalu lintas; jari-jari satu, sisi luar +X."""
+    face = M["rimdark"] if dark else M["rim"]
+    parts = [
+        lathe("tyre", [(-0.25, 0.66), (-0.31, 0.76), (-0.31, 0.90), (-0.25, 0.985), (0.25, 0.985), (0.31, 0.90), (0.31, 0.76), (0.27, 0.69)], M["tyre"], segments),
+        lathe("lip", [(0.27, 0.69), (0.29, 0.675), (0.26, 0.63), (-0.12, 0.60)], face, segments),
+        lathe("back", [(-0.10, 0.61), (-0.10, 0.0)], M["trim"], 12),
+        lathe("disc", [(0.02, 0.44), (0.02, 0.12)], M["chrome"], 14),
+        lathe("hub", [(0.16, 0.15), (0.24, 0.12), (0.24, 0.0)], face, 10),
+    ]
+    for i in range(spokes):
+        for off in (-twin, twin) if twin else (0,):
+            verts, faces = [], []
+            for r, w, x in ((0.10, width * 0.75, 0.20), (0.64, width * 0.5, 0.26)):
+                a = i * math.tau / spokes + off * (r / 0.64)
+                c, s = math.cos(a), math.sin(a)
+                for dw, dx in ((-w * 0.5, -0.09), (-w * 0.36, 0), (w * 0.36, 0), (w * 0.5, -0.09)):
+                    verts.append((x + dx, c * r - s * dw, s * r + c * dw))
+            for k in range(3):
+                faces.append((k, k + 1, k + 5, k + 4))
+            parts.append(mesh_object("spoke", verts, faces, [face]))
+    ob = join(parts, "alloy")
+    apply_transform(ob)
+    smooth_by_angle(ob, 32)
+    return ob
+
+
+def capped_wheel(slots=9, segments=20):
+    """Pelek kaleng tertutup dop plastik; jari-jari satu, sisi luar +X."""
+    parts = [
+        lathe("tyre", [(-0.25, 0.62), (-0.31, 0.72), (-0.31, 0.90), (-0.25, 0.985), (0.25, 0.985), (0.31, 0.90), (0.31, 0.72), (0.27, 0.66)], M["tyre"], segments),
+        lathe("cover", [(0.27, 0.66), (0.29, 0.62), (0.25, 0.50), (0.28, 0.24), (0.25, 0.10), (0.25, 0.0)], M["rim"], segments),
+    ]
+    for i in range(slots):
+        a = i * math.tau / slots
+        slot = box("slot", (0, 0, 0.50), (0.03, 0.10, 0.20), M["trim"])
+        apply_transform(slot)
+        slot.data.transform(Matrix.Translation((0.262, 0, 0)) @ Matrix.Rotation(a, 4, "X"))
+        parts.append(slot)
+    ob = join(parts, "cap")
+    apply_transform(ob)
+    smooth_by_angle(ob, 32)
+    return ob
+
+
 # ------------------------------------------------------------------ versi ringan
-# Kelas permukaan untuk shader lalu lintas; sama dengan PART di src/game/view/fleet.ts.
-CLASS = {"paint": 0, "glass": 2, "gloss": 2, "headlight": 3, "taillight": 4, "amber": 5, "sign": 6, "jacket": 0, "helmet": 7}
+# Kelas permukaan untuk shader lalu lintas di src/game/view/FleetView.ts. Yang tidak disebut bernilai 1.
+CLASS = {"paint": 0, "glass": 2, "headlight": 3, "taillight": 4, "amber": 5, "sign": 6, "jacket": 0, "helmet": 7, "gloss": 8, "plate": 9}
+# Bidang bergambar: awal kelas ditambah nomor bidang dan letak mendatar 0..1; UV.y menjadi letak tegak.
+ART = {"decal": 10, "sticker": 20, "tag": 30, "led": 40}
 
 
 def fleet_material():
@@ -488,6 +573,9 @@ def fleet_material():
     return m
 
 
+DULL = {"rim": 0.36, "chrome": 0.5}
+
+
 def encode(ob, name):
     """Satukan semua material: warna ke atribut vertex, kelas dan kekasaran ke UV."""
     activate(ob)
@@ -497,7 +585,10 @@ def encode(ob, name):
         b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         key = m.name.split(".")[0]
         color = tuple(b.inputs["Base Color"].default_value)[:3]
-        table.append((color if key != "paint" else (1, 1, 1), CLASS.get(key, 1), b.inputs["Roughness"].default_value))
+        # Shader armada tidak memantulkan langit pada logam, jadi logam yang terang tampak seperti cat putih.
+        color = tuple(c * DULL.get(key, 1) for c in color)
+        table.append((color if key not in ("paint", "decal") else (1, 1, 1), ART.get(key, CLASS.get(key, 1)), b.inputs["Roughness"].default_value, key in ART))
+    drawn = [tuple(d.uv) for d in me.uv_layers["art"].data] if "art" in me.uv_layers else None
     while me.uv_layers:
         me.uv_layers.remove(me.uv_layers[0])
     uv = me.uv_layers.new(name="UVMap")
@@ -505,10 +596,10 @@ def encode(ob, name):
         me.color_attributes.remove(c)
     col = me.color_attributes.new("Color", "BYTE_COLOR", "CORNER")
     for p in me.polygons:
-        color, kind, rough = table[p.material_index]
+        color, kind, rough, art = table[p.material_index]
         for i in p.loop_indices:
             col.data[i].color = (*color, 1)
-            uv.data[i].uv = (kind, rough)
+            uv.data[i].uv = (kind + drawn[i][0], drawn[i][1]) if art else (kind, rough)
         p.material_index = 0
     me.color_attributes.active_color = col
     me.materials.clear()
@@ -517,15 +608,23 @@ def encode(ob, name):
     return ob
 
 
-def far_copy(ob, triangles):
-    """Salinan sangat ringan untuk jarak jauh; warna dan kelas permukaan ikut dipertahankan."""
+def far_copy(ob, triangles, drop=()):
+    """Salinan sangat ringan untuk jarak jauh; warna dan kelas permukaan ikut dipertahankan. Kelas `drop` dibuang."""
     copy = ob.copy()
     copy.data = ob.data.copy()
     bpy.context.scene.collection.objects.link(copy)
+    # Gambar tidak terbaca dari jauh, dan peringanan akan merusak letaknya.
+    bm = bmesh.new()
+    bm.from_mesh(copy.data)
+    uv = bm.loops.layers.uv.active
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.loops[0][uv].uv.x >= 9.5 or round(f.loops[0][uv].uv.x) in drop], context="FACES")
+    bm.to_mesh(copy.data)
+    bm.free()
     activate(copy)
     count = sum(len(p.vertices) - 2 for p in copy.data.polygons)
     mod = copy.modifiers.new("d", "DECIMATE")
     mod.ratio = min(1, triangles / count)
     apply_modifiers(copy)
+    copy.data.validate()
     copy.name = copy.data.name = f"{ob.name}_far"
     return copy

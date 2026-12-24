@@ -1,11 +1,11 @@
-import type { VehicleKind } from "../vehicle/config";
+import { FLEET, type FleetKind } from "../traffic/fleet";
 import type { Recordings } from "./Recordings";
 
 export interface Heard {
   id: number;
   current: { x: number; z: number };
   speed: number;
-  kind: VehicleKind;
+  kind: FleetKind;
 }
 
 export interface CityFrame {
@@ -21,7 +21,7 @@ export interface CityFrame {
   rain: number;
   traffic: readonly Heard[];
   /** Klakson dan guntur sejak frame lalu; dikosongkan setelah dibunyikan. */
-  honks: { x: number; z: number; kind: VehicleKind }[];
+  honks: { x: number; z: number; kind: FleetKind }[];
   thunder: number[];
   /** Gerobak terdekat yang sedang berjualan. */
   vendor: { x: number; z: number } | null;
@@ -40,14 +40,26 @@ interface Voice {
 
 const VOICES = 4;
 const EARSHOT = 55;
-/** Nada dasar mesin saat pelan dan kenaikannya per m/detik. */
-const ENGINE: Record<VehicleKind, { base: number; rise: number; bright: number; level: number }> = {
+/** Nada dasar mesin saat pelan dan kenaikannya per m/detik. Yang tidak bermesin tidak ada di sini. */
+const ENGINE: Partial<Record<FleetKind, { base: number; rise: number; bright: number; level: number }>> = {
   motor: { base: 46, rise: 8.5, bright: 1250, level: 0.075 },
   hatchback: { base: 38, rise: 4.2, bright: 520, level: 0.05 },
   mpv: { base: 36, rise: 4, bright: 500, level: 0.055 },
   angkot: { base: 34, rise: 4.4, bright: 700, level: 0.075 },
   pickup: { base: 32, rise: 3.8, bright: 620, level: 0.075 },
   bus: { base: 24, rise: 2.4, bright: 480, level: 0.12 },
+  bebek: { base: 40, rise: 9.5, bright: 1100, level: 0.08 },
+  sport: { base: 52, rise: 10, bright: 1500, level: 0.085 },
+  ojek: { base: 46, rise: 8.5, bright: 1250, level: 0.075 },
+  electric: { base: 150, rise: 26, bright: 900, level: 0.012 },
+  citycar: { base: 42, rise: 4.8, bright: 560, level: 0.045 },
+  sedan: { base: 36, rise: 3.8, bright: 460, level: 0.045 },
+  taxi: { base: 36, rise: 3.8, bright: 460, level: 0.045 },
+  suv: { base: 33, rise: 3.6, bright: 480, level: 0.06 },
+  minibus: { base: 30, rise: 3.4, bright: 560, level: 0.075 },
+  ambulance: { base: 30, rise: 3.4, bright: 560, level: 0.07 },
+  boxtruck: { base: 26, rise: 2.8, bright: 560, level: 0.1 },
+  truck: { base: 25, rise: 2.6, bright: 540, level: 0.115 },
 };
 
 /**
@@ -197,7 +209,7 @@ export class CityAudio {
   private engines(f: CityFrame, set: (p: AudioParam, v: number, tau?: number) => void): void {
     const near = f.traffic
       .map((v) => ({ v, d: Math.hypot(v.current.x - f.x, v.current.z - f.z) }))
-      .filter((n) => n.d < EARSHOT)
+      .filter((n) => n.d < EARSHOT && ENGINE[n.v.kind])
       .sort((a, b) => a.d - b.d)
       .slice(0, VOICES);
     const free = this.voices.filter((voice) => !near.some((n) => n.v.id === voice.id));
@@ -213,18 +225,19 @@ export class CityAudio {
         if (!voice) continue;
         voice.id = v.id;
       }
-      const e = ENGINE[v.kind];
+      const e = ENGINE[v.kind]!;
+      const { bike } = FLEET[v.kind];
       const hz = e.base + v.speed * e.rise;
       set(voice.tone.frequency, hz, 0.12);
       set(voice.body.frequency, hz / 2, 0.12);
       set(voice.filter.frequency, e.bright * (0.6 + Math.min(1.2, v.speed / 9)), 0.12);
       const fade = (1 - d / EARSHOT) ** 2 / (1 + d * 0.09);
       const level = e.level * fade * (0.4 + Math.min(1, v.speed / 8));
-      const real = this.dress(voice, v.kind === "motor" ? "scooter" : "cabin");
-      if (real) set(real.playbackRate, v.kind === "motor" ? Math.min(1.7, Math.max(0.6, hz / this.recordings.fires("scooter"))) : 0.9 + Math.min(0.6, v.speed / 25), 0.12);
+      const real = v.kind === "electric" ? null : this.dress(voice, bike ? "scooter" : "cabin");
+      if (real) set(real.playbackRate, bike ? Math.min(1.7, Math.max(0.6, hz / this.recordings.fires("scooter"))) : 0.9 + Math.min(0.6, v.speed / 25), 0.12);
       // Motor sepenuhnya rekaman; mobil tetap memerlukan nada, karena rekamannya hanya gemuruh.
-      set(voice.gain.gain, level * (real ? (v.kind === "motor" ? 0.12 : 0.55) : 1), 0.1);
-      set(voice.real.gain.gain, real ? level * (v.kind === "motor" ? 5 : 4) : 0, 0.1);
+      set(voice.gain.gain, level * (real ? (bike ? 0.12 : 0.55) : 1), 0.1);
+      set(voice.real.gain.gain, real ? level * (bike ? 5 : 4) : 0, 0.1);
       set(voice.pan.pan, this.side(f, v.current), 0.1);
     }
   }
@@ -266,13 +279,19 @@ export class CityAudio {
   }
 
   /** `level` 1 untuk klakson pemain sendiri. */
-  horn(kind: VehicleKind, level = 1, pan = 0): void {
+  horn(kind: FleetKind, level = 1, pan = 0): void {
     const at = this.ctx.currentTime + 0.01;
+    const { bike, size } = FLEET[kind];
     const out = this.ctx.createStereoPanner();
     out.pan.value = pan;
-    const tone = this.filter("lowpass", kind === "motor" ? 3400 : 2300, 0.6);
+    const tone = this.filter("lowpass", bike ? 3400 : 2300, 0.6);
     tone.connect(out).connect(this.bus);
     const k = 0.11 * level;
+    if (!ENGINE[kind]) {
+      // Bel sepeda dan becak: kring dua kali.
+      for (const start of [0, 0.2]) for (let i = 0; i < 4; i++) this.note("sine", i % 2 ? 2350 : 2620, at + start + i * 0.035, 0.05, k * 0.8, tone);
+      return;
+    }
     if (kind === "bus") {
       // Telolet: klakson bus antarkota yang bernada.
       [523, 659, 784, 659, 523, 784].forEach((hz, i) => {
@@ -281,12 +300,12 @@ export class CityAudio {
       });
       return;
     }
-    const chord = kind === "motor" ? [820, 1010] : kind === "hatchback" ? [415, 523] : [370, 466];
-    const beeps = kind === "motor" ? [0, 0.16] : Math.random() < 0.5 ? [0] : [0, 0.22];
-    for (const start of beeps) for (const hz of chord) this.note("square", hz, at + start, kind === "motor" ? 0.1 : 0.2, k * 0.6, tone);
+    const chord = bike ? [820, 1010] : kind === "hatchback" || kind === "citycar" ? [415, 523] : size.l > 5 ? [262, 330] : [370, 466];
+    const beeps = bike ? [0, 0.16] : Math.random() < 0.5 ? [0] : [0, 0.22];
+    for (const start of beeps) for (const hz of chord) this.note("square", hz, at + start, bike ? 0.1 : 0.2, k * 0.6, tone);
   }
 
-  private honk(f: CityFrame, h: { x: number; z: number; kind: VehicleKind }): void {
+  private honk(f: CityFrame, h: { x: number; z: number; kind: FleetKind }): void {
     const d = Math.hypot(h.x - f.x, h.z - f.z);
     if (d > 130 || this.clock - this.lastHonk < 0.5) return;
     this.lastHonk = this.clock;

@@ -12,8 +12,10 @@ Cuaca dari [BMKG](https://www.bmkg.go.id/data/prakiraan-cuaca), prakiraan untuk 
 
 | Aset | Cara dibuat |
 | --- | --- |
-| Hatchback, MPV, angkot, pikap, bus (`hatchback.glb`, `vehicles/*.glb`, `vehicles/traffic.glb`) | Blender, `tools/models/cars.py` dan `carkit.py`. Desain orisinal, tidak meniru merek |
-| Motor matik dan pengendaranya (`vehicles/motor.glb`, `vehicles/riders.glb`) | Blender, `tools/models/motor.py`. Pengendaranya dari Rocketbox, lihat di bawah |
+| Semua mobil, angkot, minibus, truk, dan bus (`hatchback.glb`, `vehicles/*.glb`, `vehicles/traffic.glb`, `vehicles/traffic-rare.glb`) | Blender, `tools/models/cars.py` dan `carkit.py`. Desain orisinal, tidak meniru merek |
+| Motor matik, bebek, sport, listrik, sepeda, dan becak (`vehicles/motor.glb`, `vehicles/bebek.glb`, `vehicles/bikes.glb`, `vehicles/bikes-rare.glb`) | Blender, `tools/models/motor.py` dan `bikes.py`. Desain orisinal, tidak meniru merek |
+| Pengendara, sopir, dan penumpang (`vehicles/riders.glb`, `vehicles/riders-rare.glb`) | Blender, `tools/models/bikes.py`, dari Rocketbox, lihat di bawah |
+| Tulisan dan stiker di badan kendaraan, pelat nomor | Digambar dengan kode di `src/game/view/liveries.ts`. Nama usahanya rekaan |
 | Tiang, kabel, gerobak, halte, reklame, bangku, lampu lalu lintas | Dibentuk saat chunk dimuat, `src/game/world/furniture.ts` dan `src/game/view/SignalView.ts` |
 | Siola dan Majapahit (`siola.glb`, `majapahit.glb`) | Blender, `tools/models/landmarks.py`, di atas denah OSM |
 | Delapan fasad khas Tunjungan (`tunjungan.glb`) | Blender, `tools/models/facades.py` dan `facade_kit.py`, di atas denah OSM. Teksturnya dibuat dengan rumus, bukan dari foto |

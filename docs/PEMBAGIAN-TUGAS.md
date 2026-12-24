@@ -36,7 +36,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K11 | Kota Bereaksi: orang bisa tertabrak dan marah, tabrakan berbekas, benda jalan bisa roboh; ditambah lampu kendaraan dan belokan | Claude | Persetujuan pemilik | diperiksa; rasa setir dan suaranya menunggu pemilik |
 | K12 | Lokasi asli dan tinggi gedung | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K13 | Kampung dan gang | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
-| K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | selesai di `claude/k14-kendaraan-80a32d`; menunggu persetujuan penggabungan dan penilaian rasa setir |
 | K15 | Kegiatan dan gerak warga | Claude | Disetujui pemilik | selesai di `claude/k15-warga-2ebf6b`, menunggu persetujuan pemilik untuk digabung |
 | K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K17 | Ukuran jalan, taman, dan detail kecil | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
@@ -109,6 +109,10 @@ Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
   - `Pedestrians.ts` dipecah. Perilaku baru ditambah di berkas kegiatannya: `routine.ts` (urusan), `workers.ts` dan `workplaces.ts` (pekerja), `stalls.ts` (antrean), `bands.ts` (rombongan), `crossing.ts`, `shelter.ts`, dan `strolling.ts`. Reaksi K11 ada di `upset.ts`.
   - `CitizenRig.ts` memperluas `PersonRig.ts` milik K16 tanpa mengubahnya. Gerakan warga ada di `clips-warga.bin`.
   - Daftar model trotoar adalah `CAST` di `cast.ts` (13 model). `CITIZENS` tetap tujuh model yang juga bisa dipilih pemain.
+- 24 Desember 2026, K14, Claude: dua puluh jenis kendaraan, lima di antaranya baru bisa dikendarai. Yang perlu diketahui sesi lain:
+  - `Actor.kind` sekarang `FleetKind`, bukan `VehicleKind`. Ukuran dan sifat kendaraan warga dibaca dari `FLEET` di `src/game/traffic/fleet.ts`; `SPECS` hanya memuat yang bisa dikendarai.
+  - Berkas di luar batas K14 yang berubah: `core/Aftermath.ts`, `core/GameSession.ts`, `view/GameWorld.tsx`, `view/PlayerView.ts` (letak kaki di motor), `view/Showroom.ts`, `world/CityLight.ts` (letak pendar lampu motor), `app/globals.css` (susunan Garasi di layar pendek), `audio/CityAudio.ts`, `audio/GameAudio.ts`, `jobs/Jobs.ts`, `progress/wallet.ts` (lima harga baru), `progress/roadside.ts`, dan `components/play/GarageMenu.tsx` (baris lebih rapat, terbuka dari atas).
+
 - 24 Desember 2026, K11, Claude: kamera berkendara ditenangkan karena pemilik pusing di jalan yang berbelok-belok, lalu digabung ke `master` atas persetujuan pemilik. Hanya `ChaseCamera.ts` dan tes barunya yang berubah; tidak ada berkas Codex yang tersentuh.
 - 24 Desember 2026, K11, Claude: "Kota Bereaksi" selesai dan digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `settingsStore.ts` (`shake`), `SettingsForm.tsx` (sakelar "Guncangan kamera"), `GarageMenu.tsx` (baris "Ketok magic", hanya muncul bila ada penyok), dan `progress/wallet.ts` (`repairs` dan `payRepair`). `progress/bodywork.ts` adalah berkas baru dengan kunci penyimpanan `surabaya-drive:bodi`.

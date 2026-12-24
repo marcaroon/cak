@@ -13,6 +13,7 @@ import { Autopilot } from "../modes/Autopilot";
 import { disposePerson } from "../people/models";
 import { useGame, type GameMode } from "@/stores/gameStore";
 import { useSettings } from "@/stores/settingsStore";
+import { FLEET, RARE } from "../traffic/fleet";
 import type { Ride } from "../vehicle/Garage";
 import { lampsOut } from "../vehicle/Damage";
 import { rideHeight, SPECS, VEHICLE, type VehicleKind } from "../vehicle/config";
@@ -45,7 +46,7 @@ import { SkidMarks } from "./SkidMarks";
 /** Semua chunk dalam jarak ini harus siap sebelum mobil boleh jalan. */
 const START_RADIUS = 260;
 /** Urutan unduh model detail: yang paling sering terparkir lebih dulu. */
-const BORROWABLE: VehicleKind[] = ["motor", "mpv", "angkot", "pickup", "bus"];
+const BORROWABLE: VehicleKind[] = ["motor", "mpv", "bebek", "citycar", "suv", "sedan", "angkot", "pickup", "boxtruck", "bus"];
 
 interface Runtime {
   session: GameSession;
@@ -213,14 +214,24 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     applyShake();
     // Armada diunduh di latar sejak awal; bila terlambat, jalan terisi sesudah permainan mulai.
     const loadFleet = async () => {
-      const [traffic, bikers] = await Promise.all([loadModel("vehicles/traffic"), loadModel("vehicles/riders")]);
+      const loaded = await Promise.all(["traffic", "bikes", "riders"].map((name) => loadModel(`vehicles/${name}`)));
       if (closed) return;
-      fleet = new FleetView(fleetParts(traffic, bikers));
+      fleet = new FleetView(fleetParts(...loaded), Math.min(8, gl.capabilities.getMaxAnisotropy()));
+      const { traffic } = session;
+      if (traffic) traffic.has = (kind) => !RARE.has(kind) && fleet!.has(kind);
       city.apply(fleet.group);
       await rehearse(fleet.group);
       if (closed) return;
       root.add(fleet.group);
       applyQuality();
+    };
+    /** Jenis yang jarang lewat menyusul sesudah permainan mulai; shadernya sama dengan yang sudah ada. */
+    const loadRare = async () => {
+      const more = await Promise.all(["traffic", "bikes", "riders"].map((name) => loadModel(`vehicles/${name}-rare`)));
+      if (closed || !fleet || !session.traffic) return;
+      fleet.add(fleetParts(...more));
+      city.apply(fleet.group);
+      session.traffic.has = (kind) => fleet!.has(kind);
     };
     const loadBorrowable = async () => {
       for (const kind of BORROWABLE) {
@@ -270,8 +281,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         city.vehicle(x, y - rideHeight(ride.sim.spec), z, session.viewer.yaw, ride.sim.spec.size, ride.sim.spec.bike, ride.sim.braking, 1.45 * [1, 0.72, 0.72, 0.34][out & 3], out);
       }
       for (const a of session.traffic?.movers ?? []) {
-        const { size, bike } = SPECS[a.kind];
-        if (near(a.current.x, a.current.z)) city.vehicle(a.current.x, a.current.y, a.current.z, a.yaw, size, bike, a.braking, 1, a.dent ? lampsOut(size, [a.dent]) : 0);
+        const { size, lamps } = FLEET[a.kind];
+        if (lamps !== "none" && near(a.current.x, a.current.z)) city.vehicle(a.current.x, a.current.y, a.current.z, a.yaw, size, lamps === "single", a.braking, 1, a.dent ? lampsOut(size, [a.dent]) : 0);
       }
       signals.shine(city, near);
     };
@@ -308,6 +319,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         void fleetReady
           .then(() => crowd.load())
           .catch((error: unknown) => console.warn("Warga tidak dimuat:", error))
+          .then(() => loadRare())
+          .catch((error: unknown) => console.warn("Kendaraan langka tidak dimuat:", error))
           .then(() => (session.traffic ? loadBorrowable() : undefined))
           .catch((error: unknown) => console.warn("Kendaraan pinjaman tidak dimuat:", error));
       });

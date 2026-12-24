@@ -11,6 +11,11 @@ const LIMITS: Record<VehicleKind, { to40: [number, number]; top: [number, number
   pickup: { to40: [2, 6.5], top: [110, 180], stop: 11, radius: 7 },
   bus: { to40: [4, 14], top: [60, 110], stop: 15, radius: 12 },
   motor: { to40: [2, 6], top: [75, 125], stop: 11, radius: 5 },
+  citycar: { to40: [2, 6], top: [115, 170], stop: 10, radius: 5.5 },
+  sedan: { to40: [2, 5.5], top: [150, 215], stop: 10, radius: 7 },
+  suv: { to40: [2, 6], top: [125, 190], stop: 11, radius: 7 },
+  boxtruck: { to40: [3, 9], top: [75, 125], stop: 12.5, radius: 9 },
+  bebek: { to40: [2, 6.5], top: [70, 115], stop: 12, radius: 5 },
 };
 
 describe.each(Object.keys(SPECS) as VehicleKind[])("fisika %s", (kind) => {
@@ -58,7 +63,7 @@ describe.each(Object.keys(SPECS) as VehicleKind[])("fisika %s", (kind) => {
 });
 
 /** Panjang jalan yang terpakai untuk berbelok 90 derajat sambil gas tetap ditahan, meter. Simpang jalan kampung selebar 6 m. */
-const CORNER: Record<VehicleKind, number> = { hatchback: 9, mpv: 9, angkot: 10, pickup: 10, bus: 14, motor: 11 };
+const CORNER: Record<VehicleKind, number> = { hatchback: 9, mpv: 9, angkot: 10, pickup: 10, bus: 14, motor: 11, citycar: 9, sedan: 9.5, suv: 10, boxtruck: 12, bebek: 11 };
 
 describe("belok di simpang kota", () => {
   it.each(Object.keys(SPECS) as VehicleKind[])("%s masuk belokan 90 derajat dari 40 km/jam tanpa berhenti", async (kind) => {
@@ -82,9 +87,9 @@ describe("belok di simpang kota", () => {
   });
 });
 
-describe("motor", () => {
+describe.each(["motor", "bebek"] as const)("%s", (kind) => {
   it.each([[40, 0], [50, 0], [80, 0], [40, 1], [50, 1], [80, 1]])("belok ditahan pada %i km/jam (basah %i) tidak melintir, dan lurus lagi begitu dilepas", async (speed, wet) => {
-    const t = await createTestTrack(SPECS.motor);
+    const t = await createTestTrack(SPECS[kind]);
     t.car.wet = wet;
     t.until(() => kmh(t.car.speed) >= speed, { forward: 1 });
     let slide = 0;
@@ -94,9 +99,11 @@ describe("motor", () => {
     t.run(0.5, { forward: 0.5 });
     expect(Math.abs(t.car.body.angvel().y)).toBeLessThan(0.05);
   });
+});
 
+describe("motor", () => {
   it("ketukan singkat hanya menggeser arah sedikit", async () => {
-    for (const kind of ["motor", "hatchback"] as const) for (const speed of [30, 50, 80]) {
+    for (const kind of ["motor", "hatchback", "bebek", "citycar", "sedan", "suv"] as const) for (const speed of [30, 50, 80]) {
       const t = await createTestTrack(SPECS[kind]);
       t.until(() => kmh(t.car.speed) >= speed, { forward: 1 });
       const before = headingOf(t.car.current);

@@ -1,6 +1,6 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
 import { TRAFFIC_GROUPS } from "../core/collisionGroups";
-import { SPECS } from "../vehicle/config";
+import { FLEET } from "./fleet";
 import type { Actor } from "./Traffic";
 
 const NEAR = 42;
@@ -30,13 +30,14 @@ export class ActorBodies {
   }
 
   private create(a: Actor): RAPIER.RigidBody {
-    const { size, mass } = SPECS[a.kind];
+    const { size, mass, posture, weaves } = FLEET[a.kind];
     const { rapier, world } = this;
     const c = a.current;
     const body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(c.x, c.y, c.z).setRotation({ x: c.qx, y: c.qy, z: c.qz, w: c.qw }).setLinearDamping(0.25).setAngularDamping(0.9));
     const round = Math.min(0.15, size.w / 5);
-    const tall = a.kind === "motor" && a.rider ? 1.62 : size.h;
-    const [hx, hy, hz] = [(a.kind === "motor" ? 0.5 : size.w) / 2, (tall - BOTTOM) / 2, size.l / 2];
+    const tall = posture && a.rider ? Math.max(1.62, size.h) : size.h;
+    // Badan motor lebih ramping daripada stangnya.
+    const [hx, hy, hz] = [(weaves ? 0.5 : size.w) / 2, (tall - BOTTOM) / 2, size.l / 2];
     world.createCollider(
       rapier.ColliderDesc.roundCuboid(hx - round, hy - round, hz - round, round).setTranslation(0, BOTTOM + hy, size.z).setDensity(0).setFriction(0.62).setRestitution(0.05).setCollisionGroups(TRAFFIC_GROUPS),
       body,

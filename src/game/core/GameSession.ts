@@ -27,10 +27,11 @@ import { STAFF } from "../people/workplaces";
 import { roadside } from "../progress/roadside";
 import { isVehicle, PAINTS, payRepair, purchase, readWallet, rememberDelivery, VEHICLES, type Item, type PurchaseKind } from "../progress/wallet";
 import { saveBodywork } from "../progress/bodywork";
+import { FLEET, isDrivable } from "../traffic/fleet";
 import { Signals } from "../traffic/Signals";
 import { Traffic, type Actor, type TrafficFocus } from "../traffic/Traffic";
 import { ChaseCamera, headingOf } from "../vehicle/ChaseCamera";
-import { FIXED_DT, SPECS, type VehicleKind } from "../vehicle/config";
+import { FIXED_DT, type VehicleKind } from "../vehicle/config";
 import { NEUTRAL_INPUT, type DriverInput } from "../vehicle/driverInput";
 import { SafeSpot } from "../vehicle/SafeSpot";
 import { Garage, type Ride } from "../vehicle/Garage";
@@ -491,16 +492,17 @@ export class GameSession {
     const { x, z } = player.walker.current;
     // Jangkauan ke kendaraan parkir lebih pendek supaya mobil sendiri tetap didahulukan.
     const parked = this.traffic?.nearestParked(x, z, Math.min(least - 0.4, 2.2));
-    return parked && this.available.has(parked.kind) ? parked : best;
+    return parked && isDrivable(parked.kind) && this.available.has(parked.kind) ? parked : best;
   }
 
   private choose(target: Ride | Actor): void {
     let ride = target as Ride;
     if (!("sim" in target)) {
+      if (!isDrivable(target.kind)) return;
       this.traffic!.take(target);
       ride = this.garage.borrow(target.kind, target.current, target.yaw, target.seed);
       if (target.dent) ride.damage.keep(target.dent);
-      notify(`${target.kind === "motor" ? "Motor" : "Kendaraan"} dipinjam. Nanti tinggalkan saja di jalan.`);
+      notify(`${FLEET[target.kind].bike ? "Motor" : "Kendaraan"} dipinjam. Nanti tinggalkan saja di jalan.`);
     }
     if (ride === this.garage.active) return;
     this.garage.active = ride;
@@ -921,7 +923,7 @@ export class GameSession {
     const out: Required<CarThreat>[] = [];
     for (const { state, previous: a, current: b, yaw, kind } of this.traffic?.movers ?? []) {
       if (state !== "loose") continue;
-      const { size } = SPECS[kind];
+      const { size } = FLEET[kind];
       out.push({ x: b.x, z: b.z, yaw, vx: (b.x - a.x) / FIXED_DT, vz: (b.z - a.z) / FIXED_DT, half: { x: size.w / 2, z: size.l / 2 }, flat: size.h > 1.8 });
     }
     return out;
@@ -1171,7 +1173,7 @@ export class GameSession {
       if (place) next.push({ key: "E", text: `Tentang ${PLACES[place].title}` });
     }
     const ride = this.within();
-    if (ride) next.push({ key: "F", text: "sim" in ride ? `Naik ${ride === this.garage.own ? "mobil" : ride.sim.spec.label}` : `Pinjam ${SPECS[ride.kind].label}` });
+    if (ride) next.push({ key: "F", text: "sim" in ride ? `Naik ${ride === this.garage.own ? "mobil" : ride.sim.spec.label}` : `Pinjam ${FLEET[ride.kind].label}` });
     // Objek lama dipakai lagi bila isinya sama agar React tidak menggambar ulang.
     return next.length === previous.length && next.every((p, i) => p.text === previous[i].text) ? previous : next;
   }

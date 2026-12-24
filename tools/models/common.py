@@ -148,11 +148,11 @@ def preview_dir():
     return None
 
 
-def render_views(folder, stem, target, views, size=(900, 560), lens=50, sun=(0.9, 0.15, 0.9)):
+def render_views(folder, stem, target, views, size=(900, 560), lens=50, sun=(0.9, 0.15, 0.9), samples=24):
     """Render cepat untuk pemeriksaan bentuk."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 24
+    scene.cycles.samples = samples
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = size
     scene.view_settings.view_transform = "AgX"

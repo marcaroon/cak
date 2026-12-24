@@ -2,7 +2,7 @@
 
 Game menyetir dan jalan kaki 3D di browser. Kotanya dibentuk dari data OpenStreetMap Surabaya dengan skala 1:1, dan perjalanan dimulai di Jalan Tunjungan, di depan Gedung Siola.
 
-- **Jelajah Bebas**: keliling 24 km jalan di Surabaya Pusat bersama lalu lintas yang berhenti di lampu merah. Turun kapan saja, menyapa warga, atau meminjam motor, angkot, MPV, pikap, dan bus yang terparkir.
+- **Jelajah Bebas**: keliling 24 km jalan di Surabaya Pusat bersama lalu lintas yang berhenti di lampu merah. Turun kapan saja, menyapa warga, atau meminjam motor, mobil, angkot, pikap, dan bus yang terparkir. Dua puluh jenis kendaraan lewat di jalan, dari becak sampai truk.
 - **Narik**: tekan J untuk mengantar makanan atau penumpang. Menyetir halus dan tepat waktu menaikkan bintang dan tip.
 - **Garasi**: belanjakan hasil narik di menu jeda Jelajah Bebas untuk mengganti cat, membeli kendaraan, dan memperbaiki bodi yang penyok.
 - **Kota yang bereaksi**: warga mengomel bila diserempet, jatuh lalu bangun dan marah bila tertabrak, dan sopir bisa turun dari mobilnya. Gerobak, kursi, dan rambu bisa roboh. Tanpa darah dan tanpa kematian.
@@ -66,7 +66,7 @@ Setiap karakter punya potongan pakaian sendiri dengan enam pilihan tampilan. **P
 Buka **Jeda** lalu **Garasi** di Jelajah Bebas. Kendaraan yang kamu bawa diperlihatkan di jalan, jadi cat barunya langsung terlihat. Saldo berasal dari semua penghasilan narik, termasuk tip dan pesanan lama, dikurangi belanja. Uang hanya berlaku di dalam game.
 
 - Hijau gratis. Lima warna lainnya masing-masing Rp50.000. Warna yang dibeli langsung terpasang pada kendaraan milikmu dan bisa dipakai lagi secara gratis.
-- Motor Rp150.000, pikap Rp300.000, dan MPV Rp400.000. Beli sekali, lalu pilih **Datangkan**. Menu menampilkan arah dan jarak dari posisimu. Kembali ke permainan, turun, dekati kendaraan dan tekan F atau ketuk tombol naik.
+- Delapan kendaraan bisa dibeli, dari motor bebek Rp120.000 sampai truk boks Rp600.000. Beli sekali, lalu pilih **Datangkan**. Menu menampilkan arah dan jarak dari posisimu. Kembali ke permainan, turun, dekati kendaraan dan tekan F atau ketuk tombol naik.
 - Penyok dan lampu pecah di kendaraan milikmu tersimpan sampai diperbaiki. Baris **Ketok magic** muncul bila ada yang penyok, dan ongkosnya mengikuti jumlah serta dalamnya bekas.
 - Kendaraan milikmu tetap ada saat ditinggal jauh. Jika tepi jalan penuh, pindah tempat dan panggil lagi. Kendaraan pinjaman tetap dikembalikan jika ditinggal lebih dari 140 m.
 - Pilihan cat, belanja, dan kendaraan terakhir yang dipanggil tersimpan di browser pada alamat dan port yang sama. Saat dimuat ulang, kamu mulai di Suro. Kendaraan yang dipanggil disiapkan lagi di tepi jalan setelah modelnya siap jika ada tempat. Kejar Waktu hanya memakai hatchback Suro dengan fisika bawaan.

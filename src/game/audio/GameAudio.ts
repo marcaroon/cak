@@ -1,4 +1,4 @@
-import type { VehicleKind } from "../vehicle/config";
+import { SPECS, type VehicleKind } from "../vehicle/config";
 import { CityAudio, type CityFrame } from "./CityAudio";
 import { Recordings, type ShotName } from "./Recordings";
 
@@ -26,6 +26,11 @@ const ENGINES: Record<VehicleKind, { fires: number; rough: number; bright: numbe
   pickup: { fires: 2, rough: 2.1, bright: 0.85, level: 1.15 },
   bus: { fires: 3, rough: 2.6, bright: 0.62, level: 1.3 },
   motor: { fires: 0.5, rough: 0.7, bright: 1.55, level: 0.72 },
+  bebek: { fires: 0.5, rough: 1.1, bright: 1.3, level: 0.7 },
+  citycar: { fires: 1.5, rough: 1.2, bright: 1.12, level: 0.92 },
+  sedan: { fires: 2, rough: 0.8, bright: 0.86, level: 0.92 },
+  suv: { fires: 2, rough: 1.5, bright: 0.78, level: 1.12 },
+  boxtruck: { fires: 2, rough: 2.8, bright: 0.68, level: 1.25 },
 };
 
 /** Pengali supaya rekaman motor sekeras mesin buatan kode yang digantikannya. */
@@ -193,7 +198,8 @@ export class GameAudio {
   /** Atur lapisan rekaman; hasilnya bagian yang tersisa untuk mesin buatan kode. */
   private recorded(f: AudioFrame, fire: number, rev: number, strength: number, set: (p: AudioParam, v: number, tau?: number) => void): number {
     const { filter, single, scooter, cabin } = this.real;
-    const bike = f.kind === "motor" && single.source !== null && scooter.source !== null;
+    const { bike: ridden } = SPECS[f.kind];
+    const bike = ridden && single.source !== null && scooter.source !== null;
     // Rekaman putaran rendah digeser ke rekaman putaran tinggi sebelum nadanya terdengar dipaksa.
     const high = Math.min(1, Math.max(0, (fire - 26) / 22));
     set(single.gain.gain, bike ? strength * BIKE_LEVEL * Math.cos((high * Math.PI) / 2) : 0, 0.05);
@@ -203,7 +209,7 @@ export class GameAudio {
       set(single.source!.playbackRate, Math.max(0.4, fire / this.recordings!.fires("single")));
       set(scooter.source!.playbackRate, Math.max(0.4, fire / this.recordings!.fires("scooter")));
     }
-    const inside = f.kind !== "motor" && cabin.source !== null;
+    const inside = !ridden && cabin.source !== null;
     set(cabin.gain.gain, inside ? (0.16 + rev * 0.3 + f.throttle * 0.28) * ENGINES[f.kind].level : 0, 0.08);
     if (inside) set(cabin.source!.playbackRate, 0.85 + rev * 0.75, 0.08);
     return bike ? 0.22 : inside ? 0.8 : 1;

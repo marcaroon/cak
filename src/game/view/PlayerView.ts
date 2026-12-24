@@ -115,14 +115,14 @@ export class PlayerView {
   /** Tangan ke setir atau stang, kaki ke pedal atau pijakan. */
   private hold(car: CarModel, seated: number): void {
     const { rig, goal, pole } = this;
-    const { seat, bike } = car.spec;
+    const { seat, bike, peg } = car.spec;
     const base = car.frame.matrixWorld;
     const k = seated * seated;
     const at = (x: number, y: number, z: number) => goal.set(x, y, z).applyMatrix4(base);
     const toward = (x: number, y: number, z: number) => pole.set(x, y, z).transformDirection(base);
     for (const [side, s] of [["L", 1], ["R", -1]] as const) {
       const grip = car.grip(s);
-      const foot = bike ? at(s * 0.125, 0.42, 0.1) : at(seat.x + s * 0.11, seat.y - 0.14, seat.z + (s < 0 ? 0.76 : 0.68));
+      const foot = peg ? at(s * peg.x, peg.y, peg.z) : at(seat.x + s * 0.11, seat.y - 0.14, seat.z + (s < 0 ? 0.76 : 0.68));
       reach(rig.bone(`${side}Thigh`), rig.bone(`${side}Calf`), rig.bone(`${side}Foot`), foot, bike ? toward(s * 0.35, 0.5, 1) : toward(s * 0.15, 1, 0.2), k);
       reach(rig.bone(`${side}UpperArm`), rig.bone(`${side}Forearm`), rig.bone(`${side}Hand`), grip.applyMatrix4(base), toward(s * 0.7, -1, -0.1), k);
     }

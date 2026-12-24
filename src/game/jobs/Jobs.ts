@@ -74,8 +74,8 @@ const OFF_ROUTE = 16;
 /** Percepatan yang mulai terasa, dan seberapa cepat muatan rusak karenanya. */
 const FEEL = { food: { from: 4.6, rate: 0.02, hit: 0.06 }, ride: { from: 4, rate: 0.017, hit: 0.07 } } as const;
 /** Kendaraan yang menerima tiap jenis pesanan. */
-const ACCEPTS: Record<VehicleKind, JobKind[]> = { motor: ["food", "ride"], hatchback: ["ride", "food"], mpv: ["ride", "food"], angkot: ["ride"], bus: ["ride"], pickup: ["food"] };
-const FARE: Record<VehicleKind, number> = { motor: 1, hatchback: 1.5, mpv: 1.6, angkot: 1.7, bus: 3.2, pickup: 1.3 };
+const ACCEPTS: Record<VehicleKind, JobKind[]> = { motor: ["food", "ride"], hatchback: ["ride", "food"], mpv: ["ride", "food"], angkot: ["ride"], bus: ["ride"], pickup: ["food"], bebek: ["food", "ride"], citycar: ["ride", "food"], sedan: ["ride", "food"], suv: ["ride", "food"], boxtruck: ["food"] };
+const FARE: Record<VehicleKind, number> = { motor: 1, hatchback: 1.5, mpv: 1.6, angkot: 1.7, bus: 3.2, pickup: 1.3, bebek: 1, citycar: 1.4, sedan: 1.7, suv: 1.7, boxtruck: 1.6 };
 const SOURCES: Record<JobKind, PlaceKind[]> = { food: ["food", "market"], ride: ["hotel", "market", "public", "school", "office", "worship", "food"] };
 
 /** Hidangan mengikuti jam di Surabaya. */

@@ -2,8 +2,8 @@ import { useGame } from "@/stores/gameStore";
 import type { Citizen, Errand } from "../people/Pedestrians";
 import { riderLook } from "../people/models";
 import { saveBodywork } from "../progress/bodywork";
+import { FLEET } from "../traffic/fleet";
 import type { Actor, Crash } from "../traffic/Traffic";
-import { SPECS } from "../vehicle/config";
 import { headingOf } from "../vehicle/ChaseCamera";
 import { bruise, shatters, touchPoint, type BodySize, type Dent } from "../vehicle/Damage";
 import { LOOSE, LOOSE_KINDS } from "../world/looseKinds";
@@ -120,11 +120,11 @@ export class Aftermath {
     // Gesekan pelan ke tembok tidak berbekas; motor yang ringan tetap terasa walau mobilnya hampir tidak tertahan.
     if (!actor && impact < 0.75) return;
     if (player.driving) camera.jolt(impact);
-    const theirs = actor ? Math.min(11, (impact * car.spec.mass) / SPECS[actor.kind].mass) : 0;
+    const theirs = actor ? Math.min(11, (impact * car.spec.mass) / FLEET[actor.kind].mass) : 0;
     const mine = Math.max(impact, theirs * 0.42);
     const glass: Blow["glass"] = [];
     if (actor) {
-      const { size: s } = SPECS[actor.kind];
+      const { size: s } = FLEET[actor.kind];
       const [asin, acos] = [Math.sin(actor.yaw), Math.cos(actor.yaw)];
       const [ax, az] = [at.x - actor.current.x, at.z - actor.current.z];
       const fresh = bruise(s, actor.dent, acos * ax - asin * az, at.y - actor.current.y, asin * ax + acos * az, asin * nz - acos * nx, -asin * nx - acos * nz, theirs);
@@ -175,7 +175,7 @@ export class Aftermath {
     for (const list of [traffic?.movers ?? [], traffic?.parked ?? []]) {
       for (const a of list) {
         if (a.state !== "loose") continue;
-        const { size } = SPECS[a.kind];
+        const { size } = FLEET[a.kind];
         const [dx, dz] = [at.x - a.current.x, at.z - a.current.z];
         const across = Math.cos(a.yaw) * dx - Math.sin(a.yaw) * dz;
         const along = Math.sin(a.yaw) * dx + Math.cos(a.yaw) * dz - size.z;
@@ -205,7 +205,7 @@ export class Aftermath {
   }
 
   private door(actor: Actor): { x: number; z: number } {
-    const { size, bike } = SPECS[actor.kind];
+    const { size, bike } = FLEET[actor.kind];
     const { yaw, current: c } = actor;
     // Motor dinaiki dari kiri, mobil dari kanan.
     const side = (size.w / 2 + 0.62) * (bike ? 1 : -1);
@@ -217,7 +217,7 @@ export class Aftermath {
     // Saat terlalu banyak orang di jalan, pengendaranya tetap di motor; kalau tidak, ia hilang.
     if (this.crews.length >= CREWS || this.crews.some((c) => c.actor === actor)) return;
     actor.rider = 0;
-    const { size } = SPECS[actor.kind];
+    const { size } = FLEET[actor.kind];
     const { current: c, yaw } = actor;
     const nose = size.l * 0.35;
     const errand: Errand = { ...this.door(actor), done: false, lost: false, look: { x: c.x + Math.sin(yaw) * nose, z: c.z + Math.cos(yaw) * nose } };
@@ -226,7 +226,7 @@ export class Aftermath {
       actor.rider = rider;
       return;
     }
-    if (SPECS[actor.kind].bike) citizen.helmet = actor.seed;
+    if (FLEET[actor.kind].posture?.helmet) citizen.helmet = actor.seed;
     actor.vacant = true;
     this.crews.push({ actor, citizen, errand, rider });
   }
