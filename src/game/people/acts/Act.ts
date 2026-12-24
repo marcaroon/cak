@@ -4,7 +4,7 @@ import type { PersonRig } from "../PersonRig";
 
 /** Tombol yang berlaku selama kegiatan, dan yang terjadi bila ditekan. */
 export interface Offer {
-  key: "E" | "F" | "Q" | "Spasi";
+  key: "E" | "F" | "Q" | "P" | "Spasi";
   text: string;
   run(): void;
 }

@@ -18,7 +18,8 @@ import { GhostPlayer, GhostRecorder } from "../modes/ghost";
 import { LocalRecordStore, recordKey, type RecordStore, type TrialRecord } from "../modes/records";
 import { RouteTracker, type RouteProgress } from "../modes/RouteTracker";
 import { TimeTrial, type TrialEvent } from "../modes/TimeTrial";
-import { pickLine, PLACES } from "../people/dialog";
+import { pickLine, PLACES, type Line } from "../people/dialog";
+import { Acts } from "../people/acts/Acts";
 import { FootCamera } from "../people/FootCamera";
 import { OnFoot, REACH } from "../people/OnFoot";
 import { Pedestrians, TALK_RANGE, type CarThreat, type Citizen } from "../people/Pedestrians";
@@ -110,6 +111,8 @@ export class GameSession {
   readonly footCamera: FootCamera;
   readonly player: OnFoot;
   readonly people: Pedestrians;
+  /** Duduk, jajan, bersandar, ponsel, menumpang, dan basket. */
+  readonly acts: Acts;
   /** Akibat benturan: orang jatuh, sopir turun, penyok, dan umpatan. */
   readonly aftermath: Aftermath;
   readonly viewer: Viewer = { x: 0, y: 0, z: 0, yaw: 0, view: 0 };
@@ -157,6 +160,8 @@ export class GameSession {
   private doorWasOpen = false;
   private talks = 0;
   private speaker: Citizen | null = null;
+  private onReply: ((index: number) => void) | null = null;
+  private glide: boolean | null = null;
   private speechId = 0;
   private speechLeft = 0;
   /** Potongan keterangan yang menunggu giliran. */
@@ -205,6 +210,7 @@ export class GameSession {
     this.player = new OnFoot(rapier, world, this.car);
     this.people = new Pedestrians(rapier, world, this.graph, (x, z) => options.streamer.solid(x, z), options.random);
     this.people.sights = [...Object.values(map.manifest.landmarks), ...Object.values(map.manifest.facades)].map(([x, z]) => ({ x, z }));
+    this.acts = new Acts(this, options);
     this.aftermath = new Aftermath(this);
     this.route = map.routes[0];
     this.tracker = new RouteTracker(this.route);
@@ -242,6 +248,7 @@ export class GameSession {
   dispose(): void {
     this.detach();
     this.audio.dispose();
+    this.acts.dispose();
     this.player.dispose();
     this.traffic?.dispose();
     this.garage.dispose();
@@ -298,7 +305,7 @@ export class GameSession {
     const rush = (hour >= 6 && hour < 8.5) || (hour >= 16 && hour < 19);
     if (this.traffic) this.traffic.target = Math.round(this.density * (late ? 0.4 : rush ? 1.12 : 0.92) * (1 - sky.rain * 0.18));
     const citizens = this.citizens * (late ? 0.4 : 1);
-    this.people.posts = this.options.streamer.postsNear(this.viewer.x, this.viewer.z, 64, { trade: Math.round(this.keepers * (late ? 0.5 : 1)), idle: Math.round(citizens * 0.4) }, sky.rain > 0.25);
+    this.people.posts = this.options.streamer.postsNear(this.viewer.x, this.viewer.z, 64, { trade: Math.round(this.keepers * (late ? 0.5 : 1)), idle: Math.round(citizens * 0.4) }, sky.rain > 0.25).filter((p) => !this.acts.occupies(p.x, p.z));
     // Yang duduk dan menunggu termasuk jatah warga, jadi beban gambarnya tetap.
     this.people.target = Math.max(0, Math.round(citizens * (1 - Math.min(0.7, sky.rain * 1.1))) - this.people.posts.filter((p) => p.idle).length);
   }
@@ -316,6 +323,7 @@ export class GameSession {
     this.jobs?.stopWork();
     this.dropGuest();
     this.garage.reset();
+    this.acts.reset();
     this.player.reset();
     this.player.choose(this.car);
     this.placeAtStart();
@@ -348,6 +356,7 @@ export class GameSession {
 
   private teleport(p: RoadPose): void {
     this.car.place(p.x, p.z, p.dx, p.dz);
+    this.acts.reset();
     this.player.reset();
     this.input.uncapture();
     this.shot.time = CAMERA_BLEND;
@@ -464,6 +473,7 @@ export class GameSession {
       return;
     }
     if (!this.player.walking) return;
+    if (this.player.mode === "foot" && this.acts.court?.holding) return;
     if (this.player.mode === "foot") {
       const next = this.within();
       if (next) this.choose(next);
@@ -657,26 +667,58 @@ export class GameSession {
     return { task: `${verb} ${shortName(target.name)}`, toNext: jobs.remaining, left: carrying ? jobs.left : null };
   }
 
-  /** Tombol E: menyapa warga atau membaca keterangan gedung. */
-  private interact(): void {
-    if (this.player.mode !== "foot" || this.speaker) return;
-    const { x, z, yaw } = this.player.walker.current;
-    const citizen = this.people.nearby(x, z, yaw);
-    if (citizen?.state === "rant") {
-      this.say(this.people.calm(citizen, 4), 4);
-      return;
-    }
-    if (citizen) {
-      this.people.greet(citizen, { x, z }, REPLY_SECONDS);
-      this.say(pickLine(this.talks++, useGame.getState().hud.street), REPLY_SECONDS, citizen);
-      this.greeting = Math.atan2(citizen.x - x, citizen.z - z);
-      return;
-    }
-    const place = this.placeNearby(x, z);
-    if (!place) return;
+  /** Seseorang sedang diajak bicara. */
+  get talking(): boolean {
+    return this.speaker !== null;
+  }
+
+  /** Ada kendaraan yang bisa dinaiki dari sini. */
+  get canDrive(): boolean {
+    return this.within() !== null;
+  }
+
+  apologize(citizen: Citizen): void {
+    this.say(this.people.calm(citizen, 4), 4);
+  }
+
+  greetCitizen(citizen: Citizen): void {
+    const { x, z } = this.player.walker.current;
+    this.people.greet(citizen, { x, z }, REPLY_SECONDS);
+    const line = pickLine(this.talks++, useGame.getState().hud.street);
+    this.say(line, REPLY_SECONDS, citizen, (i) => this.answer(citizen, line.replies[i]));
+    this.greeting = Math.atan2(citizen.x - x, citizen.z - z);
+  }
+
+  /** Warga menanggapi pilihan pemain. */
+  answer(citizen: Citizen, line: Line): void {
+    this.people.greet(citizen, this.player.walker.current, TALK_SECONDS);
+    this.say({ text: line.text, meaning: line.meaning }, TALK_SECONDS, citizen);
+  }
+
+  /** Gedung terkenal di dekat pemain yang keterangannya belum tampil. */
+  placeNear(): string | null {
+    const { x, z } = this.player.walker.current;
+    return this.speechLeft > 0 ? null : this.placeNearby(x, z);
+  }
+
+  titleOf(place: string): string {
+    return PLACES[place].title;
+  }
+
+  describe(place: string): void {
     const { title, text } = PLACES[place];
     this.say({ title, text: text[0] }, PLACE_SECONDS);
     this.pages = text.slice(1);
+  }
+
+  /** Pindah sudut pandang: meluncur dari sudut sekarang, atau langsung berganti. */
+  cutCamera(glide: boolean): void {
+    this.glide = glide;
+  }
+
+  openAlbum(): void {
+    this.pause();
+    useGame.setState({ album: true });
   }
 
   /** Tetap bicara dengan warga yang disapa, meski ada orang lain yang lebih dekat. */
@@ -686,17 +728,17 @@ export class GameSession {
       && Math.hypot(citizen.x - x, citizen.z - z) < TALK_RANGE + 0.6;
   }
 
-  private reply(index: 0 | 1): void {
-    const { speaker } = this;
+  private reply(index: number): void {
+    const { speaker, onReply } = this;
     const answer = useGame.getState().speech?.replies?.[index];
-    if (!answer || !speaker || !this.canTalkTo(speaker)) return;
-    this.people.greet(speaker, this.player.walker.current, TALK_SECONDS);
-    this.say({ text: answer.text, meaning: answer.meaning }, TALK_SECONDS, speaker);
+    if (answer && onReply && speaker && this.canTalkTo(speaker)) onReply(index);
+    else if (!speaker) this.acts.phone.pick(index);
   }
 
   /** Tampilkan ucapan. Mengembalikan nomornya, supaya pemanggil tahu apakah ucapannya masih tampil. */
-  say(speech: Omit<Speech, "id">, seconds: number, speaker: Citizen | null = null): number {
+  say(speech: Omit<Speech, "id">, seconds: number, speaker: Citizen | null = null, choose: ((index: number) => void) | null = null): number {
     this.speaker = speaker;
+    this.onReply = choose;
     this.pages = [];
     this.speechLeft = seconds;
     useGame.setState({ speech: { ...speech, id: ++this.speechId } });
@@ -741,14 +783,26 @@ export class GameSession {
         if (phase === "driving" || phase === "countdown" || phase === "finished") this.recover();
         break;
       case "enter":
-        if (phase === "driving" && !mapOpen) this.enterOrLeave();
+        if (phase === "driving" && !mapOpen && !this.acts.press("F")) this.enterOrLeave();
         break;
       case "interact":
-        if (phase === "driving" && !mapOpen) this.interact();
+        if (phase === "driving" && !mapOpen) this.acts.press("E");
+        break;
+      case "rude":
+        if (phase === "driving" && !mapOpen) this.acts.press("Q");
+        break;
+      case "phone":
+        if (phase === "driving" && !mapOpen) this.acts.togglePhone();
+        break;
+      case "crouch":
+        if (phase === "driving" && !mapOpen) this.acts.crouch();
         break;
       case "reply1":
       case "reply2":
-        if (phase === "driving" && !mapOpen) this.reply(action === "reply1" ? 0 : 1);
+      case "reply3":
+      case "reply4":
+      case "reply5":
+        if (phase === "driving" && !mapOpen) this.reply(Number(action.slice(5)) - 1);
         break;
       case "horn":
         if (phase === "driving" && !mapOpen) this.horn();
@@ -761,6 +815,7 @@ export class GameSession {
         break;
       case "pause":
         if (mapOpen) this.toggleMap(false);
+        else if (this.acts.phone.screen !== "off" && phase === "driving") this.acts.phone.show("off");
         else if (phase === "paused") this.resume();
         else this.pause();
     }
@@ -795,7 +850,7 @@ export class GameSession {
     this.input.releaseAll();
     this.input.uncapture();
     this.audio.hush();
-    useGame.setState({ phase: "paused", mapOpen: false });
+    useGame.setState({ phase: "paused", mapOpen: false, album: false });
   }
 
   resume(): void {
@@ -833,7 +888,7 @@ export class GameSession {
       this.aftermath.frame(dt);
     }
     const onFoot = !this.player.driving;
-    this.options.streamer.update({ x: this.viewer.x, z: this.viewer.z, vx: onFoot ? 0 : v.x, vz: onFoot ? 0 : v.z }, performance.now());
+    this.options.streamer.update({ x: this.viewer.x, z: this.viewer.z, ...(onFoot ? this.acts.drift : { vx: v.x, vz: v.z }) }, performance.now());
     if (!running) return;
     if (this.speaker && !this.canTalkTo(this.speaker)) this.hush();
     else if (this.speechLeft > 0 && (this.speechLeft -= delta) <= 0) this.turnPage();
@@ -859,8 +914,19 @@ export class GameSession {
       else this.camera.snap(this.pose, this.car.spec.camera);
     }
     if (want === "foot") {
-      this.footCamera.look(look.x, look.y);
-      this.footCamera.update(dt, camera, player.pose, player.stride);
+      const { acts, footCamera } = this;
+      if (this.glide !== null) {
+        // Naik dan turunnya ponsel lebih singkat daripada pindah dari mobil.
+        shot.position.copy(camera.position);
+        shot.quaternion.copy(camera.quaternion);
+        shot.fov = camera.fov;
+        shot.time = this.glide ? CAMERA_BLEND * 0.4 : CAMERA_BLEND;
+        this.glide = null;
+      }
+      footCamera.look(look.x, look.y);
+      footCamera.reach = acts.reach;
+      if (acts.phone.framing) acts.phone.aim(dt, camera, acts.sunk);
+      else footCamera.update(dt, camera, player.pose, player.stride, acts.sunk);
     } else this.camera.update(dt, camera, { pose: this.pose, speed: this.car.speed, vx, vz, steer: this.car.steer, scale: this.car.spec.camera });
     if (shot.time >= CAMERA_BLEND) return;
     shot.time += dt;
@@ -937,7 +1003,8 @@ export class GameSession {
     this.garage.beforeStep(FIXED_DT, this.viewer.x, this.viewer.z);
     if (this.traffic) this.traffic.step(FIXED_DT, this.focus());
     else this.signals.advance(FIXED_DT);
-    player.beforeStep(FIXED_DT, this.input.readWalk(this.walk), this.footCamera.yaw);
+    player.beforeStep(FIXED_DT, this.acts.steer(FIXED_DT, this.input.readWalk(this.walk)), this.footCamera.yaw);
+    this.acts.step(FIXED_DT);
     this.people.beforeStep(FIXED_DT, () => {
       const v = this.car.body.linvel();
       return [{ ...this.threat(this.car.current), vx: v.x, vz: v.z }, ...this.thrown()];
@@ -952,6 +1019,7 @@ export class GameSession {
     this.garage.afterStep();
     this.traffic?.afterStep(FIXED_DT);
     player.afterStep();
+    this.acts.afterStep();
     if (player.walking && player.walker.grounded) this.stepped += player.stride * FIXED_DT;
     this.aftermath.step(FIXED_DT);
     this.impact = Math.max(this.impact, this.car.impact);
@@ -1142,26 +1210,21 @@ export class GameSession {
       },
       job: this.jobHud(),
       onFoot: !player.driving,
-      prompts: this.currentPrompts(x, z),
+      prompts: this.currentPrompts(),
       alert: this.currentAlert(x, z),
     });
   }
 
-  private currentPrompts(x: number, z: number): Prompt[] {
+  private currentPrompts(): Prompt[] {
     const { player } = this;
     const previous = useGame.getState().prompts;
-    if (player.mode !== "foot") return previous.length ? [] : previous;
-    const next: Prompt[] = [];
-    const citizen = this.speaker ? null : this.people.nearby(x, z, player.walker.current.yaw);
-    if (citizen) next.push({ key: "E", text: citizen.state === "rant" ? "Minta maaf" : "Sapa" });
-    else {
-      const place = this.speechLeft > 0 ? null : this.placeNearby(x, z);
-      if (place) next.push({ key: "E", text: `Tentang ${PLACES[place].title}` });
-    }
-    const ride = this.within();
+    this.acts.publish();
+    const next: Prompt[] = this.acts.prompts();
+    if (!next.length && player.mode !== "foot") return previous.length ? [] : previous;
+    const ride = this.acts.phone.framing || this.acts.court?.holding || next.some((p) => p.key === "F") ? null : this.within();
     if (ride) next.push({ key: "F", text: "sim" in ride ? `Naik ${ride === this.garage.own ? "mobil" : ride.sim.spec.label}` : `Pinjam ${SPECS[ride.kind].label}` });
     // Objek lama dipakai lagi bila isinya sama agar React tidak menggambar ulang.
-    return next.length === previous.length && next.every((p, i) => p.text === previous[i].text) ? previous : next;
+    return next.length === previous.length && next.every((p, i) => p.key === previous[i].key && p.text === previous[i].text) ? previous : next;
   }
 
   private currentAlert(x: number, z: number): string | null {

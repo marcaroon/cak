@@ -28,6 +28,8 @@ export class PlayerView {
   private worn: THREE.Object3D | null = null;
   private above = 0;
   private readonly footed: Footed;
+  /** Benda di tangan pemain, dipasang sesudah rangkanya digerakkan. */
+  hands: ((rig: PersonRig, dt: number) => void) | null = null;
   private readonly eyes = { x: 0, y: 0, z: 0 };
 
   constructor(model: PersonModel, session: GameSession) {
@@ -57,6 +59,13 @@ export class PlayerView {
       session.greeting = null;
       rig.play("wave", 2.2);
     }
+    const { acts } = session;
+    if (acts.gesture) {
+      rig.play(acts.gesture.name, acts.gesture.seconds);
+      acts.gesture = null;
+    }
+    acts.motions = rig.model.motions;
+    rig.script = acts.act?.script ?? null;
     if (player.reaches !== this.reaches) {
       this.reaches = player.reaches;
       rig.play("door", 0.75);
@@ -74,11 +83,14 @@ export class PlayerView {
     rig.airborne = player.mode === "foot" && player.walker.airborne;
     this.footed.turn = player.walker.turn;
     this.above = pose.y + 0.6;
-    rig.gaze = player.mode === "foot" ? this.sight(session) : null;
+    rig.gaze = player.mode === "foot" || acting ? this.sight(session) : null;
     // Selama turun, naik, dan duduk, badan dipandu klip dan kursi.
     rig.move(dt, player.stride, pose, player.walking && !vault ? this.footed : null);
     if (vault) vaultPose(rig, vault, Math.min(1, Math.max(0, (vault.time - (1 - session.alpha) * FIXED_DT) / vault.seconds)));
     if (acting) {
+      rig.root.updateMatrixWorld(true);
+      acts.act?.pose(rig, dt);
+      this.hands?.(rig, dt);
       this.wear(null);
       return;
     }
@@ -95,6 +107,7 @@ export class PlayerView {
     }
     rig.root.updateMatrixWorld(true);
     if (seated > 0.02) this.hold(car, seated);
+    if (player.walking) this.hands?.(rig, dt);
     this.wear(seated > 0.6 ? car.helmet : null);
   }
 
@@ -102,6 +115,7 @@ export class PlayerView {
   private sight(session: GameSession): { x: number; y: number; z: number } | null {
     const { pose, stride } = session.player;
     const { eyes } = this;
+    if (session.acts.phone.screen === "selfie") return session.acts.phone.lens;
     const near = session.people.companion(pose.x, pose.z, pose.yaw);
     if (near) return Object.assign(eyes, { x: near.x, y: near.y + 1.58, z: near.z });
     if (stride > 0.3) return null;

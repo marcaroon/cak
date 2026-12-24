@@ -280,10 +280,10 @@ export class PersonRig {
   }
 
   /** Tekuk jari kanan: mengepal, atau menyisakan telunjuk untuk menunjuk. */
-  clench(shape: "fist" | "point", amount: number): void {
+  clench(shape: "fist" | "point" | "peace", amount: number): void {
     if (amount <= 0) return;
     FINGERS.forEach((name, i) => {
-      if (shape === "point" && i < 3) return;
+      if ((shape === "point" && i < 3) || (shape === "peace" && i < 6)) return;
       this.bone(name).quaternion.multiply(this.nod.setFromAxisAngle(CURL, (i % 3 === 0 ? 1.25 : 1.45) * amount));
     });
     this.bone("RHand").updateMatrixWorld(true);

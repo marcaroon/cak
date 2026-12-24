@@ -1,0 +1,153 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import RAPIER from "@dimforge/rapier3d-compat";
+import { beforeAll, describe, expect, it } from "vitest";
+import { GROUND_GROUPS, WALL_GROUPS } from "@/game/core/collisionGroups";
+import { COURTS, Court, loft } from "@/game/people/acts/Court";
+import { findWall } from "@/game/people/acts/Lean";
+import { MENU, offerLine } from "@/game/people/acts/snacks";
+import { snub } from "@/game/people/acts/attitude";
+import { SPOT, SPOT_FIELDS } from "@/game/people/acts/spots";
+import { buildChunkGeometry } from "@/game/world/chunkGeometry";
+import { chunk, graphFile, manifest, version } from "./realMap";
+import { RoadGraph } from "@/game/geo/roadGraph";
+import { Signals } from "@/game/traffic/Signals";
+import { Traffic } from "@/game/traffic/Traffic";
+import { SERVICES } from "@/game/people/acts/Ride";
+import { SPECS } from "@/game/vehicle/config";
+
+beforeAll(() => RAPIER.init());
+
+const DT = 1 / 60;
+function yard(): RAPIER.World {
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.timestep = DT;
+  world.createCollider(RAPIER.ColliderDesc.cuboid(60, 1, 60).setTranslation(0, -1, 0).setCollisionGroups(GROUND_GROUPS));
+  return world;
+}
+
+describe("tempat duduk dan lapak dari peta", () => {
+  it("tiap kursi berada tepat di atas dudukan yang digambar", () => {
+    let seats = 0;
+    const menus = new Set<number>();
+    for (const id of manifest.chunks.filter((_, i) => i % 5 === 0)) {
+      const g = buildChunkGeometry(chunk(id), manifest.waterLevel);
+      const points = [...Object.values(g) as unknown[]].flatMap((v) => (v && typeof v === "object" && "positions" in v ? [(v as { positions: Float32Array }).positions] : []));
+      expect(points.length).toBeGreaterThan(0);
+      for (let i = 0; i < g.spots.length; i += SPOT_FIELDS) {
+        const [kind, x, z, , a] = g.spots.subarray(i, i + SPOT_FIELDS);
+        if (kind === SPOT.stall) {
+          menus.add(a);
+          expect(MENU[a], `papan ${a}`).toBeDefined();
+          expect(offerLine(a, 0)?.replies).toHaveLength(2);
+        }
+        if (kind !== SPOT.seat) continue;
+        seats++;
+        let least = Infinity;
+        for (const p of points) for (let k = 0; k < p.length; k += 3) if (Math.hypot(p[k] - x, p[k + 2] - z) < 0.75) least = Math.min(least, Math.abs(p[k + 1] - 0.12 - a));
+        expect(least, `kursi di ${id}`).toBeLessThan(0.05);
+      }
+    }
+    expect(seats).toBeGreaterThan(20);
+    expect(menus.size).toBeGreaterThan(3);
+    expect(existsSync(join("public", "maps", "surabaya-pusat", version)) && readdirSync("src/game/people/acts").length).toBeGreaterThan(5);
+  });
+});
+
+describe("bersandar", () => {
+  const wall = (world: RAPIER.World, w: number, h: number) => {
+    world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, 0.1).setTranslation(0, h / 2, 1).setCollisionGroups(WALL_GROUPS));
+    world.step();
+  };
+  const at = { x: 0, y: 0, z: 0.3, yaw: 0 };
+  it("memilih tembok datar dan menghadap keluar", () => {
+    const world = yard();
+    wall(world, 4, 3);
+    const found = findWall(RAPIER, world, at)!;
+    expect(found.z).toBeCloseTo(0.9, 2);
+    expect(Math.cos(found.yaw)).toBeCloseTo(-1, 3);
+  });
+  it.each([["tiang", 0.3, 3], ["pagar rendah", 4, 1]])("menolak %s", (_, w, h) => {
+    const world = yard();
+    wall(world, w, h);
+    expect(findWall(RAPIER, world, at)).toBeNull();
+  });
+});
+
+describe("basket", () => {
+  const play = (hold: number, random: () => number) => {
+    const world = yard();
+    const court = new Court(RAPIER, world, { x: 0, z: 0, yaw: 0, length: 28, width: 15 }, 0, random, () => {});
+    const pose = { x: 0.6, y: 0, z: 7, yaw: 0 };
+    court.grab();
+    for (let i = 0; i < 260; i++) {
+      court.steer(DT, { x: 0, y: 0, run: false, jump: i * DT < hold }, pose, 0, 0, () => {});
+      world.step();
+      court.afterStep();
+    }
+    return court;
+  };
+  it("lemparan yang pas masuk ring, yang tergesa meleset", () => {
+    expect(play(0.5, () => 0.5).made).toBe(1);
+    const rushed = play(0.03, () => 0.98);
+    expect([rushed.tries, rushed.made]).toEqual([1, 0]);
+  });
+  it("lengkungnya melewati atas ring", () => {
+    const v = loft({ x: 0, y: 2, z: 0 }, { x: 0, y: 3.05, z: 6 });
+    expect(2 + (v.y * v.y) / (2 * 9.81)).toBeGreaterThan(3.7);
+  });
+  it("lapangannya berasal dari peta dan berukuran wajar", () => {
+    expect(COURTS).toHaveLength(5);
+    for (const c of COURTS) expect(c.length / c.width).toBeGreaterThan(1.5);
+  });
+});
+
+describe("sikap", () => {
+  it("ketus selalu bisa dimintai maaf dan tidak menyebut pagi di malam hari", () => {
+    for (let i = 0; i < 12; i++) {
+      const line = snub(i, 20, false);
+      expect(line.text).not.toMatch(/isuk/i);
+      expect(line.replies).toHaveLength(2);
+      expect(line.replies.every((r) => r.meaning)).toBe(true);
+    }
+  });
+});
+
+describe("angkot", () => {
+  it("datang dipanggil, menepi di dekat penumpang, lalu jalan lagi", () => {
+    const world = yard();
+    const graph = new RoadGraph(graphFile);
+    const traffic = new Traffic({ rapier: RAPIER, world, graph, file: graphFile, signals: new Signals(graphFile.signals), boundary: manifest.boundary, ready: () => true, random: (() => { let n = 7; return () => (n = (n * 16807) % 2147483647) / 2147483647; })() });
+    const { x, z } = manifest.spawn;
+    const pose = graph.poseOnRoad(x, z, manifest.spawn)!;
+    const width = graph.nearest(pose.x, pose.z, 30)!.edge.width;
+    // Penumpang di trotoar kiri.
+    const at = { x: pose.x + pose.dz * width * 0.5, z: pose.z - pose.dx * width * 0.5 };
+    const focus = { x: at.x, z: at.z, viewX: pose.dx, viewZ: pose.dz, cars: [], foot: at };
+    traffic.target = 30;
+    traffic.fill(focus);
+    const run = (seconds: number, until: () => boolean) => {
+      for (let i = 0; i < seconds * 60; i++) {
+        traffic.step(DT, focus);
+        world.step();
+        traffic.afterStep(DT);
+        if (until()) return true;
+      }
+      return false;
+    };
+    let next = null as ReturnType<Traffic["coming"]>;
+    let wait = 0;
+    expect(run(70, () => {
+      if (wait-- <= 0) wait = traffic.bring("angkot", at.x, at.z) ? 900 : 60;
+      return !!(next = traffic.coming(at.x, at.z, ["angkot"]));
+    })).toBe(true);
+    const angkot = next!;
+    traffic.call(angkot, at.x, at.z);
+    expect(run(40, () => angkot.speed < 0.1 && angkot.hail!.missed === false && Math.hypot(angkot.current.x - at.x, angkot.current.z - at.z) < 7)).toBe(true);
+    const from = { ...angkot.current };
+    traffic.resume(angkot, true);
+    expect(run(40, () => Math.hypot(angkot.current.x - from.x, angkot.current.z - from.z) > 20)).toBe(true);
+    expect(SERVICES.angkot.fare).toBeGreaterThan(0);
+    expect(SPECS.angkot).toBeDefined();
+  });
+});
