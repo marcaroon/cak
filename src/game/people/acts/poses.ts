@@ -62,7 +62,7 @@ export function vaultPose(rig: PersonRig, v: Vault, u: number): void {
   for (const [side, lead] of [["L", true], ["R", false]] as const) {
     const at = vaultFoot(v, u, lead, side === "L" ? 0.1 : -0.1);
     // Mata kaki berada di atas dan sedikit di belakang bola kaki.
-    goal.set(at.x - Math.sin(v.yaw) * 0.1, at.y + 0.09, at.z - Math.cos(v.yaw) * 0.1);
+    goal.set(at.x - Math.sin(v.yaw) * 0.16, at.y + 0.09, at.z - Math.cos(v.yaw) * 0.16);
     foot(rig, side, goal, into, [0.5, 0.7, 1]);
     toes(rig, side, [0, -0.25, 1], into);
   }

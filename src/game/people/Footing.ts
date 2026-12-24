@@ -64,6 +64,8 @@ const STRAY = 0.15;
 const TWIST = 0.6;
 /** Kaki yang terkunci ditarik bila klip sudah sejauh ini darinya. */
 const SLACK = 0.3;
+/** Saat berlari, kaki yang tertinggal diangkat dan baru menapak lagi setelah sedekat ini dengan klipnya. */
+const REJOIN = { speed: 2.4, near: 0.07, most: 0.2 };
 const CLIMB = 0.32;
 const HEEL = 0.95;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -200,7 +202,8 @@ export class Footing {
     this.feet.forEach((f, k) => {
       const touch = touches(tables[k], s.phase);
       const raise = f.ball.y - s.y;
-      if (f.state === "held" && touch) {
+      const lost = s.speed > REJOIN.speed && Math.hypot(f.x - f.ball.x, f.z - f.ball.z) > SLACK;
+      if (f.state === "held" && touch && !lost) {
         const dx = f.x - f.ball.x;
         const dz = f.z - f.ball.z;
         const far = Math.hypot(dx, dz);
@@ -210,7 +213,8 @@ export class Footing {
         }
         const twist = wrap(f.heading - s.yaw);
         if (Math.abs(twist) > 0.8) f.heading = s.yaw + Math.sign(twist) * 0.8;
-        f.lift += (raise - f.lift) * ease(dt, 20);
+        // Klip berhenti mendadak menekan telapaknya sedikit di bawah lantai.
+        f.lift += (Math.max(-0.004, raise) - f.lift) * ease(dt, 20);
       } else {
         if (f.state !== "free") {
           f.from.x = f.x - f.ball.x;
@@ -232,10 +236,10 @@ export class Footing {
         f.time += dt;
         // Langkah pertama masih bercampur pose berdiri dan bisa menyeret ujung kaki.
         // Makin laju badannya, makin cepat ujungnya lepas dari tanah.
-        f.lift = Math.max(Math.min(0.026, f.time * (0.5 + s.speed * 0.4)), raise + f.from.lift);
+        f.lift = Math.max(Math.min(0.026, f.time * (0.5 + s.speed * 0.7)), raise + f.from.lift);
         const floor = this.floorAt(f, s, 0.05 + s.speed * 0.09);
         f.floor += (floor - f.floor) * ease(dt, floor > f.floor ? 32 : 12);
-        if (touch) this.hold(f, s);
+        if (touch && (s.speed < REJOIN.speed || f.time > REJOIN.most || Math.hypot(f.from.x, f.from.z) < REJOIN.near)) this.hold(f, s);
       }
       f.tilt *= Math.exp(-12 * dt);
     });
