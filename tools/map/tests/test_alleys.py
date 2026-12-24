@@ -14,7 +14,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
-CFG = {"sidewalk": {}, "sidewalkByName": {}}
+CFG = {"sidewalk": {}}
 
 
 def road(way, name, cls, width, pts, nodes):
@@ -30,7 +30,7 @@ def village():
     built = [Building(f"w{i}", orient(p, -1.0), 4.0, 0.0, "levels", 1, HOUSE, 0.4, "", [], None) for i, p in enumerate((box(2.2, 20, 11, 28), box(-10, 60, -1.9, 69)))]
     asphalt, paving = street.line().buffer(4.5, cap_style="flat"), alley.line().buffer(1.2, cap_style="flat").difference(street.line().buffer(4.5))
     none = Polygon()
-    surf = Surfaces(asphalt, paving, none, area.difference(unary_union([asphalt, paving])), none, none, none, none, none)
+    surf = Surfaces(asphalt, paving, none, area.difference(unary_union([asphalt, paving])), none, none, none, none, none, [], [])
     whole = surf.ground.area
     data = OsmData("", {}, {}, {}, {}, None)
     old = list(built)

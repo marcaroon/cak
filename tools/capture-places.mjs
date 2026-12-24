@@ -1,88 +1,73 @@
 /**
- * Foto tempat khas dan garis langit dari permainan yang sudah dibangun.
+ * Foto banyak tempat sekaligus dari game, untuk membandingkan sebelum dan sesudah.
+ * Server dinyalakan sendiri lalu dimatikan lagi, jadi aman dijalankan lewat antrean:
  *
- *   npm run build
- *   node tools/capture-places.mjs folder [nama,nama] [noon|evening|night] [medium|high]
+ *   node tools/giliran.mjs node tools/capture-places.mjs tempat.json folder-hasil [--port 3117] [--only nama,nama] [--dev]
  *
- * Menyalakan servernya sendiri di E2E_PORT (bawaan 3112), memotret, lalu mematikannya.
+ * Isi tempat.json: [{ "name", "from": [x, y, z], "to": [x, y, z], "time"?, "weather"?, "wait"?, "car"?: [x, z, dx, dz], "run"? }]
+ * Tanpa --dev dipakai production build yang sudah ada (`npm run build`).
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
-import path from "node:path";
+import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
-const [folder = "foto", only, time = "noon", quality = "medium"] = process.argv.slice(2);
-const port = process.env.E2E_PORT ?? "3112";
-const root = "public/maps/surabaya-pusat";
-const { version } = JSON.parse(readFileSync(`${root}/latest.json`, "utf8"));
-const { icons } = JSON.parse(readFileSync(`${root}/${version}/manifest.json`, "utf8"));
-const config = JSON.parse(readFileSync("tools/map/config.json", "utf8"));
-/** Titik di depan gedung: u ke kanan, v ke arah muka, dalam meter. */
-const front = (key, u, v, y) => {
-  const a = ((config.icons[key].angle ?? 0) * Math.PI) / 180;
-  return [icons[key][0] + u * Math.cos(a) + v * Math.sin(a), y, icons[key][1] - u * Math.sin(a) + v * Math.cos(a)];
-};
-const VIEWS = {
-  grahadi: { from: front("grahadi", -8, 74, 3), to: front("grahadi", 6, 0, 5) },
-  balai_kota: { from: front("balai_kota", -18, 88, 4), to: front("balai_kota", 2, 0, 7) },
-  balai_pemuda: { from: [866, 4, 906], to: [896, 8, 879] },
-  bambu_runcing: { from: front("bambu_runcing", 10, 27, 2.2), to: front("bambu_runcing", 0, 0, 8) },
-  pasar_genteng: { from: [336, 4, 288], to: [392, 8, 300] },
-  pasar_genteng_muka: { from: [446, 5, 329], to: [396, 8, 303] },
-  tunjungan_plaza: { from: [430, 4, 560], to: [230, 62, 640] },
-  basuki_rahmat: { from: [452, 3, 850], to: [380, 24, 760] },
-  langit_tunjungan: { from: [16.6, 2.2, 47.5], to: [60, 22, 260] },
-  langit_yos_sudarso: { from: [960, 6, 700], to: [300, 70, 640] },
-  langit_selatan: { from: [790, 3, 1210], to: [420, 60, 780] },
-  dari_atas: { from: [980, 140, 1050], to: [330, 40, 650] },
-  bg_junction: { from: [-300, 6, 34], to: [-372, 27, -40] },
-  jw_marriott: { from: [-176, 6, 352], to: [-256, 48, 412] },
-  masjid_peneleh: { from: [178, 17, -338], to: [150, 6, -311] },
-  ...JSON.parse(process.env.VIEWS ?? "{}"),
-};
-const wanted = only && only !== "semua" ? only.split(",") : Object.keys(VIEWS);
+const args = process.argv.slice(2);
+const option = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback);
+const [list, folder] = args;
+const port = option("port", process.env.E2E_PORT ?? "3117");
+const only = option("only", "").split(",").filter(Boolean);
+const quality = option("quality", "high");
+const [width, height] = option("size", "1600x900").split("x").map(Number);
+const places = JSON.parse(readFileSync(list, "utf8")).filter((p) => !only.length || only.some((o) => p.name.includes(o)));
 mkdirSync(folder, { recursive: true });
 
-const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", port], { stdio: "ignore" });
-let code = 0;
-try {
-  for (let i = 0; ; i++) {
-    if (await fetch(`http://localhost:${port}`).then((r) => r.ok, () => false)) break;
-    if (i > 60) throw new Error("server tidak menyala");
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  page.on("pageerror", (e) => console.log("GALAT", String(e)));
-  page.on("console", (m) => m.type() === "error" && console.log("GALAT", m.text()));
-  await page.addInitScript((state) => localStorage.setItem("surabaya-drive:settings", JSON.stringify({ state, version: 1 })), { quality, muted: true, time, weather: "clear" });
-  await page.goto(`http://localhost:${port}/play?uji`);
-  await page.waitForSelector('[data-phase="driving"]', { timeout: 60_000 });
-  for (const name of wanted) {
-    const { from, to } = VIEWS[name];
-    const drawn = await page.evaluate(async ({ from, to }) => {
-      const { session, streamer, photo, gl } = window.__surabaya;
-      document.querySelectorAll('[data-testid="hud"], main > a, nextjs-portal').forEach((e) => (e.style.display = "none"));
-      session.car.place(from[0], from[2], 0, 1);
-      photo.from = from;
-      photo.to = to;
-      const limit = performance.now() + 15_000;
-      let same = 0;
-      for (let last = -1; same < 6 && performance.now() < limit; ) {
-        await new Promise((r) => setTimeout(r, 300));
-        same = streamer.version === last ? same + 1 : 0;
-        last = streamer.version;
-      }
-      return { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
-    }, { from, to });
-    await page.screenshot({ path: path.join(folder, `${name}-${time}.png`) });
-    console.log(name, JSON.stringify(drawn));
-  }
-  await (await browser.newBrowserCDPSession()).send("Browser.close").catch(() => {});
-} catch (error) {
-  console.error(String(error));
-  code = 1;
-} finally {
-  server.kill();
+const server = spawn("npx", ["next", args.includes("--dev") ? "dev" : "start", "-p", port], { shell: true, stdio: "ignore" });
+const stop = () => {
+  // Di Windows, mematikan shell saja meninggalkan servernya.
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(server.pid), "/t", "/f"], { stdio: "ignore" });
+  else server.kill("SIGTERM");
+};
+process.on("exit", stop);
+const base = `http://localhost:${port}`;
+for (let i = 0; ; i++) {
+  if (await fetch(base).then((r) => r.ok, () => false)) break;
+  if (i > 90) throw new Error("Server tidak menyala");
+  await new Promise((r) => setTimeout(r, 1000));
 }
-process.reallyExit(code);
+
+const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
+const page = await browser.newPage({ viewport: { width, height } });
+const problems = new Set();
+page.on("pageerror", (e) => problems.add(String(e)));
+page.on("console", (m) => m.type() === "error" && problems.add(m.text()));
+await page.addInitScript((q) => localStorage.setItem("surabaya-drive:settings", JSON.stringify({ state: { quality: q, muted: true, time: "noon", weather: "clear" }, version: 1 })), quality);
+await page.goto(`${base}/play?uji`);
+await page.waitForSelector('[data-phase="driving"]', { timeout: 120_000 });
+await page.waitForFunction(() => window.__surabaya.session.available.size >= 5 && window.__surabaya.session.people.list.length >= 3, null, { timeout: 90_000 }).catch(() => console.warn("Warga belum lengkap"));
+await page.addStyleTag({ content: '[data-testid="hud"], main > a, nextjs-portal { display: none !important }' });
+for (const p of places) {
+  await page.evaluate(async ({ from, to, car, time, weather, run }) => {
+    const { session, photo, streamer, useSettings } = window.__surabaya;
+    useSettings.getState().set({ time: time ?? "noon", weather: weather ?? "clear" });
+    const [x, z, dx, dz] = car ?? [from[0], from[2], 0, 1];
+    session.teleport({ x, z, dx, dz });
+    photo.from = from;
+    photo.to = to;
+    const limit = performance.now() + 20_000;
+    let calm = 0;
+    while (calm < 20 && performance.now() < limit) {
+      await new Promise((r) => requestAnimationFrame(r));
+      calm = streamer.stats.pending ? 0 : calm + 1;
+    }
+    if (run) await new Function("s", run)(window.__surabaya);
+  }, p);
+  await page.waitForTimeout(p.wait ?? 2500);
+  await page.screenshot({ path: join(folder, `${p.name}.jpg`), type: "jpeg", quality: 88 });
+  console.log(p.name);
+}
+if (problems.size) console.log("Masalah di konsol:", [...problems].slice(0, 10));
+// Tutup lewat protokol Chrome; `taskkill` bisa sangat lama di sebagian mesin Windows.
+await (await browser.newBrowserCDPSession()).send("Browser.close").catch(() => {});
+stop();
+process.reallyExit(0);

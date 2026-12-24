@@ -153,6 +153,13 @@ export interface Banner {
   /** Gambar di kedua ujung kain. */
   art?: "fish" | "duck" | "bowl" | "glass" | "flag";
 }
+/** Tulisan resmi di lapisan `notice`; urutannya sama dengan NOTICE di layers.ts. */
+export const OFFICIAL_SIGNS: Banner[] = [
+  { title: "POLISI", cloth: "#17418f", ink: "#ffffff", trim: "#ffffff" },
+  { title: "HALTE", cloth: "#e8e6dc", ink: "#175c44", trim: "#175c44" },
+  { title: "DILARANG INJAK RUMPUT", cloth: "#1c6e45", ink: "#ffffff", trim: "#ffffff" },
+  { title: "TAMAN KOTA", cloth: "#1c6e45", ink: "#ffffff", trim: "#e7c44a" },
+];
 /** Kain tenda kaki lima dan spanduk umum. Tidak ada merek atau nama usaha nyata. */
 export const BANNERS: Banner[] = [
   { title: "PECEL LELE", sub: "ayam · lele · tempe penyet", cloth: "#f3e9cf", ink: "#c3271b", trim: "#1f7a3f", art: "fish" },

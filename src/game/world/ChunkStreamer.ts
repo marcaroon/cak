@@ -13,6 +13,7 @@ import type { Post } from "../people/Pedestrians";
 import { roleAt } from "../people/workplaces";
 import type { MeshArrays } from "./meshBuilder";
 import { LooseProps, type Plot } from "./LooseProps";
+import { PARK_PLATE, PLATE } from "./layers";
 import { LOOSE } from "./looseKinds";
 import { meshAttributes } from "./meshAttributes";
 import type { PropGeometries } from "./propGeometry";
@@ -144,6 +145,21 @@ export class ChunkStreamer {
   /** Lampu jalan dan muka toko di semua chunk yang tampil. */
   *fixedLights(): Generator<FixedLights> {
     for (const { geometry } of this.live.values()) yield geometry;
+  }
+
+  /** Pohon dalam `reach` meter; jenisnya sesuai urutan di berkas chunk. */
+  treesNear(x: number, z: number, reach: number): { x: number; z: number; scale: number; type: number }[] {
+    const found: { x: number; z: number; scale: number; type: number }[] = [];
+    for (const { rect, geometry: { origin, trees } } of this.live.values()) {
+      if (chunkDistance(rect, x, z) > reach) continue;
+      trees.forEach((rows, type) => {
+        for (let i = 0; i < rows.length; i += 5) {
+          const at = { x: rows[i] + origin[0], z: rows[i + 2] + origin[1], scale: rows[i + 4], type };
+          if (Math.hypot(at.x - x, at.z - z) < reach) found.push(at);
+        }
+      });
+    }
+    return found;
   }
 
   /** Gerobak makanan terdekat dalam `range` meter. */
@@ -460,6 +476,7 @@ export class ChunkStreamer {
     for (const s of geometry.signs) {
       const rect = signs.rect(s.name);
       if (!rect) continue;
+      const { y: low, w, h } = s.park ? PARK_PLATE : PLATE;
       // Pelat menghadap pengemudi yang datang, yaitu berlawanan dengan arah jalan.
       for (const face of [-1, 1]) {
         const nx = Math.cos(s.heading) * face;
@@ -468,7 +485,7 @@ export class ChunkStreamer {
         const rz = -nx;
         const base = position.length / 3;
         for (const [k, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
-          position.push(s.x + nx * 0.055 + rx * 0.92 * k, 2.5 + y * 0.445, s.z + nz * 0.055 + rz * 0.92 * k);
+          position.push(s.x + nx * 0.055 + rx * (w / 2) * k, low + y * h, s.z + nz * 0.055 + rz * (w / 2) * k);
           normal.push(nx, 0, nz);
           uv.push(k < 0 ? rect[0] : rect[2], y ? rect[3] : rect[1]);
         }

@@ -11,6 +11,8 @@ export interface RoadEdge {
   oneway: boolean;
   lanes: number;
   width: number;
+  /** Lebar trotoar di tiap sisi, meter; 0 bila peta tidak mencatatnya. */
+  sidewalk: number;
   core: boolean;
   /** x0, z0, x1, z1, ... dalam meter. */
   points: Float32Array;
@@ -56,6 +58,7 @@ export class RoadGraph {
       oneway: e.o === 1,
       lanes: e.l,
       width: e.wd,
+      sidewalk: e.sw ?? 0,
       core: e.k === 1,
       points: Float32Array.from(e.p, (v) => v / 100),
     }));

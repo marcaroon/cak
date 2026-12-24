@@ -93,6 +93,7 @@ export class Daylight {
     u.uBounce.value.copy(look.keyColor).multiplyScalar(look.keyPower * Math.max(0, look.key.y) * 0.3);
     u.uNight.value = env.night;
     u.uWet.value = env.wet;
+    u.uPools.value = env.pools;
     u.uRain.value = env.sky.rain;
     // Sesudah pukul 22 makin banyak jendela yang padam.
     const late = env.hour < 5 ? 1 : THREE.MathUtils.smoothstep(env.hour, 21.5, 24);

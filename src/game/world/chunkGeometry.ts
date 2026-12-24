@@ -2,12 +2,13 @@ import { partition } from "./cells";
 import type { BuildingData, ChunkData, FlatMesh } from "../geo/mapTypes";
 import { addCompressor, addDish, addPipe, addRebar, addServiceDrops, addSideUnits, addUpperDepth, type Anchor, type Face } from "./facadeDetail";
 import { addFurniture, signUv } from "./furniture";
-import { AD_LAYERS, FACADE, KERB_Y, LIT, MARKING_Y, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
+import { AD_LAYERS, FACADE, HOUSE_BAY, KERB_Y, LAMP, LIT, MARKING_Y, PARK_PLATE, PLATE, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
 import { readSpots } from "../people/acts/spots";
 import { addHomeTop, addHomeWall, describeHome } from "./homes";
 import { MeshBuilder, WHITE, type MeshArrays, type Rgb } from "./meshBuilder";
 import { addPublicForm, publicLook } from "./publicForms";
 import { paintSkyline } from "./skyline";
+import { size } from "./streetSizes";
 import { addFences } from "./yardProps";
 
 export interface ColliderArrays {
@@ -30,9 +31,9 @@ export interface ChunkGeometry {
   water: { position: Float32Array; index: Uint32Array } | null;
   /** x, y, z, putaran, skala; satu set per jenis pohon. */
   trees: Float32Array[];
-  /** x, y, z, putaran, 1; indeks 0 lampu biasa, 1 lampu klasik Tunjungan. */
+  /** x, y, z, putaran, 1; satu set per jenis lampu, lihat LAMP di layers.ts. */
   lamps: Float32Array[];
-  signs: { x: number; z: number; heading: number; name: string }[];
+  signs: { x: number; z: number; heading: number; name: string; park: boolean }[];
   /** Muka toko yang buka malam: x, z, arah x, arah z, lebar, warna cahaya. */
   shops: Float32Array;
   /** Posisi gerobak makanan: x, z. */
@@ -77,6 +78,7 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
   const raised = new RaisedSink();
 
   addFlat(surfaces, data.asphalt, 0, SURFACE.asphalt, SURFACE_TILE.asphalt);
+  if (data.patches) addFlat(surfaces, data.patches, PATCH_Y, SURFACE.asphalt, SURFACE_TILE.asphalt, PATCH_TINT);
   addFlat(surfaces, data.markings, MARKING_Y, SURFACE.marking, SURFACE_TILE.marking);
   for (const [mesh, layer, tile] of [
     [data.paving, SURFACE.paving, SURFACE_TILE.paving],
@@ -89,6 +91,8 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     raised.addFlat(mesh);
   }
   addFlat(surfaces, data.tactile, RAISED_Y + 0.008, SURFACE.tactile, SURFACE_TILE.tactile);
+  for (const [x, z, angle] of data.lids ?? []) addLid(surfaces, x * CM, z * CM, angle);
+  addLitter(surfaces, data);
   for (const line of data.kerbs) addKerb(surfaces, metres(line));
   for (const line of data.ramps) addRamp(surfaces, raised, metres(line));
   for (const line of data.banks) addParapet(surfaces, walls, metres(line), waterLevel);
@@ -101,17 +105,17 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
   for (const b of data.buildings) addBuilding(buildings, walls, b, shops, occluders, anchors);
   buildings.seed = 0;
   for (const line of data.footbridges) addFootbridge(buildings, walls, metres(line));
-  for (const [x, z, heading] of data.signs) addSignPost(buildings, x * CM, z * CM, heading);
+  for (const [x, z, heading, , park] of data.signs) (park ? addParkBoard : addSignPost)(buildings, x * CM, z * CM, heading);
 
   const trees: number[][] = [[], [], []];
-  const lamps: number[][] = [[], []];
+  const lamps: number[][] = Object.values(LAMP).map(() => []);
   const poles: number[] = [];
   data.trees.forEach(([x, z, scale, type], i) => {
     trees[type].push(x * CM, RAISED_Y, z * CM, ((i * 2.399) % 6.283) + scale, scale);
     poles.push(x * CM, z * CM, 0.2 * scale, 4);
   });
-  for (const [x, z, angle, classic] of data.lamps) {
-    lamps[classic].push(x * CM, RAISED_Y, z * CM, angle, 1);
+  for (const [x, z, angle, type] of data.lamps) {
+    lamps[type].push(x * CM, RAISED_Y, z * CM, angle, 1);
     poles.push(x * CM, z * CM, 0.1, 5);
   }
   addServiceDrops(buildings, data, anchors);
@@ -132,7 +136,7 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     water: flatWater(data.water, waterLevel),
     trees: trees.map((t) => Float32Array.from(t)),
     lamps: lamps.map((l) => Float32Array.from(l)),
-    signs: data.signs.map(([x, z, heading, name]) => ({ x: x * CM, z: z * CM, heading, name })),
+    signs: data.signs.map(([x, z, heading, name, park]) => ({ x: x * CM, z: z * CM, heading, name, park: park === 1 })),
     shops: Float32Array.from(shops),
     vendors: Float32Array.from(vendors),
     posts: Float32Array.from(posts),
@@ -160,12 +164,71 @@ function metres(flat: number[]): Line {
   return out;
 }
 
-function addFlat(mesh: MeshBuilder, flat: FlatMesh, y: number, layer: number, tile: number): void {
+/** Galian yang ditambal: aspal yang lebih baru, jadi lebih gelap. */
+const PATCH_Y = 0.005;
+const PATCH_TINT: Rgb = [168, 168, 172];
+
+/** Daun kering, dan bunga tabebuya yang rontok. */
+const FALLEN: readonly Rgb[][] = [
+  [[196, 158, 72], [158, 116, 58], [128, 96, 52], [176, 168, 80], [214, 180, 92]],
+  [[250, 188, 206], [244, 160, 188], [255, 214, 224], [196, 158, 72]],
+  [[150, 128, 76]],
+];
+const LEAVES = [17, 22, 3];
+
+/** Daun yang jatuh di sekitar batang, dan yang terkumpul di tali air dekat kerb. */
+function addLitter(mesh: MeshBuilder, data: ChunkData): void {
+  const kerbs = data.kerbs.map(metres);
+  data.trees.forEach(([tx, tz, scale, type], n) => {
+    const [x, z] = [tx * CM, tz * CM];
+    const seed = ((tx * 0.137 + tz * 0.071) % 7) + n * 0.013;
+    // Kerb terdekat membatasi sebaran, supaya daun trotoar tidak melayang di atas aspal.
+    let [gap, qx, qz, ux, uz, room] = [Infinity, 0, 0, 1, 0, 0];
+    for (const line of kerbs) {
+      for (let i = 0; i + 1 < line.length; i++) {
+        const [[ax, az], [bx, bz]] = [line[i], line[i + 1]];
+        const [dx, dz] = [bx - ax, bz - az];
+        const long = Math.hypot(dx, dz);
+        if (long < 0.01) continue;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (long * long)));
+        const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+        if (d < gap) [gap, qx, qz, ux, uz, room] = [d, ax + dx * t, az + dz * t, dx / long, dz / long, Math.min(t, 1 - t) * long];
+      }
+    }
+    const spread = Math.min(3.3 * scale, gap - 0.3);
+    const leaf = (lx: number, y: number, lz: number, k: number) => {
+      const a = pick(seed, k + 40) * 6.283;
+      const size = (type === 1 ? 0.05 : 0.065) + pick(seed, k + 80) * 0.045;
+      const [cx, cz, sx, sz] = [Math.cos(a) * size, Math.sin(a) * size, -Math.sin(a) * size * 0.5, Math.cos(a) * size * 0.5];
+      mesh.quad([lx - cx, y, lz - cz], [lx + sx, y + 0.012, lz + sz], [lx + cx, y, lz + cz], [lx - sx, y + 0.004, lz - sz], [0, 1, 0], [0.4, 0.4, 0.44, 0.44], choose(FALLEN[type], seed, k + 120), SURFACE.concrete);
+    };
+    if (spread > 0.35) for (let k = 0; k < LEAVES[type]; k++) {
+      const [a, r] = [pick(seed, k) * 6.283, Math.sqrt(pick(seed, k + 20)) * spread];
+      leaf(x + Math.cos(a) * r, RAISED_Y + 0.009, z + Math.sin(a) * r, k);
+    }
+    if (gap < 2.4 && gap > 0.2 && type < 2) for (let k = 60; k < 69; k++) {
+      const along = (pick(seed, k) - 0.5) * 2 * Math.min(room, 3.4);
+      const out = 0.08 + pick(seed, k + 20) ** 2 * 0.55;
+      leaf(qx + ux * along + ((qx - x) / gap) * out, 0.013, qz + uz * along + ((qz - z) / gap) * out, k);
+    }
+  });
+}
+
+const LID = 0.36;
+
+/** Tutup bak kontrol di trotoar, sejajar dengan kerb. */
+function addLid(mesh: MeshBuilder, x: number, z: number, angle: number): void {
+  const [c, s] = [Math.cos(angle) * LID, Math.sin(angle) * LID];
+  const y = RAISED_Y + 0.006;
+  mesh.quad([x - c - s, y, z - s + c], [x + c - s, y, z + s + c], [x + c + s, y, z + s - c], [x - c + s, y, z - s - c], [0, 1, 0], [0.002, 0.002, 0.998, 0.998], WHITE, SURFACE.lid);
+}
+
+function addFlat(mesh: MeshBuilder, flat: FlatMesh, y: number, layer: number, tile: number, tint: Rgb = WHITE): void {
   const base = mesh.vertexCount;
   for (let i = 0; i < flat.v.length; i += 2) {
     const x = flat.v[i] * CM;
     const z = flat.v[i + 1] * CM;
-    mesh.vertex(x, y, z, 0, 1, 0, x / tile, z / tile, WHITE, layer);
+    mesh.vertex(x, y, z, 0, 1, 0, x / tile, z / tile, tint, layer);
   }
   for (let i = 0; i < flat.i.length; i += 3) mesh.triangle(base + flat.i[i], base + flat.i[i + 1], base + flat.i[i + 2]);
 }
@@ -203,7 +266,7 @@ export function offsetLine(line: Line, distance: number): Line {
   });
 }
 
-const KERB_WIDTH = 0.2;
+const KERB_WIDTH = size("kerbWidth");
 /** Tali air beton di antara aspal dan kerb. */
 const GUTTER = 0.34;
 
@@ -262,7 +325,7 @@ function addRamp(mesh: MeshBuilder, raised: RaisedSink, line: Line): void {
   }
 }
 
-const PARAPET_TOP = 0.95;
+const PARAPET_TOP = size("parapet");
 const PARAPET_HALF = 0.14;
 
 function addParapet(mesh: MeshBuilder, walls: WallSink, line: Line, waterLevel: number): void {
@@ -336,7 +399,7 @@ export function describeFacade(b: BuildingData, height: number): Facade {
         wall, accent,
         ground: pick(seed, 5) < 0.6 ? [FACADE.houseDoor] : [FACADE.windowPlain, FACADE.garage],
         upper: choose([FACADE.windowPlain, FACADE.jalousie, FACADE.balcony, FACADE.windowAc], seed, 4),
-        groundHeight: b.l > 1 ? floor : height, groundBay: 4.4, bay: 3.4,
+        groundHeight: b.l > 1 ? floor : height, groundBay: HOUSE_BAY, bay: 3.4,
       };
   }
 }
@@ -685,7 +748,8 @@ function addRoofClutter(mesh: MeshBuilder, b: BuildingData, y: number): void {
   mesh.cylinder(cx, y + 1, y + 2.3, cz, 0.55, 8, choose(TANKS, b.k, 14), FACADE.metal);
 }
 
-const DECK_Y = 5.6;
+/** Tengah dek; tebalnya 0,4 m. */
+const DECK_Y = size("footbridge") + 0.2;
 
 function addFootbridge(mesh: MeshBuilder, walls: WallSink, line: Line): void {
   const green: Rgb = [58, 112, 86];
@@ -714,10 +778,19 @@ function addFootbridge(mesh: MeshBuilder, walls: WallSink, line: Line): void {
   }
 }
 
+
+/** Papan nama taman: tembok batu rendah di atas alas, pelatnya memakai atlas nama. */
+function addParkBoard(mesh: MeshBuilder, x: number, z: number, heading: number): void {
+  const [tx, tz] = [-Math.sin(heading), Math.cos(heading)];
+  const { y, w, h } = PARK_PLATE;
+  mesh.box(x, RAISED_Y + 0.1, z, tx, tz, w / 2 + 0.3, 0.1, 0.24, [150, 146, 138], FACADE.blank);
+  mesh.box(x, (RAISED_Y + 0.2 + y + h + 0.14) / 2, z, tx, tz, w / 2 + 0.14, (y + h + 0.14 - RAISED_Y - 0.2) / 2, 0.05, [206, 200, 188], FACADE.blank);
+}
+
 function addSignPost(mesh: MeshBuilder, x: number, z: number, heading: number): void {
-  mesh.cylinder(x, RAISED_Y, 3.1, z, 0.04, 6, [150, 154, 152], FACADE.metal);
+  mesh.cylinder(x, RAISED_Y, PLATE.y + PLATE.h + 0.16, z, 0.04, 6, [150, 154, 152], FACADE.metal);
   // Rangka di belakang pelat nama; pelatnya sendiri memakai atlas terpisah.
-  mesh.box(x, 2.72, z, -Math.sin(heading), Math.cos(heading), 0.95, 0.24, 0.02, METAL, FACADE.metal);
+  mesh.box(x, PLATE.y + PLATE.h / 2, z, -Math.sin(heading), Math.cos(heading), PLATE.w / 2 + 0.03, PLATE.h / 2 + 0.018, 0.02, METAL, FACADE.metal);
 }
 
 /** Dinding tegak dua segitiga; arah tidak penting karena trimesh dua sisi. */

@@ -14,6 +14,48 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | Production build | Berhasil |
 | Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker pada K11. Setelah kamera diubah: 33 lulus, 3 melewati batas waktu memuat karena berjalan bersamaan dengan tes unit, lalu ketiganya lulus saat diulang di build yang sama |
 
+## Ukuran jalan, taman, dan detail kecil (K17)
+
+Diperiksa di cabang K17 pada peta sementara `2026.12.23-4-k17`. Angka di bagian lain dokumen ini milik `master`.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| ESLint, TypeScript, production build | Tanpa error |
+| Tes unit | 281 dari 281 lulus |
+| Tes pipeline | 28 dari 28 lulus |
+| Validasi peta | Semua lulus |
+| Tes browser | 36 dari 36 lulus di port 3117 dengan 2 worker |
+
+Foto sebelum dan sesudah dari sudut yang sama dibandingkan di 21 jalan, tiga taman, Bambu Runcing, dan lahan parkir dekat Plemahan Besar. Pemuda, Embong Gayam, dan Undaan Wetan belum terfoto.
+
+| | Sebelum | Sesudah |
+| --- | --- | --- |
+| Pohon | 1.204 | 1.636 |
+| Lampu | 1.348 | 1.578 |
+| Papan nama jalan dan tempat | 84 | 102 |
+| Perabot jalan | 4.711 | 7.346, sepertiganya semak |
+| Tutup bak kontrol | 0 | sekitar 1.350 |
+
+**Performa.** Versi sebelum dan sesudah K17 diukur bergantian, masing-masing dua kali 40 detik, kualitas sedang. Komputernya sedang dipakai sesi lain, jadi resolusi otomatis turun ke 1344 × 756 pada kedua versi.
+
+| Ukuran | Siang, sebelum | Siang, K17 | Malam hujan, sebelum | Malam hujan, K17 |
+| --- | --- | --- | --- | --- |
+| FPS median | 59,88 | 59,88 | 59,88 | 59,88 |
+| Waktu frame P95 | 33,4 ms | 33,5 ms | 33,6 ms | 33,8 ms |
+| Frame dalam 40 detik | 1.973 dan 2.004 | 1.886 dan 1.941 | 1.920 dan 1.846 | 1.760 dan 1.801 |
+| Segitiga terbanyak | 522 ribu | 582 ribu | 503 ribu | 565 ribu |
+
+K17 menurunkan jumlah frame sekitar 4% di siang hari dan 5% di malam hujan. Satu pengukuran siang lain bertahan di 1920 × 1080 dengan median 59,88. Pengukuran di komputer yang tidak terbebani belum dilakukan.
+
+Yang ditemukan dan diperbaiki saat menguji:
+
+- **Kendaraan dari Jalan Baliwerti dianggap melanggar lampu Jalan Praban.** Kedua garis hentinya berdekatan di simpang serong. Aturan yang sama menilai pemain. Kini hanya garis yang searah laju yang dihitung, dan ada tesnya.
+- **Warga berjalan terlalu dekat tembok di trotoar 2 m.** Jalurnya kini di antara tiang dan tembok.
+- **Taman terisi di dalam Hotel Majapahit.** Halaman dalamnya tercatat sebagai taman di OSM; kini dilewati.
+- **Asap knalpot tidak terlihat dan merpati tampak seperti segitiga kertas.** Warna asap sama dengan aspal. Kini asap bensin abu-abu muda, asap solar gelap, dan merpatinya berbadan utuh. Tabel tes di atas diulang sesudahnya; FPS diukur sebelum perbaikan ini.
+
+**Belum diuji:** merpati yang sedang terbang belum tertangkap foto dari dekat, dan kemiripan ukuran di lapangan. 22 dari 24 lebar trotoar adalah taksiran dari ruang di denah OSM.
+
 ## Kampung dan gang (K13)
 
 Dijalankan 25 Desember 2026 di cabang `claude/k13-kampung-8d0a9e`, peta `2026.12.23-4-k13`.

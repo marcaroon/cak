@@ -1,5 +1,5 @@
 import type { BuildingData, ChunkData } from "../geo/mapTypes";
-import { FACADE, FURNITURE, RAISED_Y } from "./layers";
+import { FACADE, FURNITURE, RAISED_Y, TELECOM_Y } from "./layers";
 import { WHITE, type MeshBuilder, type Rgb } from "./meshBuilder";
 
 /**
@@ -191,7 +191,7 @@ export function addServiceDrops(mesh: MeshBuilder, data: ChunkData, anchors: Anc
       .sort((a, b) => a.d - b.d)
       .slice(0, 4);
     near.forEach(({ p, d }, k) => {
-      const h = RAISED_Y + 6.25 + (k % 2) * 0.14;
+      const h = RAISED_Y + TELECOM_Y - 0.05 + (k % 2) * 0.14;
       addCable(mesh, [x, h, z], [p[0] + p[3] * 0.1, p[1], p[2] + p[4] * 0.1], 0.011 + (k === 0 ? 0.006 : 0), 0.12 + d * (0.03 + pick(i, k) * 0.03), 5);
     });
   });

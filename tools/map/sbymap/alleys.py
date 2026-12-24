@@ -23,6 +23,7 @@ from shapely.prepared import prep
 
 from .buildings import CIVIC, HOUSE, LANDMARK, MALL, OFFICE, Building, _pitched_roof, stable_hash
 from .osm import OsmData
+from .parks import park_shapes
 from .props import (BANANA, CAGE, CHAIRS, DRUMS, GATEWAY, GRAVES, HUMP, KAMLING, LAUNDRY, ALLEY_POLE, PRAYER, SHADE,
                     STALL)
 from .roads import Road, parse_float
@@ -121,10 +122,11 @@ def find_lanes(data: OsmData, roads: list[Road], surf: Surfaces, built: list[Bui
     for r in roads:
         if r.main or r.link or r.bridge or r.cls not in ("living_street", "residential", "unclassified") or not r.line().intersects(near):
             continue
-        side = 0.0 if r.paved_alley else cfg["sidewalkByName"].get(r.name, cfg["sidewalk"].get(r.cls, 0.0))
+        side = 0.0 if r.paved_alley else r.sidewalk
         lanes.append(Lane(f"a{r.way}", r.name, r.line(), r.width / 2 + side, r.paved_alley, nodes=(r.nodes[0], r.nodes[-1])))
     streets = unary_union([r.line().buffer(r.width / 2 + 4) for r in roads if r.main])
-    green = prep(surf.green.buffer(0.5))
+    # Jalan setapak taman sudah dipotong dari rumputnya, jadi batas tamannya ikut dihitung.
+    green = prep(unary_union([surf.green, *(shape for *_, shape in park_shapes(data, cfg))]).buffer(0.5))
     for wid, w in sorted(data.ways.items()):
         t = w["tags"]
         if t.get("highway") not in ("footway", "path", "steps") or t.get("footway") in ("sidewalk", "crossing") or any(t.get(k) not in (None, "no", "0") for k in ("bridge", "tunnel", "indoor", "layer", "area")):

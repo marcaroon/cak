@@ -12,9 +12,14 @@ from shapely.ops import unary_union
 
 from .osm import OsmData
 from .roads import Road
+from .sizes import size
 
 FILLET_RADIUS = 4.5
 SLIVER = 0.35
+# Sela selebar ini di antara dua lorong parkir adalah deretan petak, bukan pulau berumput.
+LOT_GAP = 5.6
+# Bangunan dengan model sendiri tidak dipotong demi trotoar; modelnya mengikuti denah OSM.
+MODEL_GAP = 4.0
 
 
 def polygons(g: BaseGeometry) -> list[Polygon]:
@@ -54,6 +59,8 @@ class Surfaces:
     junctions: BaseGeometry
     main_road: BaseGeometry
     river_barrier: BaseGeometry
+    medians: list  # pulau dan median di antara jalur
+    lots: list  # deretan petak parkir di antara dua lorong
 
 
 def water_area(osm: OsmData, area: Polygon) -> BaseGeometry:
@@ -90,6 +97,30 @@ def junction_area(roads: list[Road]) -> BaseGeometry:
     return unary_union(discs)
 
 
+def parking_lots(roads: list[Road], buildings: BaseGeometry, area: Polygon) -> list[Polygon]:
+    """Sela di antara lorong parkir yang berjajar.
+
+    OSM menggambar tiap lorong sebagai jalan `service`. Bila selanya dibiarkan,
+    tiap lorong mendapat kerb sendiri dan lahan parkir menjadi hamparan kerb.
+    """
+    lanes = unary_union([r.line().buffer(r.width / 2, quad_segs=6) for r in roads if r.cls == "service" and not r.paved_alley and r.line().intersects(area)])
+    joined = lanes.buffer(LOT_GAP / 2, quad_segs=6).buffer(-LOT_GAP / 2 + 0.01, quad_segs=6)
+    near = lanes.buffer(0.06)
+    others = unary_union([r.line().buffer(r.width / 2 + max(r.sidewalk, 0.5)) for r in roads if r.cls != "service" and r.line().intersects(area)])
+    gaps = polygons(joined.difference(lanes).difference(buildings).difference(others))
+    return [p for p in gaps if p.area > 0.4 and p.exterior.intersection(near).length > p.exterior.length * 0.66]
+
+
+def frontage_clear(roads: list[Road], main_road: BaseGeometry, models: BaseGeometry) -> BaseGeometry:
+    """Ruang di tepi jalan utama yang tidak boleh ditempati gedung: aspal dan trotoar tersempitnya.
+
+    Denah OSM dan lebar aspal sama-sama taksiran, jadi di beberapa jalan gedung
+    menempel ke kerb. `build_buildings` menambah 0,5 m sendiri.
+    """
+    walks = [r.line().buffer(r.width / 2 + min(r.sidewalk, size("sidewalkMin")) - 0.5, cap_style="flat", quad_segs=6) for r in roads if r.main and r.name and r.sidewalk and not r.link and not r.bridge]
+    return unary_union([main_road, unary_union(walks).difference(models.buffer(MODEL_GAP))])
+
+
 def build_surfaces(osm: OsmData, roads: list[Road], buildings: BaseGeometry, area: Polygon, cfg: dict) -> Surfaces:
     asphalt_parts, paving_parts, main_parts, walk_parts = [], [], [], []
     for r in roads:
@@ -102,11 +133,11 @@ def build_surfaces(osm: OsmData, roads: list[Road], buildings: BaseGeometry, are
             strip = unary_union([strip, line.buffer(r.width / 2 - 0.05, quad_segs=6)]) if len(r.nodes) > 1 else strip
             main_parts.append(strip)
         (paving_parts if r.paved_alley else asphalt_parts).append(strip)
-        side = cfg["sidewalkByName"].get(r.name, cfg["sidewalk"].get(r.cls, 0))
-        if side and not r.paved_alley:
-            walk_parts.append(line.buffer(r.width / 2 + side, cap_style="flat", quad_segs=6))
+        if r.sidewalk and not r.paved_alley:
+            walk_parts.append(line.buffer(r.width / 2 + r.sidewalk, cap_style="flat", quad_segs=6))
     junctions = junction_area(roads)
-    asphalt = unary_union(asphalt_parts)
+    lots = parking_lots(roads, buildings, area)
+    asphalt = unary_union(asphalt_parts + [p.buffer(0.03) for p in lots])
     # Radius sudut hanya diterapkan dekat simpang supaya median sempit tetap ada.
     fillet = asphalt.buffer(FILLET_RADIUS, quad_segs=6).buffer(-FILLET_RADIUS, quad_segs=6)
     asphalt = unary_union([asphalt, fillet.intersection(junctions.buffer(FILLET_RADIUS))])
@@ -131,4 +162,4 @@ def build_surfaces(osm: OsmData, roads: list[Road], buildings: BaseGeometry, are
     green = clean(rest.intersection(parks), tol=0.02, min_area=0.5)
     ground = clean(rest.difference(green), tol=0.02, min_area=0.2)
     barrier = water.boundary.difference(area.boundary.buffer(0.5))
-    return Surfaces(asphalt, paving, sidewalk, ground, green, water, junctions, main_road, barrier)
+    return Surfaces(asphalt, paving, sidewalk, ground, green, water, junctions, main_road, barrier, islands, lots)

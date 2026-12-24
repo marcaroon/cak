@@ -109,6 +109,13 @@ Periode tiap foto berbeda (2010-an sampai 2026), jadi tampilannya bukan keadaan 
 - `a` pada gedung menyimpan watak dan sisi yang menghadap gang; `fences` jenis 4 sampai 10 dan `furniture` jenis 19 sampai 27 berisi selokan, teras, kanopi, tanaman, kabel, paving bercat, pos kamling, warung, musala, dan nisan
 - Letak pos kamling, warung, musala, dan nisan di dalam makam adalah karangan yang wajar, bukan hasil survei
 
+**Taman, median, dan perabot trotoar** (K17, `tools/map/sbymap/parks.py` dan `props.py`):
+
+- Batas taman, namanya, dan sebagian jalan setapaknya dari OSM. Jalur keliling, pohon, semak, bangku, tempat sampah, dan lampunya disusun aturan
+- `lids` tutup bak kontrol dan `patches` tambalan galian disebar aturan; bolard berdiri di samping zebra cross dari OSM
+- Satu pos polisi dari OSM (way 487567211)
+- Lebar trotoar 24 jalan utama ada di `streets` pada `config.json`, masing-masing dengan dasarnya. Hanya dua yang punya sumber; sisanya taksiran. Lihat `docs/UKURAN-JALAN.md`
+
 **Sepenuhnya perkiraan:** trotoar, marka, kerb, gang yang melandai, pohon, lampu jalan, tiang dan kabel, gerobak, halte, reklame, rambu, kendaraan parkir, papan nama toko, warna gedung, dan lebar sungai yang tidak memiliki poligon (26 m).
 
 **Elevasi:** seluruh medan datar. Jembatan sejajar dengan jalan, dan permukaan sungai di −2,4 m.

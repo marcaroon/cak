@@ -152,5 +152,32 @@ export function paintSurfaces(size: number): Uint8Array<ArrayBuffer> {
     p.blotches(20, 0.05, 0.2, ["#6b5a30", "#8f8052"], 0.4);
     p.grain(16);
   });
+  layer(SURFACE.lid, 0.55, (p) => {
+    // Bingkai semen, celah gelap, lalu pelat besi berkembang kotak miring dengan dua lubang pengangkat.
+    p.rect(0, 0, 1, 1, "#9b958a");
+    p.blotches(14, 0.05, 0.2, ["#7f796d", "#b0aa9d"], 0.35);
+    p.rect(0.09, 0.09, 0.82, 0.82, "#1b1a18");
+    p.rect(0.115, 0.115, 0.77, 0.77, "#5a4c41");
+    const c = p.color;
+    c.save();
+    c.beginPath();
+    c.rect(0.13 * size, 0.13 * size, 0.74 * size, 0.74 * size);
+    c.clip();
+    c.lineWidth = size * 0.011;
+    for (let i = -14; i < 28; i++) {
+      for (const [dir, color] of [[1, "rgba(150,132,112,.75)"], [-1, "rgba(38,31,26,.7)"]] as const) {
+        const x = (i / 14) * size;
+        c.strokeStyle = color;
+        c.beginPath();
+        c.moveTo(x, 0);
+        c.lineTo(x + dir * size, size);
+        c.stroke();
+      }
+    }
+    c.restore();
+    for (const x of [0.24, 0.7]) p.rect(x, 0.48, 0.06, 0.025, "#100f0e");
+    p.blotches(18, 0.04, 0.16, ["#7a4526", "#3b322b", "#8c7f70"], 0.3);
+    p.grain(18);
+  });
   return data;
 }

@@ -42,6 +42,8 @@ class Road:
     bridge: bool
     roundabout: bool
     lanes_known: bool = True
+    sidewalk: float = 0.0  # lebar trotoar di tiap sisi, meter
+    style: dict = field(default_factory=dict)  # data jalan ini di "streets" pada config.json
 
     @property
     def main(self) -> bool:
@@ -101,6 +103,8 @@ def extract_roads(osm: OsmData, cfg: dict) -> list[Road]:
             nodes = nodes[::-1]
         oneway = ow in ("yes", "1", "true", "-1") or roundabout
         lanes, width, source, known = estimate_width(tags, cls, link, oneway, cfg)
+        name = tags.get("name", "")
+        style = cfg.get("streets", {}).get(name, {})
         blocked = (
             tags.get("access") in NO_ACCESS
             or tags.get("motor_vehicle") in NO_ACCESS
@@ -108,11 +112,16 @@ def extract_roads(osm: OsmData, cfg: dict) -> list[Road]:
             or tags.get("tunnel") == "building_passage"
         )
         roads.append(
-            Road(wid, tags.get("name", ""), cls, link, oneway, lanes, width, source, nodes,
+            Road(wid, name, cls, link, oneway, lanes, width, source, nodes,
                  [osm.node_xy[n] for n in nodes], not blocked and width >= MIN_DRIVABLE_WIDTH,
-                 tags.get("bridge") not in (None, "no"), roundabout, known)
+                 tags.get("bridge") not in (None, "no"), roundabout, known, style.get("sidewalk", cfg["sidewalk"].get(cls, 0)), style)
         )
     _inherit_widths(roads)
+    for r in roads:
+        # Lebar lajur yang ditentukan untuk jalan ini mengalahkan taksiran umum.
+        if "lane" in r.style:
+            r.width = r.lanes * r.style["lane"]
+            r.width_source = "street"
     return roads
 
 
@@ -147,6 +156,7 @@ class Edge:
     pts: list[tuple[float, float]]
     length: float
     core: bool = False
+    sidewalk: float = 0.0
 
 
 @dataclass
@@ -214,7 +224,7 @@ def build_graph(osm: OsmData, roads: list[Road], boundary: Polygon) -> RoadGraph
             length = LineString(pts).length
             if length < 0.05:
                 continue
-            e = Edge(len(edges), r.way, r.name, r.cls, r.link, seg[0], seg[-1], r.oneway, r.lanes, r.width, r.width_source, pts, length)
+            e = Edge(len(edges), r.way, r.name, r.cls, r.link, seg[0], seg[-1], r.oneway, r.lanes, r.width, r.width_source, pts, length, sidewalk=0.0 if r.paved_alley else r.sidewalk)
             edges.append(e)
             nodes[seg[0]], nodes[seg[-1]] = pts[0], pts[-1]
     out: dict[int, list[tuple[int, bool]]] = defaultdict(list)

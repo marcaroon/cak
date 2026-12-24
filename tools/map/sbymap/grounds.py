@@ -44,6 +44,18 @@ class Frame:
         return Polygon([self.at(u0, v0), self.at(u1, v0), self.at(u1, v1), self.at(u0, v1)])
 
 
+def reserved(cfg: dict, centers: dict) -> BaseGeometry:
+    """Rumput dan plaza tempat khas sebelum dipotong jalan. Taman umum tidak mengisi atau membuat jalan setapak di sini."""
+    parts = []
+    for key, spec in cfg.get("icons", {}).items():
+        plan = spec.get("grounds")
+        if plan:
+            f = Frame(*centers[key], spec["angle"])
+            parts += [f.rect(*r) for r in (*plan.get("plaza", []), *plan.get("lawn", []))]
+            parts += [Point(f.at(u, v)).buffer(r) for u, v, r in plan.get("discs", [])]
+    return unary_union(parts)
+
+
 def dress_grounds(cfg: dict, surf: Surfaces, forecourt: BaseGeometry, built: list) -> Grounds:
     """Ubah tanah kosong di sekitar tempat khas menjadi halamannya; `surf` ikut diperbarui."""
     out = Grounds()

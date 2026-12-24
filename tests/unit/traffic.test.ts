@@ -122,6 +122,14 @@ describe("lampu merah", () => {
     expect(signals.crossed(...at(-0.4), ...at(0.4), () => 6)).toBe(h);
     expect(signals.crossed(...at(0.4), ...at(-0.4), () => 6)).toBeNull();
   });
+
+  it("tidak menghitung garis henti jalan sebelah di simpang serong", () => {
+    const h = signals.heads.find((o) => graph.edges[o.edge].name === "Jalan Praban" && Math.hypot(o.x + 279, o.z + 19.45) < 1)!;
+    // Motor dari Jalan Baliwerti, 63 derajat dari arah Jalan Praban.
+    const [dx, dz] = [-0.717, 0.697];
+    expect(signals.crossed(h.x - dx * 0.2, h.z - dz * 0.2, h.x + dx * 0.2, h.z + dz * 0.2, () => 6)).not.toBe(h);
+    expect(signals.crossed(h.x - h.dx * 0.2, h.z - h.dz * 0.2, h.x + h.dx * 0.2, h.z + h.dz * 0.2, () => 6)).toBe(h);
+  });
 });
 
 describe("arus kendaraan di peta asli", () => {

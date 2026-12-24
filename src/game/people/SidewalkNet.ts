@@ -1,10 +1,9 @@
 import type { RoadEdge, RoadGraph } from "../geo/roadGraph";
 import { wrapAngle } from "./Walker";
 
-/** Lebar trotoar per kelas jalan; sama dengan `sidewalk` di tools/map/config.json. */
+/** Kelas jalan yang bertrotoar, dan lebarnya bila peta tidak mencatatnya per ruas. */
 const WIDTH: Record<string, number> = { trunk: 3, primary: 3.2, secondary: 2.6, tertiary: 2, unclassified: 1.4, residential: 1.2 };
-const TUNJUNGAN = 4.8;
-/** Tiang lampu berdiri 0,9 m dan pohon 1,25 m dari tepi aspal. */
+/** Tiang lampu berdiri 0,9 m dan pohon 1,05 m dari tepi aspal. */
 const CLEAR_OF_POLES = 1.95;
 
 /** Posisi di satu sisi jalan. `dir` 1 berarti searah ruas, `side` 1 berarti di kiri arah jalan kaki. */
@@ -55,9 +54,11 @@ export class SidewalkNet {
 
   /** Rentang jarak dari tepi aspal yang bebas dari tiang dan tembok. */
   lateral(edge: RoadEdge): [number, number] {
-    const w = edge.name === "Jalan Tunjungan" ? TUNJUNGAN : WIDTH[edge.roadClass];
+    const w = edge.sidewalk || WIDTH[edge.roadClass];
     if (w >= CLEAR_OF_POLES + 0.5) return [CLEAR_OF_POLES, w - 0.45];
-    return w > 1.7 ? [w - 0.42, w - 0.36] : [w * 0.4, w * 0.45];
+    // Trotoar sempit: di antara tiang di dekat kerb dan tembok di sisi lainnya.
+    const mid = Math.min(w - 0.5, 1.5);
+    return w > 1.7 ? [mid - 0.1, mid] : [w * 0.4, w * 0.45];
   }
 
   /** Titik di trotoar, `lateral` meter dari tepi aspal. */
