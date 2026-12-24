@@ -38,6 +38,8 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Pengendara motor bertekstur di dekat kamera | `src/game/view/RiderView.ts` |
 | Lalu lintas, lampu merah, kendaraan parkir | `src/game/traffic/Traffic.ts`, `LaneNet.ts`, `Signals.ts`, `src/game/view/FleetView.ts` |
 | Motor dan kendaraan pinjaman | `src/game/vehicle/Garage.ts`, `config.ts` |
+| Daftar jenis kendaraan, porsinya per tingkat jalan, dan kendaraan parkir | `src/game/traffic/fleet.ts`; sumbernya di `docs/KENDARAAN.md` |
+| Warna, tulisan, stiker, pelat, dan debu kendaraan warga | `src/game/view/paints.ts`, `liveries.ts` |
 | Jam, matahari, cuaca BMKG | `src/game/env`, `src/lib/weather.ts`, `src/app/api/cuaca/route.ts` |
 | Bayangan seluruh kota, awan, warna film | `src/game/world/SkyShade.ts`, `clouds.ts`, `film.ts` |
 | Kualitas awal, rasio piksel, dan layar penuh di ponsel | `src/lib/device.ts`, `src/game/world/quality.ts`, `AdaptiveResolution` di `src/game/core/frameStats.ts` |
@@ -118,6 +120,11 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Gedung khas punya bahan bayangan sendiri** (`shade` di `Landmarks.ts`). Bahan bawaan three dipakai bersama semua benda, dan shadernya bergantung pada benda yang digambar sebelumnya.
 - **Resolusi tidak diturunkan bila percuma.** Bila separuh piksel tidak membuat permainan lebih cepat, penyebabnya prosesor, jadi gambarnya dikembalikan tajam selama satu menit sebelum dicoba lagi.
 - **Setir motor dibatasi menurut kecepatan dan jalan basah.** Tanpa itu, menahan belok lebih dari satu detik di atas 50 km/jam membuat motor melintir. `tests/unit/fleet.test.ts` menjaganya.
+- **Dua puluh jenis kendaraan memakai satu daftar** (`FLEET` di `fleet.ts`). Jenis baru cukup ditambahkan di sana, di `paints.ts`, dan di skrip Blendernya; ukuran, lampu, pengendara, tabrakan, dan serpihannya ikut dari daftar itu. `SPECS` di `config.ts` hanya untuk yang bisa dikendarai pemain.
+- **Kendaraan warga membawa jenis permukaannya di UV.** Tabel kelasnya ada di komentar `fleetMaterial` (`FleetView.ts`) dan `encode` (`carkit.py`). Keduanya harus berubah bersama.
+- **Kaca kendaraan dekat digambar terpisah** dari badannya, memakai data instance yang sama, supaya sopir dan kabin terlihat. Yang jauh memakai kaca gelap biasa.
+- **Jenis yang jarang lewat diunduh sesudah permainan mulai** (`RARE` di `fleet.ts`, berkas `*-rare.glb`). Sebelum datang, `Traffic.has` membuat jalan memakai jenis yang sudah ada.
+- **Kendaraan parkir berganti jenis di kode, bukan di peta** (`parkedKind`), jadi peta tidak perlu dibangun ulang.
 
 ## Risiko dan kendala
 
@@ -136,6 +143,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Pembersihan saat keluar permainan.** `<Physics>` membebaskan dunia fisikanya di `useEffect`, dan milik induk berjalan lebih dulu daripada milik anak. Karena itu `GameWorld` membersihkan diri di `useLayoutEffect`. Bila dipindah kembali, keluar ke halaman awal memunculkan `RuntimeError: unreachable`.
 - **Panel lampu di model.** Panel sisi cermin dulu menghadap ke dalam, jadi hanya satu lampu yang terlihat menyala. `patch()` di `carkit.py` kini membaliknya, dan `tests/unit/lamps.test.ts` menjaganya.
 - **Server yatim di Windows.** Menghentikan `npx next start` atau `npx next dev` kadang hanya mematikan pembungkusnya, dan proses `node`-nya tetap memegang port. Server `dev` yang tertinggal juga menghabiskan prosesor dan memori, sehingga tes dan FPS ikut melambat. Periksa dengan `netstat -ano` setelah menghentikannya, atau jalankan `node node_modules/next/dist/bin/next start` langsung.
+- **GLB kendaraan harus dikecilkan setelah dibuat.** `npm run models:build` memanggil `tools/models/pack-glb.mjs` di akhir. Bila satu model dibangun sendiri, jalankan skrip itu pada berkasnya. Arah permukaannya menjadi atribut berselang (`InterleavedBufferAttribute`), jadi pakai `ownGeometry` sebelum mengubahnya.
 - **Nama bahan di model.** `paint` hanya untuk cat kendaraan, karena Garasi mengganti warnanya.
 - **Build lama di port tes.** Pilih `E2E_PORT` yang kosong (bawaan 3100), lalu sesuaikan `--url` untuk pengukuran. Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.
 - **Mixer tidak menulis ulang pose yang sama.** `AnimationMixer` melewati tulang yang nilainya tidak berubah, misalnya selama jeda. Tulang yang diputar sesudah klip harus terdaftar di `ADJUSTED` pada `PersonRig.ts`, kalau tidak putarannya menumpuk tiap frame.
