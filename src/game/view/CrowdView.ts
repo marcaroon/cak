@@ -249,8 +249,8 @@ export class CrowdView {
     e.wave = Math.min(1, Math.max(0, e.wave + (c.sign === e.sign ? dt : -dt) * 3.2));
     if (near && e.wave > 0) signal(rig, e.sign, e.side, c.target, c.yaw, e.clock, e.wave);
     if (!things) return;
-    if (c.outfit === "koko" && CITIZENS[c.look].sex === "m") things.hat(rig, "peci");
-    if (c.outfit === "sweeper") things.hat(rig, "caping");
+    if (c.outfit === "koko" && CITIZENS[c.look].sex === "m" && !CITIZENS[c.look].capped) things.hat(rig, "peci");
+    if (c.outfit === "sweeper" && !CITIZENS[c.look].capped) things.hat(rig, "caping");
     e.open = Math.min(1, Math.max(0, e.open + (rig.holding === "umbrella" && rig.held > 0.8 ? dt : -dt) * 2.5));
     if (rig.holding === "umbrella" && rig.held > 0.3) things.umbrella(rig, c.id, c.yaw, e.open);
     if (rig.holding === "cup" && rig.held > 0.5) things.cup(rig);

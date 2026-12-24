@@ -6,6 +6,10 @@ export interface CastMember {
   sex: Sex;
   /** Berseragam satpam sejak dari modelnya, jadi tidak muncul sebagai pejalan kaki. */
   guard?: boolean;
+  /** Sudah bertopi sejak dari modelnya. */
+  capped?: boolean;
+  /** Bergamis atau berabaya; tidak dipilih untuk urusan yang berseragam. */
+  robed?: boolean;
   /** Pantas dipilih lebih dulu untuk urusan ini. */
   suits?: readonly Purpose[];
 }
@@ -13,18 +17,18 @@ export interface CastMember {
 /** Warga yang berjalan di trotoar; dimuat berurutan setelah permainan dimulai. */
 export const CITIZENS: readonly CastMember[] = [
   { id: "m1", sex: "m", suits: ["school", "pupil", "jog", "hangout"] },
-  { id: "f1", sex: "f", suits: ["school", "pupil", "hangout"] },
-  { id: "m2", sex: "m", suits: ["school", "pupil", "hangout"] },
+  { id: "f1", sex: "f", suits: ["school", "pupil", "hangout", "mosque", "work", "home", "lunch"] },
+  { id: "m2", sex: "m", suits: ["school", "pupil", "hangout", "work", "home", "lunch", "mosque"] },
   { id: "f2", sex: "f", suits: ["hangout", "sightsee"] },
-  { id: "m3", sex: "m", suits: ["mosque", "work", "home"] },
-  { id: "f3", sex: "f", suits: ["market", "shopped"] },
-  { id: "m4", sex: "m", suits: ["mosque", "work", "home"] },
-  { id: "f4", sex: "f", suits: ["mosque", "market", "shopped"] },
+  { id: "m3", sex: "m", capped: true, suits: ["hangout", "sightsee"] },
+  { id: "f3", sex: "f", suits: ["market", "shopped", "school", "pupil"] },
+  { id: "m4", sex: "m", capped: true, robed: true, suits: ["mosque"] },
+  { id: "f4", sex: "f", robed: true, suits: ["mosque", "market", "shopped"] },
   { id: "m5", sex: "m", suits: ["work", "home", "lunch", "mosque", "school", "pupil"] },
   { id: "f5", sex: "f", suits: ["work", "home", "lunch"] },
-  { id: "m6", sex: "m", suits: ["jog", "hangout"] },
+  { id: "m6", sex: "m", suits: ["jog", "hangout", "mosque"] },
   { id: "f6", sex: "f", suits: ["work", "home", "lunch", "market", "school", "pupil"] },
-  { id: "m7", sex: "m", guard: true },
+  { id: "m7", sex: "m", guard: true, capped: true },
 ];
 
 /** Pengendara dan sopir hanya memakai wajah pertama, yang sudah dicocokkan dengan helmnya. */
@@ -40,7 +44,8 @@ const all = (looks: number, fits: (c: CastMember) => boolean) => Array.from({ le
 
 /** Model yang boleh dipakai pejalan kaki dengan urusan ini, dari `looks` model yang sudah dimuat. */
 export function walkers(looks: number, purpose: Purpose | null): number[] {
-  const anyone = all(looks, (c) => !c.guard);
+  const uniform = purpose === "sweep" || purpose === "jog" || purpose === "work" || purpose === "home" || purpose === "lunch";
+  const anyone = all(looks, (c) => !c.guard && !(uniform && c.robed));
   const suited = purpose ? all(looks, (c) => !c.guard && !!c.suits?.includes(purpose)) : [];
   // Dua wajah saja terlalu mudah dikenali sebagai orang kembar.
   return suited.length >= 3 ? suited : purpose === "mosque" ? all(looks, (c) => !c.guard && (c.sex === "m" || c.id === "f4")) : anyone;
@@ -54,5 +59,5 @@ export function staff(looks: number, trade: Trade): number[] {
     const uniformed = all(looks, (c) => !!c.guard);
     if (uniformed.length) return uniformed;
   }
-  return all(looks, (c) => !c.guard && (trade === "seller" || c.sex === "m"));
+  return all(looks, (c) => !c.guard && !c.robed && (trade === "seller" || c.sex === "m"));
 }
