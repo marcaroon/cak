@@ -2,6 +2,7 @@
 
     node tools/models/run-blender.mjs people avatar <Nama> <keluaran> [--ratio 0.5] [--cell 1024] [--normal 512] [--quality 84] [--tan 0.8]
     node tools/models/run-blender.mjs people clips
+    node tools/models/run-blender.mjs people player-clips   # gerakan khusus pemain, clips-player.bin
     node tools/models/build-people.mjs      # semuanya, berjalan paralel
 
 Sumber di tools/models/source/rocketbox tidak ikut repo; lihat docs/CREDITS.md.
@@ -20,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy
 import numpy as np
 from common import MODELS, ROOT, activate, reset
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 # Worktree tidak memuat sumbernya; MODEL_SOURCE menunjuk ke folder source di tempat kerja utama.
 SOURCE = Path(os.environ.get("MODEL_SOURCE") or ROOT / "tools" / "models" / "source") / "rocketbox"
@@ -46,6 +47,32 @@ MALE_ONLY = {
     "sitDown": ("sit_down_chair_left", 20, False, None),
     "standUp": ("sit_stand_up_chair_left", 20, False, None),
     "door": ("try_door_outwards", 20, False, 2.4),
+}
+# Khusus pemain: (berkas, fps contoh, berulang, batas detik). Yang tidak berulang membawa jejak akarnya.
+PLAYER = {
+    "walkStart": ("walk_start", 30, False, None),
+    "walkStop": ("walk_stop", 30, False, None),
+    "runStart": ("run_start", 30, False, None),
+    "runStop": ("run_stop", 30, False, None),
+    "sprint": ("run_fast_01", 30, True, None),
+    "turnLeft90": ("turn_left_90", 30, False, None),
+    "turnRight90": ("turn_right_90", 30, False, None),
+    "turnLeft180": ("turn_left_180", 30, False, None),
+    "turnRight180": ("turn_right_180", 30, False, None),
+    "crouchIn": ("crouch_in", 20, False, None),
+    "crouchIdle": ("crouch_idle", 10, True, 6.0),
+    "crouchOut": ("crouch_out", 20, False, None),
+    "sitDownChair": ("sit_down_chair_01", 20, False, None),
+    "standUpChair": ("sit_stand_up_chair_01", 20, False, None),
+    "photo": ("take_picture", 15, False, None),
+    "texting": ("cell_phone_textmessage", 12, False, None),
+    "drink": ("drink_drinking", 12, False, None),
+    "take": ("documents_take", 15, False, None),
+    "waveBig": ("wave_02", 20, False, None),
+    "deny": ("gestic_listen_deny_01", 15, False, None),
+    "accept": ("gestic_listen_accept_02", 15, False, None),
+    "dust": ("idle_dust_01", 15, False, None),
+    "cheer": ("cheer_03", 20, False, None),
 }
 
 
@@ -233,7 +260,8 @@ def avatar(source, target, ratio, cell, normal, quality, skin):
 
 
 # ------------------------------------------------------------------ klip
-def clip(path, fps, loop, limit):
+def clip(path, fps, loop, limit, trail=None):
+    """`trail` diisi jejak akar tiap contoh: maju, ke kiri, dan putaran; ketiganya dikeluarkan dari pose."""
     rig = load(path)
     scene = bpy.context.scene
     base = scene.render.fps / scene.render.fps_base
@@ -243,11 +271,13 @@ def clip(path, fps, loop, limit):
     count = max(2, int(round((f1 - f0) / base * fps)) + 1)
     bones = [b for b in rig.pose.bones if not is_face(b.name) and not b.name.endswith("Nub")]
     # Transformasi rig mengandung skala 0,01; hanya rotasi dan posisi meter yang diambil.
-    turns, places = [], []
+    turns, places, roots = [], [], []
     for i in range(count):
         at = f0 + (f1 - f0) * i / (count - 1)
         scene.frame_set(int(at), subframe=at - int(at))
         frame = {}
+        root = Y_UP @ rig.matrix_world
+        roots.append((tuple(root.to_translation()), root.to_quaternion().normalized()))
         for b in bones:
             m = Y_UP @ rig.matrix_world @ b.matrix
             frame[b.name] = (m.to_quaternion().normalized(), m.to_translation())
@@ -263,7 +293,22 @@ def clip(path, fps, loop, limit):
     places = np.array(places)
     seconds = (f1 - f0) / base
     travel = places[-1] - places[0]
-    if loop:
+    if trail is not None and not loop:
+        # Akar Biped menyimpan perpindahan dan putaran; pose disisakan di sekitar titik nol menghadap +Z.
+        first = roots[0][1].inverted()
+        swing = [2 * np.arctan2((q @ first).y, (q @ first).w) for _, q in roots]
+        swing = np.unwrap(swing)
+        for i, ((x, _, z), _) in enumerate(roots):
+            dx, dz = x - roots[0][0][0], z - roots[0][0][2]
+            trail.append((float(dz), float(dx), float(swing[i])))
+            c, s = np.cos(-swing[i]), np.sin(-swing[i])
+            px, pz = places[i][0] - x, places[i][2] - z
+            places[i][0], places[i][2] = c * px + s * pz, -s * px + c * pz
+            back = Quaternion((np.cos(-swing[i] / 2), 0, np.sin(-swing[i] / 2), 0))
+            x0, y0, z0, w0 = turns[i][0]
+            q = back @ Quaternion((w0, x0, y0, z0))
+            turns[i][0] = (q.x, q.y, q.z, q.w)
+    elif loop:
         # Gerak maju dikeluarkan dari klip; game yang memindahkan badannya.
         t = np.linspace(0, 1, count)[:, None]
         places[:, [0, 2]] -= t * travel[[0, 2]]
@@ -283,30 +328,43 @@ def clip(path, fps, loop, limit):
     return [short(b.name) for b in bones], turns, places, seconds, speed, legs
 
 
-def clips():
+def pack(name, rows):
+    """Tulis klip ke satu berkas; `rows` berisi (jenis kelamin, nama, berkas, fps, berulang, batas, pakai jejak)."""
     header = {"bones": None, "clips": []}
     blob = b""
-    for sex in ("m", "f"):
-        table = {**CLIPS, **(MALE_ONLY if sex == "m" else {})}
-        for name, (stem, fps, loop, limit) in table.items():
-            bones, turns, places, seconds, speed, legs = clip(SOURCE / "animations" / f"{sex}_{stem}.max.fbx", fps, loop, limit)
-            if header["bones"] is None:
-                header["bones"] = bones
-            order = [bones.index(b) for b in header["bones"]]
-            packed = np.round(turns[:, order] * 32767).astype("<i2").tobytes() + np.round(places * 10000).astype("<i2").tobytes()
-            header["clips"].append({"sex": sex, "name": name, "frames": len(turns), "seconds": round(seconds, 4), "speed": round(speed, 4), "legs": round(legs, 4), "loop": loop, "offset": len(blob)})
-            blob += packed
+    for sex, title, stem, fps, loop, limit, rooted in rows:
+        trail = [] if rooted else None
+        bones, turns, places, seconds, speed, legs = clip(SOURCE / "animations" / f"{sex}_{stem}.max.fbx", fps, loop, limit, trail)
+        if header["bones"] is None:
+            header["bones"] = bones
+        order = [bones.index(b) for b in header["bones"]]
+        packed = np.round(turns[:, order] * 32767).astype("<i2").tobytes() + np.round(places * 10000).astype("<i2").tobytes()
+        entry = {"sex": sex, "name": title, "frames": len(turns), "seconds": round(seconds, 4), "speed": round(speed, 4), "legs": round(legs, 4), "loop": loop, "offset": len(blob)}
+        if trail:
+            entry["trail"] = [round(v, 3) for row in trail for v in row]
+        header["clips"].append(entry)
+        blob += packed
     text = json.dumps(header, separators=(",", ":")).encode()
     text += b" " * (-(len(text) + 4) % 4)
-    path = OUT / "clips.bin"
+    path = OUT / name
     path.write_bytes(struct.pack("<I", len(text)) + text + blob)
-    print(f"clips.bin: {path.stat().st_size / 1024:.0f} KB, {len(header['bones'])} tulang, {len(header['clips'])} klip")
+    print(f"{name}: {path.stat().st_size / 1024:.0f} KB, {len(header['bones'])} tulang, {len(header['clips'])} klip")
+
+
+def clips():
+    pack("clips.bin", [(sex, name, *row, False) for sex in ("m", "f") for name, row in {**CLIPS, **(MALE_ONLY if sex == "m" else {})}.items()])
+
+
+def player_clips():
+    pack("clips-player.bin", [("m", name, *row, True) for name, row in PLAYER.items()])
 
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 OUT.mkdir(parents=True, exist_ok=True)
 if args[0] == "clips":
     clips()
+elif args[0] == "player-clips":
+    player_clips()
 else:
     option = lambda name, default: type(default)(args[args.index(name) + 1]) if name in args else default  # noqa: E731
     avatar(args[1], args[2], option("--ratio", 1.0), option("--cell", 1024), option("--normal", 0), option("--quality", 84), option("--tan", 0.0))

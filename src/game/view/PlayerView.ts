@@ -2,12 +2,16 @@ import * as THREE from "three";
 import type { GameSession } from "../core/GameSession";
 import { reach } from "../people/limbIk";
 import type { PersonModel } from "../people/models";
+import { vaultPose } from "../people/acts/poses";
 import { PersonRig, type Footed } from "../people/PersonRig";
+import { FIXED_DT } from "../vehicle/config";
 import type { CarModel } from "./CarModel";
 
 /** Tinggi panggul di klip duduk, dari telapak kaki. */
 const CHAIR_HIP = 0.59;
 const LOOK_AFTER = 7;
+/** Laju merendah dan berdiri lagi, bagian per detik. */
+const CROUCH_RATE = 7;
 
 /** Pemain di layar: berjalan, duduk memegang setir, dan peralihan di antaranya. */
 export class PlayerView {
@@ -27,7 +31,7 @@ export class PlayerView {
   private readonly eyes = { x: 0, y: 0, z: 0 };
 
   constructor(model: PersonModel, session: GameSession) {
-    this.footed = { ground: (x, z) => session.player.ground(x, z, this.above), turn: 0 };
+    this.footed = { ground: (x, z) => session.player.ground(x, z, this.above), turn: 0, wish: session.player.walker.wish };
     this.rig = new PersonRig(model);
     this.rig.shadow = true;
   }
@@ -62,13 +66,22 @@ export class PlayerView {
       this.still = -6;
       rig.play("look");
     }
+    const { vault, crouched } = player.walker;
+    const acting = player.mode === "act";
+    rig.crouch += ((player.walking && crouched ? 1 : 0) - rig.crouch) * (1 - Math.exp(-CROUCH_RATE * dt));
+    if (rig.crouch < 0.002) rig.crouch = 0;
     rig.seated = seated;
     rig.airborne = player.mode === "foot" && player.walker.airborne;
     this.footed.turn = player.walker.turn;
     this.above = pose.y + 0.6;
     rig.gaze = player.mode === "foot" ? this.sight(session) : null;
     // Selama turun, naik, dan duduk, badan dipandu klip dan kursi.
-    rig.move(dt, player.stride, pose, player.walking ? this.footed : null);
+    rig.move(dt, player.stride, pose, player.walking && !vault ? this.footed : null);
+    if (vault) vaultPose(rig, vault, Math.min(1, Math.max(0, (vault.time - (1 - session.alpha) * FIXED_DT) / vault.seconds)));
+    if (acting) {
+      this.wear(null);
+      return;
+    }
     if (seated > 0) {
       // Kursi ikut miring bersama bodi; berdiri selalu tegak.
       const { seat } = car.spec;

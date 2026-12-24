@@ -56,7 +56,18 @@ interface Piece {
   connector: Connector | null;
 }
 
-interface Mover extends Actor {
+/** Permintaan penumpang: menepi dan menunggu di titik ini. `aboard` ada yang menumpang, jadi kendaraannya tidak dihapus. */
+export interface Hail {
+  x: number;
+  z: number;
+  stop: boolean;
+  aboard: boolean;
+  /** Titiknya sudah terlewat atau tidak ada lagi di rute kendaraan ini. */
+  missed: boolean;
+}
+
+export interface Mover extends Actor {
+  hail?: Hail | null;
   pieces: Piece[];
   /** Posisi pusat kendaraan di sepanjang lintasan. */
   s: number;
@@ -201,6 +212,7 @@ export class Traffic {
   private around: Link[] = [];
   private weights: number[] = [];
   private refresh = 0;
+  private focus: TrafficFocus | null = null;
   private spawnWait = 0;
   private nextId = 1;
   private readonly p: PathPoint = { x: 0, z: 0, dx: 0, dz: 0 };
@@ -236,6 +248,7 @@ export class Traffic {
       this.survey(focus);
       this.syncParked(focus);
     }
+    this.focus = focus;
     this.forget(focus);
     this.populate(dt, focus);
     this.collectCircles(focus);
@@ -313,6 +326,7 @@ export class Traffic {
   private forget(focus: TrafficFocus): void {
     for (let i = this.movers.length - 1; i >= 0; i--) {
       const m = this.movers[i];
+      if (m.hail?.aboard) continue;
       const d = Math.hypot(m.current.x - focus.x, m.current.z - focus.z);
       const seen = this.visible(m.current.x, m.current.z, focus);
       const idle = m.ended || m.state === "parked" || m.waited > 45;
@@ -491,7 +505,9 @@ export class Traffic {
     m.gapPlayer = here.owner <= FOOT_OWNER;
     m.slowed = m.gap < 22 && m.gapSpeed < m.limit * 0.6 && m.stop > m.gap ? m.slowed + THINK : 0;
     if (m.kind === "motor") this.weave(m, front, reach);
-    else this.changeLane(m, front, reach);
+    else if (!m.hail) this.changeLane(m, front, reach);
+    if (m.hail?.stop) this.pullOver(m, m.hail);
+    else if (m.hail && m.want !== 0 && this.sideClear(m, 0)) m.want = 0;
     // Klakson bila pemain menghalangi terlalu lama.
     if (m.gapPlayer && m.speed < 0.4 && m.gap < 7) {
       m.patience -= THINK;
@@ -715,6 +731,132 @@ export class Traffic {
         return;
       }
     } else if (m.want !== 0 && this.sideClear(m, 0) && this.scan(m, m.pieces, front - SPECS[m.kind].size.l, 0, 0, 16).gap > 14) m.want = 0;
+  }
+
+  // ------------------------------------------------------------ penumpang
+  /** Kendaraan umum yang akan lewat di dekat titik ini dan masih sempat menepi. */
+  coming(x: number, z: number, kinds: readonly VehicleKind[], range = 60): Mover | null {
+    let best: Mover | null = null;
+    let least = range;
+    for (const m of this.movers) {
+      if (m.state !== "drive" || m.vacant || m.hail || !kinds.includes(m.kind)) continue;
+      const ahead = this.along(m, x, z);
+      if (!ahead || ahead.left < 0 || ahead.left > 11 || ahead.gap > least || ahead.gap < 5 + (m.speed * m.speed) / 5) continue;
+      least = ahead.gap;
+      best = m;
+    }
+    return best;
+  }
+
+  /** Jarak titik ini di depan pusat kendaraan menyusuri rutenya, dan seberapa jauh ke kiri. */
+  private along(m: Mover, x: number, z: number): { gap: number; left: number } | null {
+    let best: { gap: number; left: number } | null = null;
+    let least = 14;
+    for (const piece of m.pieces) {
+      if (!piece.lane || piece.base + piece.path.length < m.s - 4) continue;
+      const p = piece.path.project(x, z);
+      if (p.distance >= least) continue;
+      least = p.distance;
+      best = { gap: piece.base + p.s - m.s, left: p.left };
+    }
+    return best;
+  }
+
+  call(actor: Actor, x: number, z: number, aboard = false): void {
+    (actor as Mover).hail = { x, z, stop: true, aboard, missed: false };
+  }
+
+  /** Lanjutkan perjalanan; `aboard` berarti penumpangnya masih di dalam. */
+  resume(actor: Actor, aboard: boolean): void {
+    const m = actor as Mover;
+    m.hail = aboard ? { x: 0, z: 0, stop: false, aboard, missed: false } : null;
+    m.waited = 0;
+  }
+
+  /** Titik berhenti berikutnya di rute, `metres` di depan kendaraan. */
+  nextStop(actor: Actor, metres: number): { x: number; z: number } {
+    const m = actor as Mover;
+    let at = m.s + metres + (m.speed * m.speed) / 5;
+    // Jangan menurunkan penumpang di tengah simpang.
+    for (let i = 0; i < 6 && !this.pieceAt(m, at).lane; i++) at += 6;
+    const piece = this.pieceAt(m, at);
+    const { x, z } = piece.path.at(Math.min(piece.path.length, at - piece.base), this.p);
+    return { x, z };
+  }
+
+  private pullOver(m: Mover, hail: Hail): void {
+    const ahead = this.along(m, hail.x, hail.z);
+    if (!ahead || ahead.gap < -3) {
+      hail.missed = true;
+      return;
+    }
+    m.stop = Math.min(m.stop, Math.max(0, ahead.gap) + 0.7);
+    const { lane } = this.pieceAt(m, m.s);
+    if (!lane || ahead.gap > 30) return;
+    m.blink = 1;
+    // Merapat ke tepi kiri, kecuali tepinya dipakai kendaraan parkir.
+    const [, kerb] = this.room(m, lane);
+    const taken = this.parked.some((a) => a.state === "parked" && Math.hypot(a.current.x - hail.x, a.current.z - hail.z) < 7);
+    const to = taken ? 0 : Math.max(0, kerb);
+    if (m.speed > 0.4 && this.sideClear(m, to)) m.want = to;
+  }
+
+  /**
+   * Pastikan ada kendaraan umum yang segera lewat: satu kendaraan yang sedang
+   * tidak terlihat dipindahkan ke hulu jalan ini. Mengembalikan false bila belum ada yang bisa.
+   */
+  bring(kind: VehicleKind, x: number, z: number): boolean {
+    const { focus } = this;
+    if (!focus) return false;
+    let lane: Lane | null = null;
+    let least = 11;
+    for (const l of this.net.lanes) {
+      if (l.index || l.link.dead || l.link.rank < (MIN_RANK[kind] ?? 0)) continue;
+      const p = l.path.project(x, z);
+      if (p.left < 0 || p.distance >= least || p.s < 2) continue;
+      least = p.distance;
+      lane = l;
+    }
+    if (!lane) return false;
+    // Mundur menyusuri hulu sampai cukup jauh untuk muncul tanpa terlihat.
+    const chain: Lane[] = [lane];
+    const links: Connector[] = [];
+    let room = lane.path.project(x, z).s;
+    while (room < 125 && chain.length < 9) {
+      const head = chain[0];
+      const turns = this.net.all.filter((l) => !l.dead && l.rank >= 1).flatMap((l) => l.out.filter((t) => t.to === head.link && Math.abs(t.angle) < 1.8));
+      turns.sort((a, b) => Math.abs(a.angle) - Math.abs(b.angle));
+      const found = turns.flatMap((t) => t.from.lanes.map((from) => this.net.connector(from, t))).find((c) => c.to === head && !chain.includes(c.from));
+      if (!found) break;
+      chain.unshift(found.from);
+      links.unshift(found);
+      room += found.path.length + found.from.path.length;
+    }
+    const start = Math.max(SPECS[kind].size.l, room - 130);
+    let base = 0;
+    const pieces: Piece[] = [];
+    chain.forEach((l, i) => {
+      pieces.push({ path: l.path, base, lane: l, connector: null });
+      base += l.path.length;
+      if (!links[i]) return;
+      pieces.push({ path: links[i].path, base, lane: null, connector: links[i] });
+      base += links[i].path.length;
+    });
+    const piece = pieces.findLast((p) => p.base <= start)!;
+    const at = piece.path.at(start - piece.base, this.p);
+    const far = Math.hypot(at.x - focus.x, at.z - focus.z);
+    if (far < RANGE.near || (far < 95 && this.visible(at.x, at.z, focus)) || !this.options.ready(at.x, at.z)) return false;
+    if (this.movers.some((o) => Math.hypot(o.current.x - at.x, o.current.z - at.z) < 9)) return false;
+    const hidden = this.movers.filter((m) => m.state === "drive" && !m.hail && !m.vacant && (Math.hypot(m.current.x - focus.x, m.current.z - focus.z) > RANGE.open || !this.visible(m.current.x, m.current.z, focus)));
+    const m = hidden.find((o) => o.kind === kind) ?? hidden.find((o) => o.kind !== "bus");
+    if (!m) return false;
+    this.bodies.remove(m.id);
+    for (const claim of this.claims.values()) claim.delete(m.id);
+    Object.assign(m, { id: this.nextId++, kind, rider: 0, dent: null, pieces, s: start, shift: 0, want: 0, habit: 0, lean: 0, speed: lane.link.speed * 0.7, waited: 0, slowed: 0, gap: NONE, stop: NONE, ended: false });
+    this.plan(m);
+    this.place(m, 0);
+    Object.assign(m.previous, m.current);
+    return true;
   }
 
   // ------------------------------------------------------------ tabrakan

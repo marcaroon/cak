@@ -39,7 +39,7 @@ export class Outfit {
 
 async function loadOutfit(motions: MotionLibrary, look: Appearance) {
   const { id, sex } = CHARACTERS.find((c) => c.id === look.character)!;
-  const outfit = new Outfit(id, await loadPerson(id, sex, motions, true));
+  const outfit = new Outfit(id, await loadPerson(id, sex, motions, true, true));
   try {
     outfit.dress(look.style);
     return outfit;

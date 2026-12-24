@@ -1,7 +1,7 @@
 import type { WalkInput } from "../people/Walker";
 import type { DriverInput } from "../vehicle/driverInput";
 
-export type GameAction = "camera" | "reset" | "map" | "pause" | "enter" | "interact" | "reply1" | "reply2" | "work" | "horn";
+export type GameAction = "camera" | "reset" | "map" | "pause" | "enter" | "interact" | "reply1" | "reply2" | "reply3" | "reply4" | "work" | "horn" | "phone" | "rude" | "crouch";
 export type TouchControl = "left" | "right" | "gas" | "brake" | "handbrake" | "jump";
 
 type Held = "forward" | "backward" | "left" | "right" | "space" | "run";
@@ -17,11 +17,15 @@ const HOLD_KEYS: Record<string, Held> = {
 const ACTION_KEYS: Record<string, GameAction> = {
   KeyC: "camera", KeyR: "reset", KeyM: "map", Escape: "pause", KeyF: "enter", KeyE: "interact", KeyJ: "work", KeyH: "horn",
   Digit1: "reply1", Digit2: "reply2", Numpad1: "reply1", Numpad2: "reply2",
+  Digit3: "reply3", Digit4: "reply4", Numpad3: "reply3", Numpad4: "reply4",
+  KeyP: "phone", KeyQ: "rude", KeyX: "crouch",
 };
 const TOUCH: Record<TouchControl, Held> = { left: "left", right: "right", gas: "forward", brake: "backward", handbrake: "space", jump: "space" };
 /** Radian per piksel. */
 const MOUSE_SPEED = 0.0023;
 const DRAG_SPEED = 0.0055;
+/** Tombol lari yang ditekan lagi dalam waktu ini berarti lari sekencangnya, milidetik. */
+const DOUBLE_TAP = 340;
 
 /** Keyboard, tetikus, dan sentuhan menjadi satu masukan untuk mobil dan pejalan kaki. */
 export class InputManager {
@@ -32,7 +36,11 @@ export class InputManager {
 
   private readonly keys = new Set<string>();
   private readonly touches = new Map<number, Held>();
-  private readonly stick = { x: 0, y: 0 };
+  private readonly stick = { x: 0, y: 0, far: false };
+  private ranAt = -Infinity;
+  private sprinting = false;
+  /** Klik tetikus dianggap tombol interaksi, misalnya selama memegang kamera ponsel. */
+  clickActs = false;
   private readonly turn = { x: 0, y: 0 };
   private touched = false;
   private locked = false;
@@ -81,6 +89,10 @@ export class InputManager {
     // Tombol UI yang masih terfokus tidak boleh ikut tertekan oleh spasi.
     if (e.target instanceof HTMLButtonElement && !e.target.closest("[data-dialog]")) e.target.blur();
     if (!(e.target instanceof HTMLElement && e.target.closest("[data-dialog]"))) e.preventDefault();
+    if (HOLD_KEYS[e.code] === "run" && !e.repeat) {
+      this.sprinting = e.timeStamp - this.ranAt < DOUBLE_TAP;
+      this.ranAt = e.timeStamp;
+    }
     this.keys.add(e.code);
     this.first();
   }
@@ -115,6 +127,7 @@ export class InputManager {
     const down = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || !wanted()) return;
       dragging = true;
+      if (this.clickActs && this.locked && e.button === 0) this.onAction("interact");
       this.capture(element);
     };
     const move = (e: PointerEvent) => dragging && !this.locked && wanted() && this.drag(e.movementX, e.movementY);
@@ -175,16 +188,18 @@ export class InputManager {
     this.touches.delete(pointer);
   }
 
-  /** Tongkat gerak di layar; x kanan, y maju, masing-masing -1 sampai 1. */
-  setStick(x: number, y: number): void {
+  /** Tongkat gerak di layar; x kanan, y maju, masing-masing -1 sampai 1. `far`: jarinya ditarik jauh melewati tepi. */
+  setStick(x: number, y: number, far = false): void {
     this.stick.x = x;
     this.stick.y = y;
+    this.stick.far = far;
     if (x || y) this.first();
   }
 
   releaseAll(): void {
     this.keys.clear();
     this.touches.clear();
+    this.stick.far = this.sprinting = false;
     this.stick.x = this.stick.y = this.turn.x = this.turn.y = 0;
   }
 
@@ -210,6 +225,7 @@ export class InputManager {
     out.y = y / size;
     // Tongkat yang didorong penuh berarti lari.
     out.run = this.held("run") || Math.hypot(this.stick.x, this.stick.y) > 0.92;
+    out.sprint = this.stick.far || (this.sprinting && this.held("run"));
     out.jump = this.held("space");
     return out;
   }

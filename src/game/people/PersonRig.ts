@@ -4,6 +4,7 @@ import { Footing, type Ground, type Stance } from "./Footing";
 import type { PersonModel } from "./models";
 import type { Motion, MotionName } from "./motion";
 import { PARTS, STRIDE as FIELDS, type Part } from "./Ragdoll";
+import { Transit, type Intent } from "./Transit";
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const FADE = 5;
@@ -11,6 +12,12 @@ const FADE = 5;
 const AIR_PHASE = 0.33;
 /** Mulai dan berhenti melangkah pada laju ini, m/detik; selisihnya mencegah bolak-balik. */
 const STRIDE = { on: 0.42, off: 0.34 };
+/** Jongkok: turunnya panggul, mundurnya, dan bungkuknya punggung. */
+const CROUCH = { drop: 0.36, back: 0.13, bow: 0.62, still: 0.06 };
+/** Melaju dan mengerem mendadak menekuk lutut, sampai sebanyak ini (meter dan radian). */
+const BRACE = { drop: 0.075, bow: 0.2, arms: 0.34 };
+/** Laju saat klip lari kencang mulai mengambil alih dan sepenuhnya berlaku. */
+const SPRINT = { from: 4.6, to: 5.7, lean: 0.05 };
 /** Batas leher: menoleh, menunduk, dan mendongak, radian. Di luar `turn` orang tidak menoleh ke belakang. */
 const NECK = { yaw: 1.2, down: 0.5, up: 0.45, turn: 2.1 };
 /** Jari kanan selain ibu jari; ruas pertamanya yang paling banyak menekuk saat mengepal. */
@@ -50,9 +57,11 @@ export interface Footed {
   ground: Ground;
   /** Sisa putaran badan menuju arah tujuan, radian. */
   turn: number;
+  /** Diisi untuk pemain: klip mulai, berhenti, dan berbalik mengikuti kemauannya. */
+  wish?: Intent;
 }
 
-type Base = "breathe" | "walk" | "run" | "sit";
+type Base = "breathe" | "walk" | "run" | "sit" | "sprint" | "crouchIdle";
 
 /** Satu orang di layar: rangka, campuran gerak, dan satu isyarat. */
 export class PersonRig {
@@ -66,6 +75,10 @@ export class PersonRig {
   stoop = 0;
   /** Pincang, 0 sampai 1. */
   limp = 0;
+  /** Badan direndahkan, 0 sampai 1. */
+  crouch = 0;
+  /** Klip yang waktunya diatur kegiatan, misalnya duduk ke bangku; menggantikan gerak lain sebesar `weight`. */
+  script: { name: MotionName; time: number; weight: number } | null = null;
   private readonly mixer: THREE.AnimationMixer;
   private readonly actions = new Map<MotionName, { action: THREE.AnimationAction; motion: Motion }>();
   private readonly bones = new Map<string, THREE.Object3D>();
@@ -84,14 +97,18 @@ export class PersonRig {
   private spin = 0;
   private lean = 0;
   private bank = 0;
+  /** Kuda-kuda saat melaju (positif) atau mengerem (negatif), -1 sampai 1. */
+  private brace = 0;
   private readonly head = { yaw: 0, pitch: 0, yawRate: 0, pitchRate: 0 };
   private readonly footing: Footing;
-  private readonly stance: Stance = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, spin: 0, turn: 0, striding: false, phase: 0, running: false, lean: 0, bank: 0, ground: () => 0 };
+  private readonly transit: Transit;
+  private readonly stance: Stance = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, spin: 0, turn: 0, striding: false, phase: 0, running: false, lean: 0, bank: 0, drop: 0, back: 0, tables: null, kneel: 0, ground: () => 0 };
   private readonly at = new THREE.Vector3();
   private readonly axis = new THREE.Vector3();
   private readonly delta = new THREE.Quaternion();
   private readonly nod = new THREE.Quaternion();
   private readonly above = new THREE.Quaternion();
+  private readonly angles = new THREE.Euler();
   private gesture: { name: MotionName; time: number; until: number; weight: number } | null = null;
 
   constructor(readonly model: PersonModel) {
@@ -114,6 +131,7 @@ export class PersonRig {
     }
     this.clip = ADJUSTED.map((name) => ({ bone: this.bone(name), pose: this.bone(name).quaternion.clone() }));
     this.hip.copy(this.bone("Pelvis").position);
+    this.transit = new Transit(model.steps ?? []);
     this.footing = new Footing(this.root, body, (name) => this.bone(name), model.gait);
   }
 
@@ -135,6 +153,16 @@ export class PersonRig {
 
   stop(): void {
     if (this.gesture) this.gesture.until = Math.min(this.gesture.until, this.gesture.time);
+  }
+
+  /** Lama satu klip, detik; 0 bila tidak dimuat. */
+  length(name: MotionName): number {
+    return this.actions.get(name)?.motion.seconds ?? 0;
+  }
+
+  /** Nama gerak peralihan yang sedang diputar. */
+  get passage(): MotionName | null {
+    return this.transit.step?.name ?? null;
   }
 
   get gesturing(): boolean {
@@ -159,8 +187,13 @@ export class PersonRig {
     this.sense(dt, speed, at.yaw);
     const wasStriding = this.striding;
     this.striding = speed > (this.striding ? STRIDE.off : STRIDE.on);
-    if (footed && this.striding && !wasStriding && this.moving < 0.3) this.phase = this.model.gait.start[this.footing.support(at)];
+    if (footed?.wish && this.seated < 0.02 && !this.airborne) {
+      if (this.transit.update(dt, speed, footed.turn, footed.wish, this.footing.support(at), this.footing.spread(at), this.footing.planted())) this.phase = 0;
+    } else this.transit.reset();
+    const { step } = this.transit;
+    if (footed && this.striding && !wasStriding && this.moving < 0.3 && !step) this.phase = this.model.gait.start[this.footing.support(at)];
     this.update(dt, speed);
+    this.settle();
     const planted = footed !== null && this.seated < 0.02 && !this.airborne;
     this.grip = clamp01(this.grip + (planted ? dt * 9 : -dt * 9));
     if (!footed || this.grip <= 0) {
@@ -168,10 +201,49 @@ export class PersonRig {
       if (!footed) this.grip = 0;
     } else {
       const { stance: s } = this;
-      Object.assign(s, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed, spin: this.spin, turn: footed.turn, striding: this.striding, phase: this.phase, running: this.hurry > 0.5, lean: this.lean + this.stoop + this.limp * 0.05, bank: this.bank + this.hobble(), ground: footed.ground });
+      Object.assign(s, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed, spin: this.spin, turn: footed.turn, striding: this.striding || (step !== null && this.transit.weight > 0.5), phase: this.phase, running: this.hurry > 0.5, kneel: this.kneel, lean: this.lean + this.stoop + this.limp * 0.05 + this.dash * SPRINT.lean, bank: this.bank + this.hobble(), drop: (this.crouch - this.kneel) * CROUCH.drop + Math.abs(this.brace) * BRACE.drop * (1 - this.transit.weight), back: (this.crouch - this.kneel) * CROUCH.back, ground: footed.ground });
+      s.tables = null;
+      if (step && this.transit.weight > 0.5) [s.tables, s.phase] = [step.touch, Math.min(0.999, this.transit.at)];
+      else if (this.dash > 0.5 && this.model.gait.sprint) s.tables = this.model.gait.sprint.touch;
       this.footing.apply(dt, s, this.grip);
     }
     if (footed) this.look(dt, at.yaw, footed.turn);
+  }
+
+  /** Seberapa dekat dengan lari tercepat, 0 sampai 1. */
+  private get dash(): number {
+    return clamp01((this.lastSpeed - SPRINT.from) / (SPRINT.to - SPRINT.from));
+  }
+
+  /** Jongkok diam memakai klip berlutut; bila klipnya tidak ada, badan cukup diturunkan. */
+  private get kneel(): number {
+    return this.model.gait.kneel ? this.crouch * (1 - this.moving) : 0;
+  }
+
+  /** Punggung membungkuk saat jongkok; saat berhenti mendadak lengan ikut menahan keseimbangan. */
+  private settle(): void {
+    const upright = 1 - this.seated;
+    // Klip berhenti sudah berisi condong dan ayunan lengannya sendiri.
+    const halt = Math.max(0, -this.brace) * (1 - this.transit.weight);
+    const bow = ((this.crouch - this.kneel) * CROUCH.bow + halt * BRACE.bow) * upright;
+    const spread = halt * BRACE.arms * upright;
+    if (bow < 0.002 && spread < 0.002) return;
+    this.root.updateMatrixWorld(true);
+    // Punggung menekuk ke depan, leher mengangkat pandangan kembali.
+    for (const [name, share] of [["Spine", 0.4], ["Spine1", 0.35], ["Spine2", 0.25], ["Neck", -0.4], ["Head", -0.4]] as const) this.tilt(name, bow * share, 0);
+    for (const [name, side] of [["LUpperArm", 1], ["RUpperArm", -1]] as const) this.tilt(name, spread * 0.7, spread * side);
+  }
+
+  /** Putar satu tulang di ruang badan, radian: `pitch` menunduk ke depan, `roll` mengangkat lengan ke kiri. */
+  tilt(name: string, pitch: number, roll: number): void {
+    if (Math.abs(pitch) + Math.abs(roll) < 1e-4) return;
+    const bone = this.bone(name);
+    this.root.getWorldQuaternion(this.above);
+    this.delta.setFromEuler(this.angles.set(pitch, 0, roll)).premultiply(this.above).multiply(this.above.invert());
+    bone.parent!.getWorldQuaternion(this.above);
+    this.nod.copy(this.above).invert().multiply(this.delta).multiply(this.above);
+    bone.quaternion.premultiply(this.nod);
+    bone.updateMatrixWorld(true);
   }
 
   /** Orang pincang menjatuhkan badannya ke kaki yang sehat pada tiap langkah kedua. */
@@ -228,6 +300,8 @@ export class PersonRig {
     this.lastSpeed = speed;
     const slow = 1 - Math.exp(-9 * dt);
     this.lean += (Math.min(0.1, Math.max(-0.12, push * 0.014)) - this.lean) * slow;
+    const strain = Math.abs(push) > 3.5 && this.seated < 0.02 ? Math.max(-1, Math.min(1, push / 9)) * clamp01(Math.max(speed, this.moving) - 0.3) : 0;
+    this.brace += (strain - this.brace) * (1 - Math.exp(-(Math.abs(strain) > Math.abs(this.brace) ? 13 : 5) * dt));
     this.bank += (Math.min(0.13, Math.max(-0.13, -speed * this.spin * 0.011)) - this.bank) * slow;
   }
 
@@ -271,6 +345,9 @@ export class PersonRig {
   }
 
   private hurry = 0;
+  /** Klip peralihan dan klip kegiatan yang terakhir diberi bobot. */
+  private changing: MotionName | null = null;
+  private scripted: MotionName | null = null;
 
   update(dt: number, speed: number): void {
     const walk = this.actions.get("walk")!.motion;
@@ -279,7 +356,10 @@ export class PersonRig {
     const hurry = (this.hurry += (clamp01((speed - walk.speed * 1.35) / (run.speed - walk.speed * 1.35)) - this.hurry) * (1 - Math.exp(-14 * dt)));
     // Lengan dan pinggul menyusul kaki, tidak berhenti dalam satu frame.
     const moving = (this.moving += (clamp01(speed / 0.55) - this.moving) * (1 - Math.exp(-10 * dt)));
-    const stride = walk.speed * walk.seconds * (1 - hurry) + run.speed * run.seconds * hurry;
+    const fast = this.actions.get("sprint")?.motion;
+    const dash = fast ? this.dash : 0;
+    const quick = fast ? run.speed * run.seconds * (1 - dash) + fast.speed * fast.seconds * dash : run.speed * run.seconds;
+    const stride = (walk.speed * walk.seconds * (1 - hurry) + quick * hurry) * (1 - this.crouch * 0.25);
     this.phase = (this.phase + (dt * speed) / stride) % 1;
     this.rest = (this.rest + dt) % breathe.seconds;
     this.air += ((this.airborne ? 1 : 0) - this.air) * (1 - Math.exp(-14 * dt));
@@ -299,18 +379,31 @@ export class PersonRig {
         this.set(g.name, solo * (1 - this.seated), Math.min(g.time, this.actions.get(g.name)!.motion.seconds - 0.01));
       }
     }
-    const upright = (1 - this.seated) * (1 - solo);
+    const { transit, script } = this;
+    if (this.scripted && this.scripted !== script?.name) this.set(this.scripted, 0);
+    this.scripted = script?.name ?? null;
+    const led = script && this.actions.has(script.name) ? script.weight : 0;
+    if (script) this.set(script.name, led, Math.min(script.time, (this.actions.get(script.name)?.motion.seconds ?? 1) - 0.01));
+    const change = transit.step ? transit.weight * (1 - solo) * (1 - this.seated) : 0;
+    if (this.changing && this.changing !== transit.step?.name) this.set(this.changing, 0);
+    this.changing = transit.step?.name ?? null;
+    if (transit.step) this.set(transit.step.name, change, Math.min(transit.step.seconds - 0.001, transit.at * transit.step.seconds));
+    const upright = (1 - this.seated) * (1 - solo) * (1 - change) * (1 - led);
     const ground = upright * (1 - this.air);
     const weights: Record<Base, number> = {
-      breathe: ground * (1 - moving),
+      breathe: ground * (1 - moving) * (1 - (this.model.gait.kneel ? this.crouch : 0)),
       walk: ground * moving * (1 - hurry),
-      run: ground * moving * hurry + upright * this.air,
-      sit: this.seated,
+      run: ground * moving * hurry * (1 - dash) + upright * this.air,
+      sit: this.seated * (1 - led),
+      sprint: ground * moving * hurry * dash,
+      crouchIdle: this.model.gait.kneel ? ground * (1 - moving) * this.crouch : 0,
     };
     this.set("breathe", weights.breathe, this.rest);
     this.set("walk", weights.walk, this.phase * walk.seconds);
     this.set("run", weights.run, (this.phase * (1 - this.air) + AIR_PHASE * this.air) * run.seconds);
     this.set("sit", weights.sit, this.rest);
+    if (fast) this.set("sprint", weights.sprint, ((this.phase + (this.model.gait.sprint?.shift ?? 0)) % 1) * fast.seconds);
+    this.set("crouchIdle", weights.crouchIdle, this.rest);
     // Mixer tidak menulis ulang pose yang tidak berubah, misalnya selama jeda.
     // Tanpa ini putaran tambahannya menumpuk tiap frame dan badannya melintir.
     const pelvis = this.bone("Pelvis");
