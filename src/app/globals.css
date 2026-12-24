@@ -121,7 +121,7 @@ body {
       line-height: 1.2;
       white-space: nowrap;
     }
-    .garage-list .value {
+    .garage-list .row .value {
       margin: 0;
       font-size: 0.6875rem;
     }
