@@ -57,7 +57,7 @@ export interface Surroundings {
 
 /** Kepekatan, gelapnya, dan banyaknya asap per detik saat menarik gas. */
 const SMOKE: Record<VehicleKind, readonly [veil: number, tone: number, rate: number]> = {
-  hatchback: [0.1, 0.6, 1.2], mpv: [0.1, 0.6, 1.2], angkot: [0.2, 0.34, 3], pickup: [0.26, 0.26, 3.5], bus: [0.36, 0.17, 7], motor: [0.13, 0.62, 1.6],
+  hatchback: [0.1, 0.6, 1.2], mpv: [0.1, 0.6, 1.2], angkot: [0.3, 0.3, 4], pickup: [0.38, 0.22, 5], bus: [0.55, 0.13, 12], motor: [0.13, 0.62, 1.6],
 };
 const LITTER = [["#8a7a2c", "#6f5a24", "#93732f", "#5f6a2a"], ["#e6a5bd", "#f0c3cf", "#d98aa8", "#8a7a2c"]];
 
@@ -167,25 +167,48 @@ export class Flock {
   }
 }
 
-/** Badan dan dua sayap; `aWing` jarak dari badan, negatif di kiri. */
+/** Jarak dari paruh ke ekor, tinggi sumbu, jari-jari, dan terangnya: paruh, kepala, leher, dada, badan, pangkal ekor. */
+const BODY = [[0.185, 0.2, 0.004, 0.9], [0.155, 0.21, 0.026, 0.62], [0.125, 0.212, 0.03, 0.62], [0.095, 0.185, 0.03, 0.5], [0.045, 0.14, 0.055, 0.78], [-0.03, 0.125, 0.06, 1.05], [-0.1, 0.13, 0.036, 1.15], [-0.14, 0.135, 0.012, 1]] as const;
+
+/** Badan bulat, ekor, kaki, dan dua sayap; `aWing` jarak dari badan, negatif di kiri; `aShade` terang bulunya. */
 function birdShape(): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
   const at: number[] = [];
   const wing: number[] = [];
+  const shade: number[] = [];
   const index: number[] = [];
-  const add = (points: [number, number, number, number][], faces: number[]) => {
+  /** Titik: x, y, z, jarak sayap, terang. */
+  const add = (points: [number, number, number, number, number][], faces: number[]) => {
     const base = wing.length;
-    for (const [x, y, z, w] of points) {
+    for (const [x, y, z, w, light] of points) {
       at.push(x, y, z);
       wing.push(w);
+      shade.push(light);
     }
     index.push(...faces.map((f) => f + base));
   };
-  // Badan: paruh, punggung, dada, dan ekor yang melebar.
-  add([[0, 0.17, 0.17, 0], [0.045, 0.12, 0.03, 0], [-0.045, 0.12, 0.03, 0], [0, 0.165, 0.02, 0], [0, 0.065, 0.02, 0], [0.04, 0.11, -0.2, 0], [-0.04, 0.11, -0.2, 0]], [0, 1, 3, 0, 3, 2, 0, 4, 1, 0, 2, 4, 3, 1, 5, 3, 5, 6, 3, 6, 2, 4, 5, 1, 4, 6, 5, 4, 2, 6]);
-  for (const s of [1, -1]) add([[0.03 * s, 0.15, 0.08, 0.05 * s], [0.03 * s, 0.15, -0.09, 0.05 * s], [0.17 * s, 0.15, 0.09, 0.5 * s], [0.17 * s, 0.15, -0.08, 0.5 * s], [0.34 * s, 0.15, -0.05, s]], [0, 1, 2, 1, 3, 2, 2, 3, 4]);
+  const sides = 6;
+  const ring: [number, number, number, number, number][] = [];
+  const skin: number[] = [];
+  BODY.forEach(([z, y, r, light], j) => {
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      ring.push([Math.sin(a) * r, y + Math.cos(a) * r, z, 0, light * (0.78 + 0.32 * Math.cos(a))]);
+      if (!j) continue;
+      const [b, n] = [(j - 1) * sides, (k + 1) % sides];
+      skin.push(b + k, b + n, b + sides + k, b + n, b + sides + n, b + sides + k);
+    }
+  });
+  add(ring, skin);
+  // Ekor melebar dengan ujung gelap.
+  add([[0.012, 0.142, -0.12, 0, 1], [-0.012, 0.142, -0.12, 0, 1], [0.034, 0.125, -0.215, 0, 0.35], [-0.034, 0.125, -0.215, 0, 0.35]], [0, 1, 2, 1, 3, 2]);
+  for (const s of [1, -1]) {
+    add([[0.022 * s, 0.08, 0.004, 0, 1.5], [0.022 * s, 0.08, -0.008, 0, 1.5], [0.022 * s, 0, 0.022, 0, 1.5], [0.03 * s, 0, 0.004, 0, 1.5]], [0, 1, 2, 1, 3, 2]);
+    add([[0.03 * s, 0.17, 0.07, 0.05 * s, 1.1], [0.03 * s, 0.17, -0.09, 0.05 * s, 1.1], [0.17 * s, 0.17, 0.08, 0.5 * s, 1], [0.17 * s, 0.17, -0.08, 0.5 * s, 0.6], [0.34 * s, 0.17, -0.05, s, 0.4]], [0, 1, 2, 1, 3, 2, 2, 3, 4]);
+  }
   g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
   g.setAttribute("aWing", new THREE.Float32BufferAttribute(wing, 1));
+  g.setAttribute("aShade", new THREE.Float32BufferAttribute(shade, 1));
   g.setIndex(index);
   return g;
 }
@@ -311,7 +334,7 @@ export class Ambience {
       side: THREE.DoubleSide,
       uniforms: shared,
       vertexShader: `${CITY_HEAD}
-        attribute float aWing; attribute vec4 aPose; attribute vec2 aBeat;
+        attribute float aWing; attribute float aShade; attribute vec4 aPose; attribute vec2 aBeat;
         uniform float uNow; uniform vec3 uSky;
         varying vec3 vLight;
         void main() {
@@ -323,14 +346,18 @@ export class Ambience {
           float flap = sin(uNow * 21.0 + aBeat.y * 5.0) * mix(0.16, 1.0, glide) * open;
           float reach = abs(aWing);
           p.y += flap * reach * 0.2 + reach * 0.05 * open;
-          p.x = mix(sign(aWing) * min(abs(position.x), 0.05), position.x, open);
-          p.z -= (1.0 - open) * reach * 0.12;
+          // Sayap terlipat menempel di sisi badan.
+          if (reach > 0.0) {
+            p.x = mix(sign(aWing) * (0.052 + reach * 0.012), p.x, open);
+            p.y = mix(0.165 - max(0.0, position.z) * 0.2 - step(0.0, position.z) * 0.02 - reach * 0.03, p.y, open);
+          }
+          p.z = mix(position.z * 0.9 - reach * 0.1, position.z, open);
           // Di tanah kepalanya turun naik mematuk.
           float peck = (1.0 - open) * smoothstep(0.35, 0.9, sin(uNow * (2.2 + fract(aBeat.y) * 1.6) + aBeat.y * 9.0));
-          p.y -= peck * max(0.0, position.z) * 0.75;
+          p.y -= peck * max(0.0, position.z - 0.03) * 1.15 * step(0.1, position.y);
           float s = sin(aPose.w), c = cos(aPose.w);
           p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c) + aPose.xyz;
-          float shade = mix(0.16, 0.34, fract(aBeat.y * 0.37)) * (0.75 + reach * 0.5);
+          float shade = mix(0.2, 0.42, fract(aBeat.y * 0.37)) * aShade;
           vec4 pool = poolAt(p.xz) * uNight;
           vLight = vec3(0.92, 0.96, 1.05) * shade * (uSky + pool.rgb * 0.4 * step(aPose.y, 6.0));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -389,7 +416,7 @@ export class Ambience {
       const [veil, , rate] = SMOKE[p.kind];
       // Paling pekat saat baru berjalan dari lampu merah.
       const effort = p.speed < 0.3 ? 0.35 : p.speed < 6 ? 1.4 : 0.5;
-      puff(p, rate * effort, veil * (p.speed < 6 ? 1 : 0.6));
+      puff(p, rate * effort, veil * (p.speed < 6 ? 1 : 0.8));
     }
     if (!car) return;
     const { pipe, throttle, wheels } = car;
@@ -406,7 +433,7 @@ export class Ambience {
       // Tanah, rumput, dan trotoar berdebu; aspal hanya sedikit.
       const loose = y > RAISED_Y * 0.6;
       const pace = Math.max(0, pipe.speed - (loose ? 3 : 9));
-      if (this.random() < pace * (loose ? 2.2 : 0.35) * dt) this.puff(x, y + 0.08, z, drift(), 0.35, drift(), 0.8 + this.random() * 0.9, loose ? 1.4 : 1.1, 0.52, (loose ? 0.26 : 0.07) * dry, 0);
+      if (this.random() < pace * (loose ? 2.2 : 0.35) * dt) this.puff(x, y + 0.08, z, drift(), 0.35, drift(), 0.8 + this.random() * 0.9, loose ? 1.4 : 1.1, 0.52, (loose ? 0.42 : 0.07) * dry, 0);
     }
   }
 
