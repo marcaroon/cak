@@ -35,7 +35,7 @@ Suara lama dan baru dijalankan bersamaan dengan 17 adegan yang sama, lalu keluar
 - Biaya di prosesor 0,156 ms per frame, dibanding 0,144 ms untuk suara lama. FPS-nya sama saat keduanya digilir di satu halaman pada 1280 × 720.
 - `tests/unit/audio.test.ts` memeriksa kelengkapan berkas, ukurannya, bisu, dan unduhan yang gagal.
 - Tes browser pertama kali dijalankan dengan 3 worker dan gagal di 5 dari 36. Jejaknya mencatat `GL_OUT_OF_MEMORY` dan `ERR_INSUFFICIENT_RESOURCES`: laptop kehabisan memori karena Chrome dan aplikasi lain ikut berjalan. Kelimanya lulus saat diulang, lalu seluruh 36 lulus dengan `--workers=2` di build yang sama, tanpa perubahan pada tes. Pakai `--workers=2` bila aplikasi lain sedang terbuka.
-- `npm run perf` hari itu turun menjadi P95 33 ms dan resolusinya turun sendiri ke 1728 × 972. Alat itu berjalan tanpa suara, dan laptopnya sedang memakai baterai dengan prosesor dibatasi 50 sampai 85%. **Perlu diulang saat laptop dicolok.**
+- `npm run perf` (sedang, 1080p, 30 detik, laptop dicolok): 59,88 FPS median dan P95 16,8 ms, siang cerah (2 frame di atas 33 ms) maupun malam hujan (1 frame). Saat laptop memakai baterai, P95 naik menjadi 33 ms dan resolusinya turun sendiri ke 1728 × 972. Ukur hanya saat laptop dicolok.
 
 ## Tampilan lebih realistis (K10)
 
