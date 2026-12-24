@@ -87,7 +87,7 @@ export class HeldView {
     if (style === 0) return;
     const wave = style === 2 ? Math.sin(this.clock * 7) * 0.05 : 0;
     hand(rig, "R", local(rig, -0.29 + wave, 1.52, 0.22, at), selfie, [0.7, -1, 0.1]);
-    if (style === 1) rig.clench("peace", selfie);
+    rig.clench(style === 1 ? "peace" : "open", selfie);
   }
 
   private eat(rig: PersonRig, shape: SnackShape, color: string, weight: number, lift: number): void {

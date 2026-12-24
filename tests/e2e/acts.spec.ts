@@ -49,10 +49,20 @@ const pass = (page: Page, seconds: number) => page.evaluate(async (steps) => {
   if (!own) delete (inner as { step?: () => void }).step;
 }, seconds * 60);
 
+/** Bangku terdekat yang seluruhnya kosong. */
+const freeBench = async (page: Page) => {
+  const find = () => page.evaluate(() => {
+    const { session, streamer } = window.__surabaya;
+    return streamer.spotsNear(session.viewer.x, session.viewer.z, 120, 0).find((s) => s.a > 0.45 && s.a < 0.47 && !session.people.list.some((c) => Math.hypot(c.x - s.x, c.z - s.z) < 2)) ?? null;
+  });
+  await expect.poll(find, { timeout: 20_000 }).not.toBeNull();
+  return (await find())!;
+};
+
 test("duduk di bangku, bersandar, dan jongkok", async ({ page }) => {
   const errors = watchErrors(page);
   await walkOut(page);
-  const bench = (await spots(page, 0)).find((s) => s.a > 0.45)!;
+  const bench = await freeBench(page);
   await stand(page, bench.x + Math.sin(bench.yaw) * 1.2, bench.z + Math.cos(bench.yaw) * 1.2, bench.yaw + 2.4);
   await expect(prompts(page)).toContainText("Duduk");
   await page.keyboard.press("KeyE");
@@ -115,7 +125,6 @@ test("membeli jajan lalu memakannya, dan menyapa dengan ketus", async ({ page })
   await expect(prompts(page)).toContainText("Ketus");
   await page.keyboard.press("KeyE");
   await expect(page.getByTestId("speech")).toContainText("Rp");
-  await pass(page, 0.5);
   await shot(page, "jajan-tawaran");
   await page.keyboard.press("Digit1");
   await expect.poll(() => page.evaluate(() => window.__surabaya.session.acts.snack?.snack.name ?? null)).not.toBeNull();
@@ -140,7 +149,7 @@ test("membeli jajan lalu memakannya, dan menyapa dengan ketus", async ({ page })
 test("ponsel: memotret, swafoto, album, peta, dan pesanan", async ({ page }) => {
   const errors = watchErrors(page);
   await walkOut(page);
-  const bench = (await spots(page, 0)).find((s) => s.a > 0.45)!;
+  const bench = await freeBench(page);
   await stand(page, bench.x + Math.sin(bench.yaw) * 1.1, bench.z + Math.cos(bench.yaw) * 1.1, bench.yaw + 1.5);
   await page.keyboard.press("KeyP");
   await expect(page.getByTestId("phone")).toContainText("Kamera");
@@ -249,7 +258,7 @@ test("semua kegiatan bisa dipakai dengan layar sentuh", async ({ browser }) => {
   await page.getByTestId("touch-crouch").tap();
   await expect.poll(() => page.evaluate(() => window.__surabaya.session.player.walker.crouched)).toBe(true);
   await page.getByTestId("touch-crouch").tap();
-  const bench = (await spots(page, 0)).find((s) => s.a > 0.45)!;
+  const bench = await freeBench(page);
   await stand(page, bench.x + Math.sin(bench.yaw) * 1.2, bench.z + Math.cos(bench.yaw) * 1.2, bench.yaw + 2.4);
   await page.getByRole("button", { name: "Duduk" }).tap();
   await expect(page.getByRole("button", { name: "Berdiri" })).toBeVisible({ timeout: 15_000 });

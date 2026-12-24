@@ -71,7 +71,10 @@ export class PlayerView {
       this.reaches = player.reaches;
       rig.play("door", 0.75);
     }
-    this.still = player.mode === "foot" && player.stride < 0.1 ? this.still + dt : 0;
+    // Orang yang memegang ponsel, jajanan, atau bola tidak melihat sekeliling.
+    const busy = acts.phone.screen !== "off" || !!acts.snack || !!acts.court?.holding;
+    if (busy && this.still < 0) rig.stop();
+    this.still = player.mode === "foot" && player.stride < 0.1 && !busy ? this.still + dt : 0;
     if (this.still > LOOK_AFTER) {
       this.still = -6;
       // Sesekali menepuk debu di baju, selebihnya melihat sekeliling.
