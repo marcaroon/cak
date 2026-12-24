@@ -1,11 +1,20 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
 import { BLOCK_RAY_GROUPS, FEET_RAY_GROUPS } from "../core/collisionGroups";
 import type { RoadGraph } from "../geo/roadGraph";
+import type { Line } from "./dialog";
+import { Ragdoll } from "./Ragdoll";
 import { SidewalkNet, type Placed, type SidewalkSpot } from "./SidewalkNet";
 import { swivel } from "./swivel";
+import { Outbursts, type Grievance } from "./temper";
 import { wrapAngle } from "./Walker";
 
-export type CitizenState = "walk" | "stand" | "talk" | "chat" | "dodge" | "guest" | "post";
+/**
+ * `stagger` tersenggol, `fall` terlempar dan tergeletak, `rise` bangun, `rant`
+ * marah, `watch` menonton kejadian, `return` kembali ke kendaraannya.
+ */
+export type CitizenState = "walk" | "stand" | "talk" | "chat" | "dodge" | "guest" | "post" | "stagger" | "fall" | "rise" | "rant" | "watch" | "return";
+/** Gerak tangan orang yang marah; `slam` menggebrak kap. */
+export type ArmUse = "point" | "fist" | "slam";
 /** Yang dilakukan tangannya dengan ponsel. */
 export type PhoneUse = "photo" | "scroll";
 
@@ -41,7 +50,34 @@ export interface Citizen {
   gaze: { x: number; y: number; z: number } | null;
   seated: boolean;
   phone: PhoneUse | null;
+  /** Badan yang sedang atau baru saja terlempar; null bila berdiri. */
+  fall: Ragdoll | null;
+  /** Kemajuan bangun dari jatuh, 0 sampai 1. */
+  rise: number;
+  /** Pincang, 1 sesaat setelah bangun lalu berkurang. */
+  limp: number;
+  arms: ArmUse | null;
+  /** Yang ditunjuk atau dimarahi. */
+  target: { x: number; y: number; z: number };
 }
+
+/** Urusan orang yang turun dari kendaraannya: marah dulu, lalu kembali ke titik ini. */
+export interface Errand {
+  x: number;
+  z: number;
+  done: boolean;
+  /** Kendaraannya sudah pergi; tidak ada yang bisa dinaiki lagi. */
+  lost: boolean;
+  /** Bagian kendaraan yang diperiksa lebih dulu. */
+  look: { x: number; z: number };
+}
+
+/** Kejadian yang perlu didengar atau dilihat pemain. */
+export type PeopleEvent =
+  | { kind: "hit"; who: Citizen; speed: number; nx: number; nz: number }
+  | { kind: "shout"; who: Citizen; line: Line }
+  | { kind: "slam"; who: Citizen }
+  | { kind: "bump"; who: Citizen };
 
 interface Mind extends Citizen {
   spot: SidewalkSpot;
@@ -69,6 +105,20 @@ interface Mind extends Citizen {
   busy: number;
   /** Jeda sebelum mau berhenti mengobrol dengan orang yang berpapasan. */
   aloof: number;
+  /** Sisa waktu terpaku sebelum kakinya bergerak menghindar. */
+  flinch: number;
+  /** Laju mobil yang mengagetkannya, m/detik. */
+  scare: number;
+  why: Grievance;
+  /** Sisa waktu mengejar, lalu jeda sampai umpatan dan gerak tangan berikutnya. */
+  chase: number;
+  hush: number;
+  fidget: number;
+  errand: Errand | null;
+  /** Sisa waktu memeriksa kendaraannya sendiri sebelum memarahi orang. */
+  inspect: number;
+  /** Benar selama ia berada di luar jalur trotoarnya. */
+  astray: boolean;
 }
 
 export interface CarThreat {
@@ -79,6 +129,8 @@ export interface CarThreat {
   vz: number;
   /** Setengah lebar dan panjang badan kendaraan. */
   half?: { x: number; z: number };
+  /** Moncong tegak seperti bus dan angkot: badan terdorong rata, tidak terangkat ke kap. */
+  flat?: boolean;
 }
 
 export interface CrowdFocus {
@@ -90,6 +142,8 @@ export interface CrowdFocus {
   /** Posisi pemain bila sedang berjalan kaki. */
   player: { x: number; z: number } | null;
   car: CarThreat;
+  /** Kendaraan warga yang sedang terlempar. */
+  loose?: readonly CarThreat[];
 }
 
 const SPAWN = { min: 22, max: 74 };
@@ -110,10 +164,25 @@ const CHAT = 1.05;
 const SIGHT = { min: 14, max: 110 };
 /** Penjual muncul dan hilang pada jarak ini, meter. */
 const POSTS = { hidden: 34, forget: 80 };
+/** Laju mendekat (m/detik) yang membuat orang terhuyung, dan yang menjatuhkannya. */
+const CONTACT = { nudge: 0.8, knock: 3.2 };
+/** Lama terpaku sebelum menghindar, menurut kesibukannya: paling cepat dan paling lambat. */
+const FLINCH = { alert: [0.1, 0.28], chat: [0.22, 0.42], phone: [0.32, 0.58], seated: [0.4, 0.7] } as const;
+const RISE_TIME = 2.2;
+/** Penonton mendekat sampai jarak ini, dan paling banyak sebanyak ini. */
+const CROWD = { range: 19, near: 4.6, most: 5 };
+/** Badan yang boleh disimulasikan bersamaan. */
+const FALLS = 5;
+/** Yang sedang tidak bisa diganggu urusan lain. */
+const UPSET: ReadonlySet<CitizenState> = new Set(["stagger", "fall", "rise", "rant", "return"]);
 /** Laju putar badan (rad/detik) dan percepatannya. */
 const TURN = { calm: 3.4, startled: 9, push: 24, jump: 90 };
 
-const still = () => ({ spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, phone: null, post: null, partner: null, busy: 0, aloof: 0 });
+const still = () => ({
+  spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, phone: null, post: null,
+  partner: null, busy: 0, aloof: 0,
+  fall: null, rise: 0, limp: 0, arms: null, target: { x: 0, y: 0, z: 0 }, flinch: 0, scare: 0, why: "close" as Grievance, chase: 0, hush: 0, fidget: 0, errand: null, inspect: 0, astray: false,
+});
 
 export class Pedestrians {
   readonly list: Mind[] = [];
@@ -127,19 +196,45 @@ export class Pedestrians {
   posts: readonly Post[] = [];
   /** Bangunan yang pantas dipotret. */
   sights: readonly { x: number; z: number }[] = [];
+  /** Kejadian sejak terakhir dibaca; pembacanya mengosongkan. */
+  readonly events: PeopleEvent[] = [];
   readonly net: SidewalkNet;
+  private readonly outbursts: Outbursts;
+  /** Posisi pemain di langkah sebelumnya, untuk mengetahui ia berlari. */
+  private lastPlayer: { x: number; z: number } | null = null;
   private nextId = 0;
   private spawnWait = 0;
   private readonly ray: RAPIER.Ray;
   private readonly p: Placed = { x: 0, z: 0, dx: 0, dz: 0 };
 
-  constructor(rapier: typeof RAPIER, private readonly world: RAPIER.World, graph: RoadGraph, private readonly ready: (x: number, z: number) => boolean, private readonly random: () => number = Math.random) {
+  constructor(private readonly rapier: typeof RAPIER, private readonly world: RAPIER.World, graph: RoadGraph, private readonly ready: (x: number, z: number) => boolean, private readonly random: () => number = Math.random) {
     this.net = new SidewalkNet(graph);
     this.ray = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    this.outbursts = new Outbursts(random);
   }
 
   clear(): void {
-    this.list.length = 0;
+    while (this.list.length) this.remove(this.list.length - 1);
+    this.events.length = 0;
+  }
+
+  private remove(i: number): void {
+    this.list[i].fall?.free();
+    this.list.splice(i, 1);
+  }
+
+  /** Badan yang sedang jatuh ikut dalam langkah fisika. */
+  beforeStep(dt: number): void {
+    for (const c of this.list) c.fall?.beforeStep(dt);
+  }
+
+  afterStep(dt: number): void {
+    for (const c of this.list) c.fall?.afterStep(dt);
+  }
+
+  /** Orang yang berada di luar trotoar karena suatu kejadian; pengendara harus berhenti untuk mereka. */
+  strays(): { x: number; z: number }[] {
+    return this.list.filter((c) => c.astray);
   }
 
   private ground(x: number, z: number, y: number): number {
@@ -270,25 +365,28 @@ export class Pedestrians {
 
   dismiss(guest: Citizen): void {
     const i = this.list.indexOf(guest as Mind);
-    if (i >= 0) this.list.splice(i, 1);
+    if (i >= 0) this.remove(i);
   }
 
   update(dt: number, focus: CrowdFocus): void {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i];
       if (c.state === "guest") continue;
-      if (Math.hypot(c.x - focus.x, c.z - focus.z) > FORGET || !this.ready(c.x, c.z)) this.list.splice(i, 1);
+      if (Math.hypot(c.x - focus.x, c.z - focus.z) > FORGET || !this.ready(c.x, c.z)) this.remove(i);
     }
     this.keepPosts(focus);
     let residents = this.list.filter((c) => c.state !== "guest" && !c.post).length;
     for (let i = this.list.length - 1; residents > this.target && i >= 0; i--) {
-      if (this.list[i].state === "guest" || this.list[i].post) continue;
-      this.list.splice(i, 1);
+      if (this.list[i].state === "guest" || this.list[i].post || UPSET.has(this.list[i].state)) continue;
+      this.remove(i);
       residents--;
     }
     this.spawnWait -= dt;
     if (this.looks > 0 && residents < this.target && this.spawnWait <= 0) this.spawnWait = this.spawn(focus) ? 0.12 : 0.04;
-    for (const c of this.list) this.step(c, dt, focus);
+    const { player } = focus;
+    const pace = player && this.lastPlayer && dt > 0 ? Math.hypot(player.x - this.lastPlayer.x, player.z - this.lastPlayer.z) / dt : 0;
+    this.lastPlayer = player && { x: player.x, z: player.z };
+    for (const c of this.list) this.step(c, dt, focus, pace);
   }
 
   /** Isi gerobak yang kosong; orangnya baru muncul di luar pandangan atau dari jauh. */
@@ -296,7 +394,7 @@ export class Pedestrians {
     const wanted = new Set(this.posts.map((p) => p.key));
     for (let i = this.list.length - 1; i >= 0; i--) {
       const { post, x, z } = this.list[i];
-      if (post && !wanted.has(post.key) && Math.hypot(x - focus.x, z - focus.z) > POSTS.hidden) this.list.splice(i, 1);
+      if (post && !wanted.has(post.key) && Math.hypot(x - focus.x, z - focus.z) > POSTS.hidden) this.remove(i);
     }
     if (this.looks === 0) return;
     for (const post of this.posts) {
@@ -318,10 +416,16 @@ export class Pedestrians {
     }
   }
 
-  private step(c: Mind, dt: number, focus: CrowdFocus): void {
+  private step(c: Mind, dt: number, focus: CrowdFocus, playerPace: number): void {
     c.timer -= dt;
     c.aloof -= dt;
+    c.limp = Math.max(0, c.limp - dt / 45);
+    if (c.fall) {
+      this.recover(c, dt, focus);
+      return;
+    }
     this.watchCar(c, focus.car);
+    for (const car of focus.loose ?? []) this.watchCar(c, car);
     let want = 0;
     let face = c.yaw;
     switch (c.state) {
@@ -384,15 +488,51 @@ export class Pedestrians {
         }
         break;
       case "dodge":
+        c.flinch -= dt;
+        if (c.flinch > 0) break;
         face = Math.atan2(c.away.x, c.away.z);
         want = 3.4;
-        if (c.timer <= 0) {
+        if (c.timer > 0) break;
+        if (c.scare > 5 && this.random() < 0.6) this.provoke(c, "close", 4 + this.random() * 3);
+        else {
           c.state = "stand";
           c.timer = 3.5;
           c.face = Math.atan2(focus.car.x - c.x, focus.car.z - c.z);
           c.gesture = "shrug";
         }
+        break;
+      case "stagger":
+        // Terhuyung mundur sambil tetap menghadap yang menyenggol.
+        c.x += c.away.x * Math.max(0, c.timer) * 2.6 * dt;
+        c.z += c.away.z * Math.max(0, c.timer) * 2.6 * dt;
+        face = Math.atan2(-c.away.x, -c.away.z);
+        if (c.timer <= 0) this.provoke(c, c.why, c.why === "bump" ? 2.6 : 5 + this.random() * 3);
+        break;
+      case "rant":
+        [face, want] = this.rant(c, dt, focus);
+        break;
+      case "watch": {
+        const off = Math.hypot(c.target.x - c.x, c.target.z - c.z);
+        face = Math.atan2(c.target.x - c.x, c.target.z - c.z);
+        if (off > CROWD.near + (c.id % 4) * 0.8 && !this.obstacle(c.x, c.z, Math.sin(face), Math.cos(face), 0.9)) want = 1.5;
+        else if (!c.phone && c.id % 5 < 3) c.phone = "photo";
+        if (c.timer <= 0) this.resume(c, 20 + this.random() * 30);
+        break;
+      }
+      case "return": {
+        const { errand } = c;
+        const off = errand ? Math.hypot(errand.x - c.x, errand.z - c.z) : 0;
+        if (!errand || errand.lost || off < 0.55 || c.timer <= 0) {
+          if (errand) errand.done = true;
+          c.errand = null;
+          this.resume(c, 20 + this.random() * 30);
+          break;
+        }
+        face = Math.atan2(errand.x - c.x, errand.z - c.z);
+        want = 1.7;
+      }
     }
+    if (c.limp > 0.3) want = Math.min(want, 2.4) * (1 - c.limp * 0.35);
     const turn = wrapAngle(face - c.yaw);
     const startled = c.state === "dodge";
     c.spin = swivel(c.spin, turn, dt, startled ? TURN.startled : TURN.calm, startled ? TURN.jump : TURN.push);
@@ -407,8 +547,10 @@ export class Pedestrians {
     if (c.state === "dodge" && this.obstacle(c.x, c.z, Math.sin(c.yaw), Math.cos(c.yaw), 0.5)) mx = mz = c.speed = 0;
     c.x += mx;
     c.z += mz;
-    if (focus.player) this.giveWay(c, focus.player);
-    this.keepOutOfCar(c, focus.car);
+    if (focus.player) this.giveWay(c, focus.player, playerPace);
+    this.meetCar(c, focus.car);
+    for (const car of focus.loose ?? []) this.meetCar(c, car);
+    if (c.fall) return;
     c.check -= dt;
     if (c.check <= 0) {
       c.check = 0.16;
@@ -430,7 +572,8 @@ export class Pedestrians {
       c.sight.z = z;
       c.gaze = c.sight;
     };
-    if (c.state === "talk" && player) aim(player.x, c.floor + EYES.stand, player.z);
+    if (c.state === "rant" || c.state === "watch" || c.state === "stagger") aim(c.target.x, c.target.y, c.target.z);
+    else if (c.state === "talk" && player) aim(player.x, c.floor + EYES.stand, player.z);
     else if (c.state === "guest") c.gaze = null;
     else if (c.state === "dodge" || (c.state === "stand" && c.gesture === "shrug")) aim(car.x, c.floor + 1, car.z);
     else if (c.glance > 0) return;
@@ -453,7 +596,7 @@ export class Pedestrians {
   /** Suara keras di titik ini: warga di sekitarnya menoleh. */
   notice(x: number, y: number, z: number, range: number): void {
     for (const c of this.list) {
-      if (c.state === "guest" || c.state === "talk" || Math.hypot(c.x - x, c.z - z) > range) continue;
+      if (c.state === "guest" || c.state === "talk" || UPSET.has(c.state) || Math.hypot(c.x - x, c.z - z) > range) continue;
       c.sight = { x, y, z };
       c.gaze = c.sight;
       c.glance = 1.6 + this.random() * 1.2;
@@ -497,6 +640,7 @@ export class Pedestrians {
     const here = this.net.at(c.spot, c.spot.s, c.lateral + c.shift, this.p);
     const lag = Math.hypot(here.x - c.x, here.z - c.z);
     if (lag < 1.6) c.spot.s += Math.max(0.25, c.speed) * dt;
+    if (lag < 0.7) c.astray = false;
     if (c.spot.s >= total - c.corner.cut) {
       c.spot = { ...c.corner.next };
       const [near, far] = this.net.lateral(c.spot.edge);
@@ -554,7 +698,7 @@ export class Pedestrians {
 
   /** Lompat menjauh bila mobil akan melintas terlalu dekat dalam satu detik. */
   private watchCar(c: Mind, car: CarThreat): void {
-    if (c.state === "dodge" || c.state === "guest") return;
+    if (c.state === "dodge" || c.state === "guest" || c.state === "stagger") return;
     const speed = Math.hypot(car.vx, car.vz);
     if (speed < 2.2) return;
     const ox = c.x - car.x;
@@ -570,20 +714,216 @@ export class Pedestrians {
     const flip = this.obstacle(c.x, c.z, uz * s, -ux * s, 2.2) === "wall" ? -1 : 1;
     c.away.x = uz * s * flip + ux * 0.15;
     c.away.z = -ux * s * flip + uz * 0.15;
+    // Yang sibuk atau membelakangi mobil terlambat sadar, dan bisa benar-benar tertabrak.
+    const [quick, slow] = FLINCH[c.seated ? "seated" : c.phone ? "phone" : c.state === "chat" || c.state === "talk" ? "chat" : "alert"];
+    const behind = Math.sin(c.yaw) * ux + Math.cos(c.yaw) * uz > 0.3 ? 0.1 : 0;
+    c.flinch = quick + (slow - quick) * this.random() + behind;
+    c.scare = speed;
+    this.drop(c);
     c.state = "dodge";
+    c.timer = DODGE_TIME + c.flinch;
+  }
+
+  /** Hentikan kegiatannya: ponsel disimpan, obrolan putus, berdiri dari bangku. */
+  private drop(c: Mind): void {
     c.seated = false;
     c.phone = null;
     c.partner = null;
-    c.timer = DODGE_TIME;
     c.gesture = null;
+    c.arms = null;
   }
 
-  /** Mundur selangkah bila pemain menabrak badannya. */
-  private giveWay(c: Mind, player: { x: number; z: number }): void {
+  // ------------------------------------------------------------ marah dan jatuh
+  /** Buat orang ini marah selama `seconds`. */
+  private provoke(c: Mind, why: Grievance, seconds: number): void {
+    this.drop(c);
+    c.state = "rant";
+    c.why = why;
+    c.timer = seconds;
+    c.chase = why === "close" || why === "bump" ? 0 : 5;
+    c.hush = 0.15 + this.random() * 0.4;
+    c.fidget = why === "nudge" ? 0 : 0.5;
+    if (why === "nudge") c.arms = "slam";
+    c.astray ||= why !== "bump" && why !== "close";
+  }
+
+  /** Memaki, menunjuk, dan mengejar beberapa langkah. Mengembalikan arah hadap dan laju yang diinginkan. */
+  private rant(c: Mind, dt: number, focus: CrowdFocus): [number, number] {
+    const { car, player } = focus;
+    // Pemain yang sudah turun dimarahi langsung.
+    c.inspect -= dt;
+    const own = c.inspect > 0 && c.errand ? c.errand.look : null;
+    const at = own ?? player ?? car;
+    c.target.x = at.x;
+    c.target.z = at.z;
+    c.target.y = c.floor + (own ? 0.6 : player ? 1.5 : 1.05);
+    const dx = at.x - c.x;
+    const dz = at.z - c.z;
+    const d = Math.hypot(dx, dz) - (player ? 0 : (car.half ?? HALF_CAR).x);
+    const face = Math.atan2(dx, dz);
+    if (c.timer <= 0 || d > 45) {
+      c.arms = null;
+      if (c.errand && !c.errand.lost) {
+        c.state = "return";
+        c.timer = 14;
+      } else this.resume(c, 25 + this.random() * 30);
+      return [face, 0];
+    }
+    c.hush -= dt;
+    if (c.hush <= 0) {
+      c.hush = 3 + this.random() * 1.6;
+      this.events.push({ kind: "shout", who: c, line: this.outbursts.next(c.why) });
+    }
+    c.fidget -= dt;
+    if (c.arms === "slam" && c.fidget <= -0.32) {
+      if (c.fidget + dt > -0.32) this.events.push({ kind: "slam", who: c });
+      if (c.fidget < -0.95) c.fidget = 0;
+    }
+    if (c.fidget <= 0 && !(c.arms === "slam" && c.fidget > -0.95 && c.fidget !== 0)) {
+      const roll = this.random();
+      c.fidget = 1.3 + this.random() * 1.1;
+      c.arms = roll < 0.45 ? "point" : roll < 0.75 ? "fist" : null;
+      if (!c.arms) c.gesture = "shrug";
+    }
+    c.chase -= dt;
+    const near = own ? 1.5 : player ? 1.5 : 1.1;
+    if (c.chase <= 0 || d < near || d > 26 || this.obstacle(c.x, c.z, Math.sin(face), Math.cos(face), 0.8)) return [face, 0];
+    return [face, 2.7];
+  }
+
+  /** Lempar orang ini. `nx`, `nz` arah menjauh dari yang menabrak. */
+  private knock(c: Mind, car: CarThreat, nx: number, nz: number, closing: number): void {
+    const speed = Math.hypot(car.vx, car.vz);
+    this.throw(c, Math.min(1, 10 / Math.max(1, speed)) * car.vx + nx * 0.9, Math.min(2.4, 0.6 + closing * 0.13), Math.min(1, 10 / Math.max(1, speed)) * car.vz + nz * 0.9, car.flat ? 0.95 : 0.5);
+    c.why = "hit";
+    this.events.push({ kind: "hit", who: c, speed: closing, nx, nz });
+    this.gather(c);
+  }
+
+  /** `clear` untuk yang sudah berada di tengah kendaraan: badannya hanya mengenal tanah dan tembok. */
+  private throw(c: Mind, vx: number, vy: number, vz: number, top: number, clear = false): void {
+    this.drop(c);
+    c.fall?.free();
+    c.fall = new Ragdoll(this.rapier, this.world, c, { vx, vy, vz, top }, (this.random() - 0.5) * 4, clear);
+    c.state = "fall";
+    c.timer = 7;
+    c.rise = 0;
+    c.speed = c.spin = c.turn = 0;
+    c.gaze = null;
+    c.astray = true;
+    // Terlalu banyak badan sekaligus memberatkan fisika; yang paling lama jatuh dibekukan dulu.
+    const live = this.list.filter((o) => o.fall?.live);
+    if (live.length > FALLS) live[0].fall!.free();
+  }
+
+  /** Tergeletak, lalu bangun. */
+  private recover(c: Mind, dt: number, focus: CrowdFocus): void {
+    const body = c.fall!;
+    if (c.state === "fall") {
+      const hip = body.part("pelvis");
+      c.x = hip.x;
+      c.z = hip.z;
+      c.y = c.floor = this.ground(c.x, c.z, Math.min(c.y, hip.y));
+      if (body.live) {
+        if (body.rest < 0.35 && c.timer > 0) return;
+        body.free();
+        c.timer = 0.4 + this.random() * 1.1;
+      } else if (c.timer <= 0) {
+        c.state = "rise";
+        c.yaw = body.risingYaw();
+      }
+      return;
+    }
+    c.rise += dt / RISE_TIME;
+    this.meetCar(c, focus.car);
+    if (c.rise < 1 || (c.state as CitizenState) !== "rise") return;
+    c.fall = null;
+    c.rise = 0;
+    c.limp = 1;
+    if (!c.post) {
+      const spot = this.net.beside(c.x, c.z);
+      if (spot) {
+        c.spot = spot;
+        c.corner = this.net.corner(spot, c.lateral);
+      }
+    }
+    this.provoke(c, c.why, 8 + this.random() * 5);
+  }
+
+  /** Orang di sekitar kejadian mendekat, menonton, dan merekam. */
+  private gather(victim: Mind): void {
+    const seen = this.list
+      .filter((c) => c !== victim && (c.state === "walk" || c.state === "stand" || c.state === "chat"))
+      .map((c) => ({ c, d: Math.hypot(c.x - victim.x, c.z - victim.z) }))
+      .filter(({ d }) => d < CROWD.range)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, CROWD.most);
+    seen.forEach(({ c }, i) => {
+      this.drop(c);
+      c.state = "watch";
+      c.timer = 9 + this.random() * 6;
+      // Titik yang ditonton ikut bergerak bersama korbannya.
+      c.target = victim.target = { x: victim.x, y: victim.floor + 0.7, z: victim.z };
+      if (i === 0) this.events.push({ kind: "shout", who: c, line: this.outbursts.next("witness") });
+    });
+  }
+
+  /** Tersenggol pelan: terhuyung, lalu menggebrak kap atau mengomel. */
+  private nudge(c: Mind, nx: number, nz: number, why: Grievance): void {
+    if (UPSET.has(c.state)) return;
+    this.drop(c);
+    c.state = "stagger";
+    c.why = why;
+    c.timer = 0.55;
+    c.away.x = nx;
+    c.away.z = nz;
+    c.target.x = c.x - nx;
+    c.target.z = c.z - nz;
+    c.target.y = c.floor + 1.2;
+    this.events.push({ kind: "bump", who: c });
+  }
+
+  /**
+   * Pengemudi yang turun dari kendaraannya, atau pengendara yang terlempar dari
+   * motor bila `shove` diisi. Ia marah, lalu kembali ke `errand`.
+   */
+  alight(x: number, z: number, yaw: number, look: number, why: Grievance, errand: Errand, shove?: { vx: number; vy: number; vz: number; y: number }): Citizen | null {
+    const c = this.looks > look ? this.welcome(x, z, yaw, look) as Mind | null : null;
+    if (!c) return null;
+    c.errand = errand;
+    c.astray = true;
+    if (shove) {
+      c.y += shove.y;
+      this.throw(c, shove.vx, shove.vy, shove.vz, 1.1, true);
+      c.why = why;
+      this.gather(c);
+    } else {
+      this.provoke(c, why, 12 + this.random() * 4);
+      c.inspect = 2.6;
+      c.hush = 1.2;
+    }
+    return c;
+  }
+
+  /** Pemain minta maaf: marahnya reda. Mengembalikan jawabannya. */
+  calm(citizen: Citizen, seconds: number): Line {
+    const c = citizen as Mind;
+    c.arms = null;
+    c.gesture = "listen";
+    c.chase = 0;
+    c.hush = seconds + 9;
+    c.fidget = seconds + 9;
+    c.timer = seconds;
+    return this.outbursts.next("sorry");
+  }
+
+  /** Mundur selangkah bila pemain menabrak badannya; ditabrak sambil berlari membuatnya terhuyung. */
+  private giveWay(c: Mind, player: { x: number; z: number }, pace: number): void {
     const dx = c.x - player.x;
     const dz = c.z - player.z;
     const d = Math.hypot(dx, dz);
     if (d >= BODY || d < 0.01) return;
+    if (pace > 3 && c.state !== "guest" && c.state !== "talk" && !c.seated) this.nudge(c, dx / d, dz / d, "bump");
     // Bila di belakangnya ada pagar atau pot, ia menyingkir ke samping.
     for (const turn of [0, 0.8, -0.8, 1.5, -1.5]) {
       const [ux, uz] = [(dx * Math.cos(turn) - dz * Math.sin(turn)) / d, (dx * Math.sin(turn) + dz * Math.cos(turn)) / d];
@@ -596,8 +936,8 @@ export class Pedestrians {
     }
   }
 
-  /** Jaminan terakhir: warga tidak pernah berada di dalam badan mobil. */
-  private keepOutOfCar(c: Mind, car: CarThreat): void {
+  /** Warga tidak pernah berada di dalam badan mobil: didorong keluar, terhuyung, atau terlempar. */
+  private meetCar(c: Mind, car: CarThreat): void {
     const dx = c.x - car.x;
     const dz = c.z - car.z;
     const half = car.half ?? HALF_CAR;
@@ -609,10 +949,17 @@ export class Pedestrians {
     const ex = half.x + 0.33 - Math.abs(lx);
     const ez = half.z + 0.37 - Math.abs(lz);
     if (ex <= 0 || ez <= 0) return;
-    if (ex < ez) lx += Math.sign(lx || 1) * ex;
+    const aside = ex < ez;
+    if (aside) lx += Math.sign(lx || 1) * ex;
     else lz += Math.sign(lz || 1) * ez;
     c.x = car.x + cos * lx + sin * lz;
     c.z = car.z - sin * lx + cos * lz;
+    if (c.state === "guest") return;
+    const nx = aside ? cos * Math.sign(lx || 1) : sin * Math.sign(lz || 1);
+    const nz = aside ? -sin * Math.sign(lx || 1) : cos * Math.sign(lz || 1);
+    const closing = car.vx * nx + car.vz * nz;
+    if (closing > CONTACT.knock) this.knock(c, car, nx, nz, closing);
+    else if (closing > CONTACT.nudge) this.nudge(c, nx, nz, "nudge");
   }
 
   /** Warga terdekat yang bisa disapa dari posisi dan arah hadap ini. */
@@ -620,7 +967,8 @@ export class Pedestrians {
     let best: Citizen | null = null;
     let score = TALK_RANGE;
     for (const c of this.list) {
-      if (c.state === "dodge" || c.state === "talk" || c.state === "guest") continue;
+      // Yang marah masih bisa dimintai maaf.
+      if (c.state === "dodge" || c.state === "talk" || c.state === "guest" || (UPSET.has(c.state) && c.state !== "rant")) continue;
       const dx = c.x - x;
       const dz = c.z - z;
       const d = Math.hypot(dx, dz);

@@ -12,6 +12,8 @@ export const GROUND_GROUPS = pack(GROUND, CAR | PERSON | TRAFFIC);
 export const WALL_GROUPS = pack(WALL, CAR | PERSON | TRAFFIC);
 export const CAR_GROUPS = pack(CAR, GROUND | WALL | PERSON | TRAFFIC | CAR);
 export const PERSON_GROUPS = pack(PERSON, GROUND | WALL | CAR | TRAFFIC);
+/** Badan yang sudah tergeletak: tidak lagi mengganjal kolong kendaraan. */
+export const FALLEN_GROUPS = pack(PERSON, GROUND | WALL);
 export const TRAFFIC_GROUPS = pack(TRAFFIC, GROUND | WALL | CAR | PERSON | TRAFFIC);
 /** Sinar roda hanya boleh mengenai permukaan jalan, bukan tembok atau pohon. */
 export const WHEEL_RAY_GROUPS = pack(CAR, GROUND);

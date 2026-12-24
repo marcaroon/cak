@@ -3,6 +3,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { Footing, type Ground, type Stance } from "./Footing";
 import type { PersonModel } from "./models";
 import type { Motion, MotionName } from "./motion";
+import { PARTS, STRIDE as FIELDS, type Part } from "./Ragdoll";
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const FADE = 5;
@@ -12,10 +13,37 @@ const AIR_PHASE = 0.33;
 const STRIDE = { on: 0.42, off: 0.34 };
 /** Batas leher: menoleh, menunduk, dan mendongak, radian. Di luar `turn` orang tidak menoleh ke belakang. */
 const NECK = { yaw: 1.2, down: 0.5, up: 0.45, turn: 2.1 };
-/** Tulang yang diputar lagi sesudah klip: menoleh, menapak, serta memegang setir dan stang. */
-const ADJUSTED = ["Spine2", "Neck", "Head", ...["L", "R"].flatMap((s) => ["Thigh", "Calf", "Foot", "Toe0", "UpperArm", "Forearm", "Hand"].map((name) => s + name))];
+/** Jari kanan selain ibu jari; ruas pertamanya yang paling banyak menekuk saat mengepal. */
+const FINGERS = [1, 2, 3, 4].flatMap((n) => ["", "1", "2"].map((k) => `RFinger${n}${k}`));
+/** Tulang yang diputar lagi sesudah klip: menoleh, menapak, memegang setir dan stang, serta jatuh. */
+const ADJUSTED = ["Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head", ...FINGERS, ...["L", "R"].flatMap((s) => ["Thigh", "Calf", "Foot", "Toe0", "UpperArm", "Forearm", "Hand"].map((name) => s + name))];
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const UP = new THREE.Vector3(0, 1, 0);
+const SIDEWAYS = new THREE.Vector3(1, 0, 0);
+const CURL = new THREE.Vector3(0, 0, 1);
+
+/** Tulang yang mengikuti ruas badan jatuh, dari pangkal ke ujung; yang di antara dua ruas mengambil tengahnya. */
+const DRAPE: readonly [bone: string, from: Part, to: Part, share: number][] = [
+  ["Pelvis", "pelvis", "pelvis", 0], ["Spine", "pelvis", "pelvis", 0], ["Spine1", "pelvis", "chest", 0.5], ["Spine2", "chest", "chest", 0], ["Neck", "chest", "head", 0.5], ["Head", "head", "head", 0],
+  ...(["L", "R"] as const).flatMap((s): [string, Part, Part, number][] => (["UpperArm", "Forearm", "Thigh", "Calf"] as const).map((n) => [`${s}${n}`, `${s}${n}`, `${s}${n}`, 0])),
+];
+
+/** Putaran tulang saat berdiri diam menghadap +Z, satu set per model. */
+const standing = new WeakMap<PersonModel, Map<string, THREE.Quaternion>>();
+
+/** Siapkan sebelum orangnya muncul, supaya tabrakan pertama tidak menunggu. */
+export function measureStance(model: PersonModel): Map<string, THREE.Quaternion> {
+  let turns = standing.get(model);
+  if (turns) return turns;
+  turns = new Map();
+  const rig = new PersonRig(model);
+  rig.update(0, 0);
+  rig.root.updateMatrixWorld(true);
+  for (const name of [...DRAPE.map(([bone]) => bone), "LFoot", "RFoot"]) turns.set(name, rig.bone(name).getWorldQuaternion(new THREE.Quaternion()));
+  rig.dispose();
+  standing.set(model, turns);
+  return turns;
+}
 
 /** Yang diketahui game tentang orang ini; tanpa ini rangka hanya memutar klip. */
 export interface Footed {
@@ -34,11 +62,16 @@ export class PersonRig {
   airborne = false;
   /** Titik dunia yang dilihat; null memandang ke depan. */
   gaze: { x: number; y: number; z: number } | null = null;
+  /** Condong tambahan ke depan, radian: positif saat marah, negatif saat terhuyung. */
+  stoop = 0;
+  /** Pincang, 0 sampai 1. */
+  limp = 0;
   private readonly mixer: THREE.AnimationMixer;
   private readonly actions = new Map<MotionName, { action: THREE.AnimationAction; motion: Motion }>();
   private readonly bones = new Map<string, THREE.Object3D>();
   /** Pose dari klip saja, sebelum tulangnya diputar lagi. */
   private readonly clip: { bone: THREE.Object3D; pose: THREE.Quaternion }[];
+  private readonly hip = new THREE.Vector3();
   private readonly mesh: THREE.SkinnedMesh;
   private phase = Math.random();
   private rest = Math.random() * 3;
@@ -80,6 +113,7 @@ export class PersonRig {
       this.actions.set(name, { action, motion });
     }
     this.clip = ADJUSTED.map((name) => ({ bone: this.bone(name), pose: this.bone(name).quaternion.clone() }));
+    this.hip.copy(this.bone("Pelvis").position);
     this.footing = new Footing(this.root, body, (name) => this.bone(name), model.gait);
   }
 
@@ -134,10 +168,53 @@ export class PersonRig {
       if (!footed) this.grip = 0;
     } else {
       const { stance: s } = this;
-      Object.assign(s, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed, spin: this.spin, turn: footed.turn, striding: this.striding, phase: this.phase, running: this.hurry > 0.5, lean: this.lean, bank: this.bank, ground: footed.ground });
+      Object.assign(s, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed, spin: this.spin, turn: footed.turn, striding: this.striding, phase: this.phase, running: this.hurry > 0.5, lean: this.lean + this.stoop + this.limp * 0.05, bank: this.bank + this.hobble(), ground: footed.ground });
       this.footing.apply(dt, s, this.grip);
     }
     if (footed) this.look(dt, at.yaw, footed.turn);
+  }
+
+  /** Orang pincang menjatuhkan badannya ke kaki yang sehat pada tiap langkah kedua. */
+  private hobble(): number {
+    return this.striding ? this.limp * 0.11 * Math.max(0, Math.sin(this.phase * Math.PI * 2)) : 0;
+  }
+
+  /**
+   * Timpa pose klip dengan badan yang jatuh: letak panggul dan rotasi tiap ruas
+   * di ruang dunia, susunannya sama dengan `Ragdoll.pose`. `weight` 1 sepenuhnya jatuh.
+   */
+  drape(parts: Float32Array, feet: readonly [number, number], weight: number): void {
+    const rest = measureStance(this.model);
+    const { root, delta, nod, above, at } = this;
+    root.updateMatrixWorld(true);
+    const pelvis = this.bone("Pelvis");
+    pelvis.position.lerp(pelvis.parent!.worldToLocal(at.set(parts[0], parts[1], parts[2])), weight);
+    const turn = (name: string, q: THREE.Quaternion) => {
+      const bone = this.bone(name);
+      bone.parent!.getWorldQuaternion(above);
+      bone.quaternion.slerp(above.invert().multiply(q), weight);
+      bone.updateWorldMatrix(false, false);
+    };
+    for (const [name, from, to, share] of DRAPE) {
+      delta.fromArray(parts, PARTS.indexOf(from) * FIELDS + 3);
+      if (share) delta.slerp(nod.fromArray(parts, PARTS.indexOf(to) * FIELDS + 3), share);
+      turn(name, delta.multiply(rest.get(name)!));
+    }
+    for (const [i, calf, foot] of [[0, "LCalf", "LFoot"], [1, "RCalf", "RFoot"]] as const) {
+      delta.fromArray(parts, PARTS.indexOf(calf) * FIELDS + 3).multiply(nod.setFromAxisAngle(SIDEWAYS, feet[i])).multiply(rest.get(foot)!);
+      turn(foot, delta);
+    }
+    pelvis.updateMatrixWorld(true);
+  }
+
+  /** Tekuk jari kanan: mengepal, atau menyisakan telunjuk untuk menunjuk. */
+  clench(shape: "fist" | "point", amount: number): void {
+    if (amount <= 0) return;
+    FINGERS.forEach((name, i) => {
+      if (shape === "point" && i < 3) return;
+      this.bone(name).quaternion.multiply(this.nod.setFromAxisAngle(CURL, (i % 3 === 0 ? 1.25 : 1.45) * amount));
+    });
+    this.bone("RHand").updateMatrixWorld(true);
   }
 
   /** Percepatan dan putaran badan, dihaluskan, untuk condong seperti orang sungguhan. */
@@ -236,9 +313,12 @@ export class PersonRig {
     this.set("sit", weights.sit, this.rest);
     // Mixer tidak menulis ulang pose yang tidak berubah, misalnya selama jeda.
     // Tanpa ini putaran tambahannya menumpuk tiap frame dan badannya melintir.
+    const pelvis = this.bone("Pelvis");
     for (const { bone, pose } of this.clip) bone.quaternion.copy(pose);
+    pelvis.position.copy(this.hip);
     this.mixer.update(0);
     for (const { bone, pose } of this.clip) pose.copy(bone.quaternion);
+    this.hip.copy(pelvis.position);
   }
 
   dispose(): void {

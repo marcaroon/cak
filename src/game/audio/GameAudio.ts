@@ -262,6 +262,18 @@ export class GameAudio {
   }
 
   /** Telapak kaki di trotoar: bunyi pendek dan teredam. */
+  /** Kap digebrak atau orang tersenggol: pendek dan kering. */
+  bang(level: number): void {
+    if (level > 0.02) this.puff(level, 1250, 0.09);
+  }
+
+  /** Badan menghantam bodi: berat, tanpa bunyi logam. */
+  body(level: number): void {
+    if (level < 0.02 || this.ctx?.state !== "running") return;
+    this.thud(level * 0.5);
+    this.puff(level * 0.6, 520, 0.16);
+  }
+
   footstep(running: boolean): void {
     if (!this.shot("step", running ? 0.2 : 0.11, 0.9 + Math.random() * 0.2)) this.puff(running ? 0.2 : 0.11, running ? 950 : 700, 0.07);
   }

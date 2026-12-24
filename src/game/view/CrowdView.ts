@@ -2,8 +2,10 @@ import * as THREE from "three";
 import type { GameSession } from "../core/GameSession";
 import { CITIZENS, disposePerson, loadPerson, type PersonModel } from "../people/models";
 import type { MotionLibrary } from "../people/motion";
-import { PersonRig } from "../people/PersonRig";
-import type { PhoneUse } from "../people/Pedestrians";
+import { measureStance, PersonRig } from "../people/PersonRig";
+import type { ArmUse, PhoneUse } from "../people/Pedestrians";
+import { rage } from "../people/rage";
+import { Tumble } from "../people/Tumble";
 import type { Visibility } from "../world/Visibility";
 import type { PhoneView } from "./PhoneView";
 
@@ -24,7 +26,8 @@ export class CrowdView {
   /** Menyiapkan shader dan tekstur di balik layar sebelum orangnya muncul. */
   rehearse: (person: THREE.Object3D) => Promise<void> = () => Promise.resolve();
   private readonly models: PersonModel[] = [];
-  private readonly rigs = new Map<number, { rig: PersonRig; look: number; close: boolean; phone: PhoneUse; lift: number }>();
+  private readonly rigs = new Map<number, { rig: PersonRig; look: number; close: boolean; phone: PhoneUse; lift: number; arms: ArmUse; clock: number; raise: number }>();
+  private readonly tumble = new Tumble();
   private readonly spare: PersonRig[][] = CITIZENS.map(() => []);
   private frame = 0;
   private closed = false;
@@ -48,6 +51,7 @@ export class CrowdView {
         disposePerson(model);
         return;
       }
+      measureStance(model);
       this.models.push(model);
       if (sex === "m") this.session.people.sitters.push(this.models.length - 1);
       this.session.people.looks = this.models.length;
@@ -72,7 +76,7 @@ export class CrowdView {
         rig.root.scale.setScalar(c.size);
         rig.seated = c.seated ? 1 : 0;
         this.group.add(rig.root);
-        entry = { rig, look: c.look, close: false, phone: "scroll", lift: 0 };
+        entry = { rig, look: c.look, close: false, phone: "scroll", lift: 0, arms: "point", clock: 0, raise: 0 };
         this.rigs.set(c.id, entry);
       }
       const { rig } = entry;
@@ -93,15 +97,30 @@ export class CrowdView {
       rig.gaze = c.gaze;
       const sit = c.seated ? 1 : 0;
       rig.seated = Math.abs(rig.seated - sit) < 0.02 ? sit : rig.seated + (sit - rig.seated) * Math.min(1, dt * 5);
+      const stoop = c.state === "rant" ? 0.07 : c.state === "stagger" ? -0.17 : 0;
+      rig.stoop += (stoop - rig.stoop) * Math.min(1, dt * 9);
+      rig.limp = c.limp;
       this.footed.turn = c.turn;
       this.above = c.y + 0.6;
       if (!rig.root.visible) rig.root.position.set(c.x, c.y, c.z);
-      else if (far < FULL_RATE) rig.move(dt, c.speed, c, entry.close ? this.footed : null);
+      else if (c.fall) {
+        // Klip dibekukan pada saat tertabrak, lalu badannya mengambil alih dalam sekejap.
+        const weight = this.tumble.read(c, this.session.alpha);
+        rig.move(c.state === "rise" ? dt : 0, 0, c, null);
+        rig.drape(this.tumble.parts, this.tumble.feet, weight);
+      } else if (far < FULL_RATE) rig.move(dt, c.speed, c, entry.close ? this.footed : null);
       else {
         rig.root.position.set(c.x, c.y, c.z);
         rig.root.rotation.y = c.yaw;
         if ((this.frame + c.id) % 2 === 0) rig.update(dt * 2, c.speed);
       }
+      if (c.arms && (entry.raise < 0.05 || entry.arms === c.arms)) {
+        if (entry.arms !== c.arms || entry.raise <= 0) entry.clock = 0;
+        entry.arms = c.arms;
+      }
+      entry.clock += dt;
+      entry.raise = Math.min(1, Math.max(0, entry.raise + (c.arms === entry.arms ? dt : -dt) * 5));
+      if (rig.root.visible && entry.raise > 0 && far < FULL_RATE && !c.fall) rage(rig, entry.arms, c.target, c.yaw, entry.clock, entry.raise);
       const raise = c.phone !== null && far < PHONE_RANGE;
       if (c.phone && entry.lift < 0.05) entry.phone = c.phone;
       entry.lift = Math.min(1, Math.max(0, entry.lift + (raise && entry.phone === c.phone ? dt : -dt) * 1.8));

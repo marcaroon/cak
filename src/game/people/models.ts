@@ -9,6 +9,12 @@ export const CITIZENS: readonly { id: string; sex: Sex }[] = [
   { id: "m1", sex: "m" }, { id: "f1", sex: "f" }, { id: "m2", sex: "m" }, { id: "f2", sex: "f" }, { id: "m3", sex: "m" }, { id: "f3", sex: "f" }, { id: "m4", sex: "m" },
 ];
 
+/** Wajah pengendara atau sopir; tetap sama setiap kali orangnya terlihat. `sex` 1 laki-laki, 2 perempuan. */
+export function riderLook(seed: number, sex: 1 | 2): number {
+  const fitting = CITIZENS.map((_, i) => i).filter((i) => (CITIZENS[i].sex === "m") === (sex === 1));
+  return fitting[Math.floor(((seed * 613.7) % 1) * fitting.length)];
+}
+
 export interface PersonModel {
   scene: THREE.Group;
   motions: MotionSet;

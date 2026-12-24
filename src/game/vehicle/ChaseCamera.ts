@@ -48,6 +48,10 @@ export class ChaseCamera {
   /** Tertinggal saat menekan gas, maju saat mengerem, meter. */
   private surge = 0;
   private lastSpeed = 0;
+  /** Guncangan ringan saat terbentur; 0 mematikannya. */
+  shake = 1;
+  private tremor = 0;
+  private clock = 0;
   private readonly target = new THREE.Vector3();
   private readonly probe: CameraProbe;
 
@@ -59,11 +63,16 @@ export class ChaseCamera {
     this.yaw = headingOf(pose);
     this.clearance = 1;
     this.groundY = pose.y;
-    this.lead = this.surge = this.lastSpeed = 0;
+    this.lead = this.surge = this.lastSpeed = this.tremor = 0;
     const p = PRESETS[this.preset];
     this.distance = p.distance * scale.distance;
     this.height = p.height * scale.height;
     this.look = p.look * scale.height;
+  }
+
+  /** `strength` adalah perubahan kecepatan akibat benturan, m/detik. */
+  jolt(strength: number): void {
+    this.tremor = Math.min(1, Math.max(this.tremor, strength / 7) + strength * 0.02);
   }
 
   update(dt: number, camera: THREE.PerspectiveCamera, { pose, speed, vx, vz, steer, scale }: CameraSubject): void {
@@ -106,6 +115,16 @@ export class ChaseCamera {
     this.target.set(pose.x + dirX * ahead + dirZ * this.lead, this.groundY + this.look * 0.72, pose.z + dirZ * ahead - dirX * this.lead);
     camera.up.set(0, 1, 0);
     camera.lookAt(this.target);
+    this.tremor *= Math.exp(-6.5 * dt);
+    if (this.tremor > 0.01 && this.shake > 0) {
+      // Tiga gelombang yang tidak seirama: terasa terbentur, bukan bergetar seperti mesin.
+      this.clock += dt;
+      const t = this.clock * 34;
+      const k = this.tremor * this.shake;
+      camera.rotateX(Math.sin(t) * 0.016 * k);
+      camera.rotateY(Math.sin(t * 0.83 + 1.7) * 0.012 * k);
+      camera.rotateZ(Math.sin(t * 0.61 + 0.6) * 0.014 * k);
+    }
 
     this.fov = damp(this.fov, BASE_FOV + fast * 13, 3, dt);
     if (Math.abs(camera.fov - this.fov) > 0.01) {

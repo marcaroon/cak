@@ -30,6 +30,19 @@ export interface Actor {
   seed: number;
   /** 0 tanpa pengendara, 1 laki-laki, 2 perempuan. */
   rider: 0 | 1 | 2;
+  /** Lama diam sesudah tertabrak, detik. */
+  rest: number;
+  /** Pengemudinya sedang turun; kendaraan menunggu. */
+  vacant: boolean;
+}
+
+/** Kendaraan warga yang baru saja ditabrak pemain. */
+export interface Crash {
+  actor: Actor;
+  /** Laju relatif dan kecepatan mobil pemain. */
+  speed: number;
+  vx: number;
+  vz: number;
 }
 
 interface Piece {
@@ -60,7 +73,8 @@ interface Mover extends Actor {
   waited: number;
   slowed: number;
   patience: number;
-  rest: number;
+  /** Jeda sebelum mengklakson lagi karena dipepet. */
+  cross: number;
   rise: number;
   from: Pose;
   ended: boolean;
@@ -94,6 +108,8 @@ export interface TrafficFocus {
   /** Mobil pemain, juga saat ditinggal di jalan. */
   cars: PlayerCar[];
   foot: { x: number; z: number } | null;
+  /** Warga yang sedang berada di jalan karena suatu kejadian. */
+  crowd?: readonly { x: number; z: number }[];
 }
 
 export interface Honk {
@@ -132,6 +148,10 @@ const SAMPLE = 1.4;
 const THINK = 0.1;
 const NONE = 1e4;
 const FOOT_OWNER = -100;
+/** Warga di jalan bukan pemain, jadi tidak diklakson dan tidak disalip lewat jalur lawan. */
+const CROWD_OWNER = -50;
+/** Lama menunggu pengemudi yang turun sebelum jalan tanpanya. */
+const VACANCY = 60;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -157,6 +177,10 @@ export class Traffic {
   readonly movers: Mover[] = [];
   readonly parked: Actor[] = [];
   readonly honks: Honk[] = [];
+  /** Tabrakan sejak terakhir dibaca. */
+  readonly crashes: Crash[] = [];
+  /** Klakson balasan dari kendaraan di sekitarnya, menunggu giliran. */
+  private readonly echoes: { actor: Actor; wait: number }[] = [];
   /** Jumlah kendaraan berjalan yang diinginkan. */
   target = 24;
   /** Jarak dan jumlah kendaraan parkir yang ditampilkan. */
@@ -197,6 +221,7 @@ export class Traffic {
     this.movers.length = 0;
     this.claims.clear();
     this.refresh = 0;
+    this.echoes.length = this.crashes.length = 0;
   }
 
   // ------------------------------------------------------------ satu langkah
@@ -219,6 +244,28 @@ export class Traffic {
     for (const a of this.parked) Object.assign(a.previous, a.current);
     this.bodies.sync(this.movers, this.parked, focus);
     for (const car of focus.cars) this.watchContact(car, dt);
+    for (let i = this.echoes.length - 1; i >= 0; i--) {
+      const e = this.echoes[i];
+      if ((e.wait -= dt) > 0) continue;
+      this.echoes.splice(i, 1);
+      this.honk(e.actor);
+    }
+  }
+
+  private honk(a: Actor): void {
+    this.honks.push({ x: a.current.x, z: a.current.z, kind: a.kind });
+  }
+
+  /** Klakson yang ditiru satu dua kendaraan di sekitarnya. */
+  private complain(m: Mover): void {
+    this.honk(m);
+    let most = 2;
+    for (const o of this.movers) {
+      if (!most || o === m || o.state !== "drive" || o.speed > 5 || this.echoes.some((e) => e.actor === o)) continue;
+      if (Math.hypot(o.current.x - m.current.x, o.current.z - m.current.z) > 28 || this.random() > 0.55) continue;
+      this.echoes.push({ actor: o, wait: 0.3 + this.random() * 1.1 });
+      most--;
+    }
   }
 
   /** Sesudah dunia fisika maju: baca posisi kendaraan yang terlempar. */
@@ -228,8 +275,8 @@ export class Traffic {
         if (a.state !== "loose") continue;
         const moving = this.bodies.read(a);
         const m = a as Mover;
-        m.rest = moving < 0.35 ? (m.rest ?? 0) + dt : 0;
-        if (m.rest < 1.7) continue;
+        m.rest = moving < 0.35 ? m.rest + dt : 0;
+        if (m.rest < (a.vacant ? VACANCY : 1.7)) continue;
         if (a.id > 0 && this.rejoin(m)) continue;
         a.state = "parked";
         a.speed = 0;
@@ -324,7 +371,7 @@ export class Traffic {
       id: this.nextId++, kind, state: "drive", previous: newPose(), current: newPose(), yaw: Math.atan2(p.dx, p.dz), speed: link.speed * 0.6, steer: 0, spin: 0, braking: false, blink: 0, seed,
       rider: kind === "motor" ? (this.random() < 0.68 ? 1 : 2) : 0, pieces: [{ path: lane.path, base: 0, lane, connector: null }], s, shift: 0, want: 0,
       habit: kind === "motor" ? this.random() * 0.9 : 0, cruise: (kind === "bus" ? 0.82 : kind === "motor" ? 1.02 : 0.92) + this.random() * 0.22, lean: 0, think: this.random() * THINK,
-      gap: NONE, gapSpeed: 0, gapPlayer: false, stop: NONE, limit: 20, waited: 0, slowed: 0, patience: 2.5 + this.random() * 2, rest: 0, rise: 0, from: newPose(), ended: false,
+      gap: NONE, gapSpeed: 0, gapPlayer: false, stop: NONE, limit: 20, waited: 0, slowed: 0, patience: 2.5 + this.random() * 2, cross: 0, rest: 0, vacant: false, rise: 0, from: newPose(), ended: false,
     };
     this.plan(m);
     this.place(m, 0);
@@ -395,6 +442,7 @@ export class Traffic {
     const { size, wheel } = SPECS[m.kind];
     const style = DRIVER[m.kind];
     m.think -= dt;
+    m.cross -= dt;
     if (m.think <= 0) {
       m.think += THINK;
       this.decide(m);
@@ -446,7 +494,7 @@ export class Traffic {
       m.patience -= THINK;
       if (m.patience < 0) {
         m.patience = 5 + this.random() * 7;
-        this.honks.push({ x: m.current.x, z: m.current.z, kind: m.kind });
+        this.complain(m);
       }
     }
   }
@@ -529,6 +577,7 @@ export class Traffic {
       if (Math.hypot(c.vx, c.vz) > 3) for (const t of [0.45, 0.9]) circles.push({ owner, x: c.x + c.vx * t, z: c.z + c.vz * t, r: c.size.w / 2, vx: c.vx, vz: c.vz, ghost: true });
     });
     if (focus.foot) circles.push({ owner: FOOT_OWNER, x: focus.foot.x, z: focus.foot.z, r: 0.55, vx: 0, vz: 0, ghost: false });
+    for (const p of focus.crowd ?? []) circles.push({ owner: CROWD_OWNER, x: p.x, z: p.z, r: 0.6, vx: 0, vz: 0, ghost: false });
   }
 
   /** Kumpulkan yang berada dalam jangkauan pandang pengemudi. */
@@ -678,9 +727,20 @@ export class Traffic {
         const rvx = car.vx - Math.sin(a.yaw) * a.speed;
         const rvz = car.vz - Math.cos(a.yaw) * a.speed;
         const closing = Math.hypot(rvx, rvz);
-        if (closing < 0.25 || !overlap(car, a, 0.06 + closing * dt * 2)) continue;
+        if (closing < 0.25) continue;
+        if (!overlap(car, a, 0.06 + closing * dt * 2)) {
+          // Dipepet dari dekat dengan laju tinggi: pengemudinya kaget dan mengklakson.
+          const m = a as Mover;
+          if (a.state === "drive" && speed > 7 && closing > 6 && m.cross <= 0 && overlap(car, a, 0.65)) {
+            m.cross = 5 + this.random() * 4;
+            this.complain(m);
+          }
+          continue;
+        }
         this.release(a);
-        if (speed > 2) this.honks.push({ x: a.current.x, z: a.current.z, kind: a.kind });
+        if ((a.state as ActorState) !== "loose") continue;
+        this.crashes.push({ actor: a, speed: closing, vx: car.vx, vz: car.vz });
+        if (speed > 2) this.honk(a);
       }
     }
   }
@@ -757,7 +817,7 @@ export class Traffic {
       const r = this.rest[i];
       if (this.shown.has(i) || !this.options.ready(r.x, r.z)) continue;
       const seed = ((i * 2654435761) >>> 0) / 2 ** 32;
-      const a: Actor = { id: -1000 - i, kind: r.kind, state: "parked", previous: newPose(), current: newPose(), yaw: r.yaw, speed: 0, steer: 0, spin: 0, braking: false, blink: 0, seed, rider: 0 };
+      const a: Actor = { id: -1000 - i, kind: r.kind, state: "parked", previous: newPose(), current: newPose(), yaw: r.yaw, speed: 0, steer: 0, spin: 0, braking: false, blink: 0, seed, rider: 0, rest: 0, vacant: false };
       Object.assign(a.current, { x: r.x, y: this.ground(r.x, r.z), z: r.z });
       // Motor bertumpu pada standar samping di kiri, setang ikut menoleh.
       setTurn(a.current, r.yaw, r.kind === "motor" ? -0.15 : 0);

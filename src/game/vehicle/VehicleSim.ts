@@ -98,6 +98,10 @@ export class VehicleSim {
   private lastVelocity = { x: 0, y: 0, z: 0 };
   /** Perubahan kecepatan mendatar terbesar pada langkah terakhir akibat benturan. */
   impact = 0;
+  /** Perubahan kecepatan mendatar pada langkah terakhir, ruang dunia. */
+  readonly blow = { x: 0, z: 0 };
+  /** Tinggi asal sasis dari permukaan jalan. */
+  readonly ride: number;
 
   constructor(
     rapier: Rapier,
@@ -106,6 +110,7 @@ export class VehicleSim {
   ) {
     const { chassis, wheel: WHEEL, suspension: SUSPENSION } = spec;
     this.drivetrain = new Drivetrain(spec);
+    this.ride = rideHeight(spec);
     this.body = world.createRigidBody(
       rapier.RigidBodyDesc.dynamic()
         .setLinearDamping(spec.linearDamping)
@@ -220,7 +225,9 @@ export class VehicleSim {
   afterStep(): void {
     this.readPose(this.current);
     const v = this.body.linvel();
-    const jump = Math.hypot(v.x - this.lastVelocity.x, v.z - this.lastVelocity.z);
+    this.blow.x = v.x - this.lastVelocity.x;
+    this.blow.z = v.z - this.lastVelocity.z;
+    const jump = Math.hypot(this.blow.x, this.blow.z);
     // Ban paling kuat mengubah kecepatan sekitar 0,3 m/s per langkah; sisanya pasti benturan.
     this.impact = Math.max(0, jump - 0.45);
     this.lastVelocity = { x: v.x, y: v.y, z: v.z };

@@ -21,7 +21,7 @@ import { TimeTrial, type TrialEvent } from "../modes/TimeTrial";
 import { pickLine, PLACES } from "../people/dialog";
 import { FootCamera } from "../people/FootCamera";
 import { OnFoot, REACH } from "../people/OnFoot";
-import { Pedestrians, TALK_RANGE, type Citizen } from "../people/Pedestrians";
+import { Pedestrians, TALK_RANGE, type CarThreat, type Citizen } from "../people/Pedestrians";
 import type { WalkInput } from "../people/Walker";
 import { roadside } from "../progress/roadside";
 import { isVehicle, PAINTS, purchase, readWallet, rememberDelivery, VEHICLES, type Item, type PurchaseKind } from "../progress/wallet";
@@ -35,6 +35,7 @@ import { Garage, type Ride } from "../vehicle/Garage";
 import type { VehicleSim, Pose } from "../vehicle/VehicleSim";
 import type { Showroom } from "../view/Showroom";
 import type { ChunkStreamer } from "../world/ChunkStreamer";
+import { Aftermath } from "./Aftermath";
 import { distanceToBoundary } from "./boundary";
 import { WALL_GROUPS } from "./collisionGroups";
 import { FixedStepper } from "./FixedStepper";
@@ -108,6 +109,8 @@ export class GameSession {
   readonly footCamera: FootCamera;
   readonly player: OnFoot;
   readonly people: Pedestrians;
+  /** Akibat benturan: orang jatuh, sopir turun, penyok, dan umpatan. */
+  readonly aftermath: Aftermath;
   readonly viewer: Viewer = { x: 0, y: 0, z: 0, yaw: 0, view: 0 };
   /** Arah warga yang baru disapa; penampil membalas lambaian lalu mengosongkannya. */
   greeting: number | null = null;
@@ -201,6 +204,7 @@ export class GameSession {
     this.player = new OnFoot(rapier, world, this.car);
     this.people = new Pedestrians(rapier, world, this.graph, (x, z) => options.streamer.solid(x, z), options.random);
     this.people.sights = [...Object.values(map.manifest.landmarks), ...Object.values(map.manifest.facades)].map(([x, z]) => ({ x, z }));
+    this.aftermath = new Aftermath(this);
     this.route = map.routes[0];
     this.tracker = new RouteTracker(this.route);
     this.trial = mode === "trial" ? new TimeTrial(this.route) : null;
@@ -218,6 +222,10 @@ export class GameSession {
   /** Kendaraan yang sedang atau terakhir dikendarai pemain. */
   get car(): VehicleSim {
     return this.garage.active.sim;
+  }
+
+  get world(): RAPIER.World {
+    return this.options.world;
   }
 
   get mode(): GameMode {
@@ -256,6 +264,7 @@ export class GameSession {
     around.viewX = Math.sin(viewer.view);
     around.viewZ = Math.cos(viewer.view);
     around.foot = player.walking ? player.walker.current : null;
+    around.crowd = this.people.strays();
     around.cars = this.garage.rides.map(({ sim }) => {
       const v = sim.body.linvel();
       return { x: sim.current.x, z: sim.current.z, yaw: headingOf(sim.current), vx: v.x, vz: v.z, size: sim.spec.size };
@@ -314,6 +323,7 @@ export class GameSession {
       this.traffic.clear();
       this.traffic.fill(this.focus());
     }
+    this.aftermath.reset();
     this.recorder.reset();
     this.progress = null;
     this.lastSplit = null;
@@ -630,6 +640,10 @@ export class GameSession {
     if (this.player.mode !== "foot" || this.speaker) return;
     const { x, z, yaw } = this.player.walker.current;
     const citizen = this.people.nearby(x, z, yaw);
+    if (citizen?.state === "rant") {
+      this.say(this.people.calm(citizen, 4), 4);
+      return;
+    }
     if (citizen) {
       this.people.greet(citizen, { x, z }, REPLY_SECONDS);
       this.say(pickLine(this.talks++, useGame.getState().hud.street), REPLY_SECONDS, citizen);
@@ -658,11 +672,13 @@ export class GameSession {
     this.say({ text: answer.text, meaning: answer.meaning }, TALK_SECONDS, speaker);
   }
 
-  private say(speech: Omit<Speech, "id">, seconds: number, speaker: Citizen | null = null): void {
+  /** Tampilkan ucapan. Mengembalikan nomornya, supaya pemanggil tahu apakah ucapannya masih tampil. */
+  say(speech: Omit<Speech, "id">, seconds: number, speaker: Citizen | null = null): number {
     this.speaker = speaker;
     this.pages = [];
     this.speechLeft = seconds;
     useGame.setState({ speech: { ...speech, id: ++this.speechId } });
+    return this.speechId;
   }
 
   /** Lanjutkan ke potongan berikutnya, atau kosongkan takarir bila sudah habis. */
@@ -791,6 +807,7 @@ export class GameSession {
     if (running) {
       this.updateGuest();
       this.updatePeople(dt, v.x, v.z);
+      this.aftermath.frame(dt);
     }
     const onFoot = !this.player.driving;
     this.options.streamer.update({ x: this.viewer.x, z: this.viewer.z, vx: onFoot ? 0 : v.x, vz: onFoot ? 0 : v.z }, performance.now());
@@ -854,8 +871,20 @@ export class GameSession {
     this.people.update(dt, {
       x: viewer.x, z: viewer.z, viewX: Math.sin(view), viewZ: Math.cos(view),
       player: player.walking ? viewer : null,
-      car: { x: pose.x, z: pose.z, yaw: headingOf(pose), vx, vz, half: { x: this.car.spec.size.w / 2, z: this.car.spec.size.l / 2 } },
+      car: { x: pose.x, z: pose.z, yaw: headingOf(pose), vx, vz, half: { x: this.car.spec.size.w / 2, z: this.car.spec.size.l / 2 }, flat: this.car.spec.size.h > 1.8 },
+      loose: this.thrown(),
     });
+  }
+
+  /** Kendaraan warga yang sedang meluncur bebas juga bisa menabrak orang. */
+  private thrown(): CarThreat[] {
+    const out: CarThreat[] = [];
+    for (const { state, previous: a, current: b, yaw, kind } of this.traffic?.movers ?? []) {
+      if (state !== "loose") continue;
+      const { size } = SPECS[kind];
+      out.push({ x: b.x, z: b.z, yaw, vx: (b.x - a.x) / FIXED_DT, vz: (b.z - a.z) / FIXED_DT, half: { x: size.w / 2, z: size.l / 2 }, flat: size.h > 1.8 });
+    }
+    return out;
   }
 
   private step(): void {
@@ -870,12 +899,15 @@ export class GameSession {
     if (this.traffic) this.traffic.step(FIXED_DT, this.focus());
     else this.signals.advance(FIXED_DT);
     player.beforeStep(FIXED_DT, this.input.readWalk(this.walk), this.footCamera.yaw);
+    this.people.beforeStep(FIXED_DT);
     this.options.stepWorld(FIXED_DT);
+    this.people.afterStep(FIXED_DT);
     this.car.afterStep();
     this.garage.afterStep();
     this.traffic?.afterStep(FIXED_DT);
     player.afterStep();
     if (player.walking && player.walker.grounded) this.stepped += player.stride * FIXED_DT;
+    this.aftermath.step(FIXED_DT);
     this.impact = Math.max(this.impact, this.car.impact);
     if (phase === "driving") this.stepJobs();
     if (phase === "countdown") this.stepCountdown();
@@ -1074,7 +1106,8 @@ export class GameSession {
     const previous = useGame.getState().prompts;
     if (player.mode !== "foot") return previous.length ? [] : previous;
     const next: Prompt[] = [];
-    if (!this.speaker && this.people.nearby(x, z, player.walker.current.yaw)) next.push({ key: "E", text: "Sapa" });
+    const citizen = this.speaker ? null : this.people.nearby(x, z, player.walker.current.yaw);
+    if (citizen) next.push({ key: "E", text: citizen.state === "rant" ? "Minta maaf" : "Sapa" });
     else {
       const place = this.speechLeft > 0 ? null : this.placeNearby(x, z);
       if (place) next.push({ key: "E", text: `Tentang ${PLACES[place].title}` });

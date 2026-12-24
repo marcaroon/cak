@@ -3,6 +3,8 @@ import type { Pose } from "./VehicleSim";
 import { SPECS, type VehicleKind } from "./config";
 import { NEUTRAL_INPUT } from "./driverInput";
 import { VehicleSim } from "./VehicleSim";
+import { Damage } from "./Damage";
+import { readBodywork } from "../progress/bodywork";
 
 const HELD = { ...NEUTRAL_INPUT, handbrake: true };
 /** Kendaraan pinjaman yang ditinggal sejauh ini dikembalikan ke pemiliknya. */
@@ -13,6 +15,7 @@ export interface Ride {
   sim: VehicleSim;
   /** Benih warna pinjaman. Semua kendaraan milik pemain memakai null. */
   seed: number | null;
+  readonly damage: Damage;
 }
 
 /** Mobil pemain dan kendaraan yang sedang dipinjam. Tepat satu yang aktif. */
@@ -23,7 +26,7 @@ export class Garage {
   private nextId = 1;
 
   constructor(private readonly rapier: typeof RAPIER, private readonly world: RAPIER.World) {
-    this.own = { id: 0, sim: new VehicleSim(rapier, world), seed: null };
+    this.own = this.keep(0, "hatchback");
     this.rides.push(this.own);
     this.active = this.own;
   }
@@ -31,7 +34,7 @@ export class Garage {
   borrow(kind: VehicleKind, pose: Pose, yaw: number, seed: number): Ride {
     const sim = new VehicleSim(this.rapier, this.world, SPECS[kind]);
     sim.place(pose.x, pose.z, Math.sin(yaw), Math.cos(yaw), Math.max(0, pose.y));
-    const ride = { id: this.nextId++, sim, seed };
+    const ride = { id: this.nextId++, sim, seed, damage: new Damage(sim.spec.size) };
     this.rides.push(ride);
     return ride;
   }
@@ -40,9 +43,17 @@ export class Garage {
   owned(kind: VehicleKind): Ride {
     const existing = this.rides.find((ride) => ride.seed === null && ride.sim.spec.kind === kind);
     if (existing) return existing;
-    const ride = { id: this.nextId++, sim: new VehicleSim(this.rapier, this.world, SPECS[kind]), seed: null };
+    const ride = this.keep(this.nextId++, kind);
     this.rides.push(ride);
     return ride;
+  }
+
+  /** Kendaraan milik pemain masih membawa bekas tabrakan dari permainan sebelumnya. */
+  private keep(id: number, kind: VehicleKind): Ride {
+    const sim = new VehicleSim(this.rapier, this.world, SPECS[kind]);
+    const damage = new Damage(sim.spec.size);
+    damage.load(readBodywork()[kind]);
+    return { id, sim, seed: null, damage };
   }
 
   /** Rem semua yang tidak dikendarai, dan kembalikan pinjaman yang sudah jauh. */

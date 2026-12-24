@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { interpolate } from "../core/GameSession";
 import { reach } from "../people/limbIk";
-import { CITIZENS } from "../people/models";
+import { riderLook } from "../people/models";
 import type { PersonRig } from "../people/PersonRig";
 import type { Actor, Traffic } from "../traffic/Traffic";
 import { SPECS } from "../vehicle/config";
@@ -85,8 +85,7 @@ export class RiderView {
   }
 
   private mount(a: Actor): Seat | null {
-    const fitting = CITIZENS.map((_, i) => i).filter((i) => (CITIZENS[i].sex === "m") === (a.rider === 1));
-    const look = fitting[Math.floor(((a.seed * 613.7) % 1) * fitting.length)];
+    const look = riderLook(a.seed, a.rider === 2 ? 2 : 1);
     const k = this.spare.findIndex((s) => s.look === look);
     let s: Seat | undefined = k >= 0 ? this.spare.splice(k, 1)[0] : undefined;
     if (!s) {
