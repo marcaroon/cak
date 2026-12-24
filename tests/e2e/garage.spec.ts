@@ -150,7 +150,8 @@ test("lima kendaraan baru bisa dibeli, dinaiki, dan dijalankan", async ({ page }
     await page.evaluate((kind) => {
       const { session } = window.__surabaya;
       session.buy(kind);
-      session.teleport(session.startPose);
+      const p = session.startPose;
+      session.car.place(p.x, p.z, p.dx, p.dz);
     }, kind);
     await page.keyboard.press("KeyF");
     await expect.poll(() => page.evaluate(() => window.__surabaya.session.player.mode), { timeout: 15_000 }).toBe("foot");

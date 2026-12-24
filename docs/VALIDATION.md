@@ -14,6 +14,29 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | Production build | Berhasil |
 | Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker pada K11. Setelah kamera diubah: 33 lulus, 3 melewati batas waktu memuat karena berjalan bersamaan dengan tes unit, lalu ketiganya lulus saat diulang di build yang sama |
 
+## Kendaraan (K14)
+
+Diperiksa di cabang `claude/k14-kendaraan-80a32d`, Chrome 159, Iris Xe, kualitas sedang.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Dua puluh jenis difoto dari depan, belakang, dan jauh, siang dan malam | Tampil benar; lampu kiri dan kanan menyala bersama; sepeda dan becak tanpa lampu |
+| Lima kendaraan baru pemain difoto dari dua sisi | Tampil benar |
+| Menu Garasi di 1280 × 720, 844 × 390, 640 × 360 | Muat di layar lebar; di ponsel daftarnya digulir dan terbuka dari atas |
+| Unduhan sebelum permainan mulai | 6,13 MB, dibanding 6,18 MB pada K11. Jenis langka (0,46 MB) menyusul, dan bisa ikut terhitung bila tiba tepat saat hitungan mundur (6,6 MB) |
+| Semua yang diunduh sampai kendaraan pinjaman lengkap | 11,6 MB |
+
+| Suasana, 1080p, mode bebas | FPS median | P95 | Frame di atas 33 ms |
+| --- | --- | --- | --- |
+| Siang cerah, 30 detik | 59,88 | 33,3 ms | 33 |
+| Malam hujan, 30 detik | 59,88 | 33,3 ms | 59 |
+| Malam hujan, 25 detik, dua ulangan | 59,88 dan 59,88 | 17,2 dan 33,2 ms | 9 dan 27 |
+
+- Draw call paling banyak 345 dan segitiga 508 ribu, naik dari sekitar 321 dan 445 ribu. Kualitas sedang menurunkan resolusi sendiri sampai 1536 × 864 pada satu pengukuran.
+- Pada pengukuran malam pertama ada dua sendatan 563 dan 403 ms di dua detik awal. Dua ulangan tidak mengulangnya (terburuk 50 dan 266 ms). Penyebabnya belum dipastikan.
+- Pada pengukuran ini `master` tidak dibangun ulang; pembandingnya angka K11.
+- **Belum diuji:** rasa setir oleh pemilik, suara kendaraan baru dengan telinga, dan ponsel fisik.
+
 ## Kamera saat berbelok
 
 Pemilik melaporkan pusing di jalan yang berbelok-belok. Gerak mobil yang sama diputar ulang untuk tiga kamera di lintasan uji, dengan hatchback:

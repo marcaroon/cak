@@ -36,7 +36,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K11 | Kota Bereaksi: orang bisa tertabrak dan marah, tabrakan berbekas, benda jalan bisa roboh; ditambah lampu kendaraan dan belokan | Claude | Persetujuan pemilik | diperiksa; rasa setir dan suaranya menunggu pemilik |
 | K12 | Lokasi asli dan tinggi gedung | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K13 | Kampung dan gang | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
-| K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | selesai di `claude/k14-kendaraan-80a32d`; menunggu persetujuan penggabungan dan penilaian rasa setir |
 | K15 | Kegiatan dan gerak warga | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K17 | Ukuran jalan, taman, dan detail kecil | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
@@ -104,6 +104,10 @@ Yang tetap harus bergiliran:
 ## Catatan
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
+
+- 24 Desember 2026, K14, Claude: dua puluh jenis kendaraan, lima di antaranya baru bisa dikendarai. Yang perlu diketahui sesi lain:
+  - `Actor.kind` sekarang `FleetKind`, bukan `VehicleKind`. Ukuran dan sifat kendaraan warga dibaca dari `FLEET` di `src/game/traffic/fleet.ts`; `SPECS` hanya memuat yang bisa dikendarai.
+  - Berkas di luar batas K14 yang berubah: `core/Aftermath.ts`, `core/GameSession.ts`, `view/GameWorld.tsx`, `view/PlayerView.ts` (letak kaki di motor), `view/Showroom.ts`, `world/CityLight.ts` (letak pendar lampu motor), `audio/CityAudio.ts`, `audio/GameAudio.ts`, `jobs/Jobs.ts`, `progress/wallet.ts` (lima harga baru), `progress/roadside.ts`, dan `components/play/GarageMenu.tsx` (baris lebih rapat, terbuka dari atas).
 
 - 24 Desember 2026, K11, Claude: kamera berkendara ditenangkan karena pemilik pusing di jalan yang berbelok-belok, lalu digabung ke `master` atas persetujuan pemilik. Hanya `ChaseCamera.ts` dan tes barunya yang berubah; tidak ada berkas Codex yang tersentuh.
 - 24 Desember 2026, K11, Claude: "Kota Bereaksi" selesai dan digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`. Yang perlu diketahui Codex:
