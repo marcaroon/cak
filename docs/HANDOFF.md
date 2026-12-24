@@ -61,7 +61,7 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 224 dari 224 lulus |
+| `npm test` | 230 dari 230 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat meninjau C2 dan C3; pipeline tidak berubah sejak K8 |
 | `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
 | `npm run build` | Berhasil |
@@ -102,6 +102,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Benda roboh tidak menambah draw call.** `LooseProps` menulis ulang titik benda itu di buffer kota. Benda baru yang boleh roboh harus digambar lewat `loose` di `furniture.ts` atau `yardProps.ts` dan punya barisnya sendiri di `LOOSE_KINDS`.
 - **Penyok hanya memindahkan titik model yang sudah ada.** Geometri aslinya dipakai bersama; salinan posisinya baru dibuat untuk panel yang penyok.
 - **Setir lebih tajam di kecepatan kota** (`tire.cornering`, `steering.easeOff`, dan `steering.scrub` di `config.ts`). Menahan belok penuh mengurangi gas dan sedikit mengerem, supaya mobil masuk ke simpang tanpa mundur. Mulai 54 km/jam pengaruhnya berkurang, dan di 90 km/jam tinggal 30%.
+- **Kamera menyusul mobil, bukan mendahuluinya.** Pemilik pusing saat jalan berbelok-belok, karena kamera K11 sempat dibuat menoleh ke dalam tikungan. Sekarang selisih arah yang kecil nyaris diabaikan dan putarannya dihaluskan (`TURN` di `ChaseCamera.ts`). Antisipasi arah belok sudah dicoba lagi dalam versi halus dan tetap membuat kamera kebablasan, jadi jangan dipasang kembali.
 - **Kunci kursor dimatikan di layar sentuh** karena mengacaukan penangkapan jari.
 - **Drei, GeoPandas, dan Osmium tidak dipakai** walaupun disebut di pedoman, karena belum ada bagian yang membutuhkannya.
 - **Layar bersih** mati secara bawaan. Minimap dilepas supaya interval gambarnya ikut berhenti. FPS dan petunjuk keyboard disembunyikan. Peta besar, kontrol sentuh, peringatan (`warn`), pesanan dan dialog tetap bisa dipakai. Pilihan GPS tetap terpisah.

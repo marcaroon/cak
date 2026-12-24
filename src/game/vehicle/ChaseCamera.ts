@@ -16,6 +16,12 @@ const PRESETS: Record<CameraDistance, Preset> = {
   2: { distance: 8.6, height: 3.1, look: 1.1 },
 };
 const BASE_FOV = 58;
+/**
+ * Putaran kamera saat berbelok, dalam radian. Selisih kecil nyaris diabaikan supaya
+ * setir kiri-kanan tidak mengayun layar; di atas `edge` kamera menyusul lebih cepat
+ * supaya jalan yang dituju tidak keluar dari pandangan.
+ */
+const TURN = { rest: 3, moving: 2.4, soft: 0.3, calm: 1.6, edge: 0.3, chase: 3, most: 2.6, ease: 7 };
 
 const damp = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -34,6 +40,7 @@ export interface CameraSubject {
 /**
  * Kamera orang ketiga. Arah mengikuti campuran hadap mobil dan arah gerak
  * dengan peredaman, tanpa ikut miring atau bergetar, agar tidak memusingkan.
+ * Di tikungan mobilnya berputar lebih dulu di layar, lalu kameranya menyusul.
  */
 export class ChaseCamera {
   preset: CameraDistance = 1;
@@ -45,9 +52,8 @@ export class ChaseCamera {
   private groundY = 0;
   private fov = BASE_FOV;
   private lead = 0;
-  /** Laju putar badan mobil yang dihaluskan, radian per detik. */
-  private turning = 0;
-  private lastHeading = 0;
+  /** Laju putar kamera, radian per detik; dihaluskan supaya layar tidak tersentak. */
+  private spin = 0;
   /** Tertinggal saat menekan gas, maju saat mengerem, meter. */
   private surge = 0;
   private lastSpeed = 0;
@@ -63,8 +69,8 @@ export class ChaseCamera {
   }
 
   snap(pose: Pose, scale = { distance: 1, height: 1 }): void {
-    this.yaw = this.lastHeading = headingOf(pose);
-    this.turning = 0;
+    this.yaw = headingOf(pose);
+    this.spin = 0;
     this.clearance = 1;
     this.groundY = pose.y;
     this.lead = this.surge = this.lastSpeed = this.tremor = 0;
@@ -77,6 +83,15 @@ export class ChaseCamera {
   /** `strength` adalah perubahan kecepatan akibat benturan, m/detik. */
   jolt(strength: number): void {
     this.tremor = Math.min(1, Math.max(this.tremor, strength / 7) + strength * 0.02);
+  }
+
+  /** Putar kamera ke arah yang masih berselisih `off`. */
+  private follow(off: number, travel: number, dt: number): void {
+    const size = Math.abs(off);
+    const pull = size * (size / (size + TURN.soft)) * (TURN.rest + Math.min(TURN.moving, travel * 0.1));
+    const cap = Math.min(TURN.most, TURN.calm + Math.max(0, size - TURN.edge) * TURN.chase);
+    this.spin = damp(this.spin, Math.sign(off) * Math.min(cap, pull), TURN.ease, dt);
+    this.yaw = wrap(this.yaw + this.spin * dt);
   }
 
   update(dt: number, camera: THREE.PerspectiveCamera, { pose, speed, vx, vz, steer, scale }: CameraSubject): void {
@@ -92,16 +107,10 @@ export class ChaseCamera {
       const slip = wrap(Math.atan2(vx, vz) - heading);
       if (Math.abs(slip) < 1.2) desired = heading + slip * 0.45;
     }
-    // Menengok ke dalam tikungan, supaya jalan yang dituju terlihat sebelum mobil menghadap ke sana.
-    if (dt > 0) this.turning = damp(this.turning, wrap(heading - this.lastHeading) / dt, 7, dt);
-    this.lastHeading = heading;
-    if (speed > 1) desired += Math.max(-0.55, Math.min(0.55, this.turning * 0.36));
-    // Pelan saat diam, sigap saat melaju; tidak pernah kaku.
-    const rate = 2.6 + Math.min(4.2, travel * 0.28);
-    this.yaw = wrap(this.yaw + wrap(desired - this.yaw) * (1 - Math.exp(-rate * dt)));
+    this.follow(wrap(desired - this.yaw), travel, dt);
     // Redam getaran suspensi, tetap ikuti bila benar-benar naik atau turun.
     this.groundY = damp(this.groundY, pose.y, 7, dt);
-    this.lead = damp(this.lead, steer * Math.min(1, travel / 14) * 0.9, 2.4, dt);
+    this.lead = damp(this.lead, steer * Math.min(1, travel / 14) * 0.35, 1.6, dt);
 
     const fast = Math.min(1, Math.max(0, travel - 8) / 34);
     const push = dt > 0 ? Math.min(5, Math.max(-10, (speed - this.lastSpeed) / dt)) : 0;

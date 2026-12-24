@@ -8,11 +8,27 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 224 dari 224 lulus |
+| Tes unit (Vitest) | 230 dari 230 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus, diulang saat meninjau C2 dan C3; pipeline tidak berubah |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
 | Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker, pada build akhir K11 |
+
+## Kamera saat berbelok
+
+Pemilik melaporkan pusing di jalan yang berbelok-belok. Gerak mobil yang sama diputar ulang untuk tiga kamera di lintasan uji, dengan hatchback:
+
+| Ukuran | Sebelum K11 | K11 | Sekarang |
+| --- | --- | --- | --- |
+| Zigzag 50 km/jam, putaran tercepat | 66°/detik | 133°/detik | 34°/detik |
+| Zigzag 50 km/jam, total layar berputar | 123° | 273° | 51° |
+| Belok 90° dari 40 km/jam, sentakan terbesar | 350°/detik² | 904°/detik² | 210°/detik² |
+| Belok 90° dari 40 km/jam, mobil menyamping di layar | 12° | 21° | 31° |
+
+- Saat zigzag, mobilnya sendiri berputar sampai 87°/detik. Kamera K11 berputar lebih cepat daripada mobilnya; itulah yang memusingkan.
+- Imbalannya: jalan tujuan masuk layar 0,2 detik lebih lambat daripada kamera sebelum K11. Dari foto belok kiri ke gang di Jalan Tunjungan dan belok kanan dari Genteng Kali, jalannya tetap terlihat sebelum belokan selesai.
+- `tests/unit/camera.test.ts` memeriksa mobil dan motor pada 60 dan 30 FPS, dan gagal pada kamera K11.
+- **Nyaman atau tidaknya belum dinilai pemilik.**
 
 ## Kota Bereaksi (K11)
 
