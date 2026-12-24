@@ -139,3 +139,44 @@ test("Garasi sentuh mendatar: saldo kurang dan pembelian pikap serta MPV", async
   await phase(page, "driving");
   await context.close();
 });
+
+test("lima kendaraan baru bisa dibeli, dinaiki, dan dijalankan", async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = watchErrors(page);
+  await earnings(page, 3_000_000);
+  await openPlay(page);
+  await expect.poll(() => page.evaluate(() => window.__surabaya.session.available.size), { timeout: 60_000 }).toBeGreaterThanOrEqual(10);
+  for (const kind of ["bebek", "citycar", "sedan", "suv", "boxtruck"] as const) {
+    await page.evaluate((kind) => {
+      const { session } = window.__surabaya;
+      session.buy(kind);
+      session.teleport(session.startPose);
+    }, kind);
+    await page.keyboard.press("KeyF");
+    await expect.poll(() => page.evaluate(() => window.__surabaya.session.player.mode), { timeout: 15_000 }).toBe("foot");
+    expect(await page.evaluate((kind) => {
+      const { session } = window.__surabaya;
+      const { garage, player } = session;
+      const said = session.deliver(kind);
+      const sim = garage.rides.find((r) => r.seed === null && r.sim.spec.kind === kind)!.sim;
+      const { x, z, qy, qw } = sim.current;
+      const yaw = 2 * Math.atan2(qy, qw);
+      // Sisi kanan, tempat setirnya.
+      const out = sim.spec.size.w / 2 + 0.5;
+      const [sx, sz] = [x - Math.cos(yaw) * out, z + Math.sin(yaw) * out];
+      player.walker.place(sx, player.ground(sx, sz, 2) + 0.05, sz, yaw);
+      return said;
+    }, kind)).toContain("tepi jalan");
+    await expect(page.getByTestId("prompts")).toContainText("Naik", { timeout: 10_000 });
+    await page.keyboard.press("KeyF");
+    await expect.poll(() => page.evaluate(() => window.__surabaya.session.player.mode), { timeout: 15_000 }).toBe("car");
+    expect(await page.evaluate(() => window.__surabaya.session.car.spec.kind)).toBe(kind);
+    await page.keyboard.down("KeyW");
+    await expect.poll(() => speed(page), { timeout: 15_000 }).toBeGreaterThan(3);
+    await page.keyboard.up("KeyW");
+    await page.keyboard.down("KeyS");
+    await expect.poll(() => speed(page), { timeout: 15_000 }).toBeLessThan(1);
+    await page.keyboard.up("KeyS");
+  }
+  expect(errors).toEqual([]);
+});

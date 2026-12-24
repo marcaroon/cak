@@ -384,6 +384,8 @@ export class CityLight {
     const dz = Math.cos(yaw);
     const nose = size.z + size.l / 2;
     const tail = size.z - size.l / 2;
+    // Lampu motor ada di setang, di belakang ujung roda depannya.
+    const lens = bike ? nose - 0.36 : nose;
     const beam = (bike ? 13 : 17) * long;
     if (y < 1.5) {
       this.movingPool.add(x + dx * (nose + beam), z + dz * (nose + beam), bike ? 2.6 : 4.6, beam, dx, dz, 1, 0, 0, 0, (bike ? 1.7 : 2.6) * long);
@@ -394,7 +396,7 @@ export class CityLight {
     for (const s of bike ? [0] : [1, -1]) {
       const [ox, oz] = [dz * side * s, -dx * side * s];
       const [front, rear] = s < 0 ? [2, 8] : [1, 4];
-      if (!(out & front)) this.movingGlow.add(x + dx * nose + ox, y + (bike ? 0.86 : height), z + dz * nose + oz, bike ? 0.5 : 0.62, HEAD.r, HEAD.g, HEAD.b, 1.1, dx, dz);
+      if (!(out & front)) this.movingGlow.add(x + dx * lens + ox, y + (bike ? 0.92 : height), z + dz * lens + oz, bike ? 0.5 : 0.62, HEAD.r, HEAD.g, HEAD.b, 1.1, dx, dz);
       if (!(out & rear)) this.movingGlow.add(x + dx * tail + ox, y + (bike ? 0.72 : height + 0.12), z + dz * tail + oz, brake ? 0.55 : 0.36, TAIL.r, TAIL.g, TAIL.b, brake ? 1.3 : 0.5, -dx, -dz);
     }
   }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { GameSession } from "@/game/core/GameSession";
 import { balance, isVehicle, PAINTS, paints, price, readWallet, VEHICLES, vehicles, type Item } from "@/game/progress/wallet";
 import { formatRupiah } from "@/lib/format";
@@ -13,6 +13,13 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
   const models = useGame((s) => s.garageModels);
   const money = balance(wallet);
   const repair = session.repairCost;
+  const body = useRef<HTMLDivElement>(null);
+
+  // Fokus awal ada di Kembali, di ujung daftar; di ponsel itu menggulung judul dan saldo ke luar layar.
+  useEffect(() => {
+    const menu = body.current?.closest(".menu");
+    if (menu) menu.scrollTop = 0;
+  }, []);
 
   useEffect(() => {
     const { showroom, garage } = session;
@@ -46,7 +53,7 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
   });
 
   return (
-    <div className="menu-body menu-tall w-[320px]">
+    <div ref={body} className="menu-body menu-tall w-[320px]">
       <div className="flex items-baseline justify-between">
         <h2 className="menu-title">Garasi</h2>
         <p className="text-[13px] text-white/60" role="status">Saldo <span className="pl-1 text-white tabular-nums">{formatRupiah(money)}</span></p>
