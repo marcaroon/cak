@@ -55,7 +55,7 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
         <Swatches label="Cat" items={colors} value={wallet.paint} onPick={buy} />
         <div className="rows mt-2">
           {repair > 0 && (
-            <button type="button" className="row" disabled={repair > money} aria-label="Perbaiki bodi" onClick={mend}>
+            <button type="button" className="row min-h-9" disabled={repair > money} aria-label="Perbaiki bodi" onClick={mend}>
               Ketok magic
               <span className="value">{repair > money ? `Kurang ${formatRupiah(repair - money)}` : `Perbaiki ${formatRupiah(repair)}`}</span>
             </button>
@@ -72,7 +72,7 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
               <button
                 type="button"
                 key={id}
-                className="row"
+                className="row min-h-9"
                 disabled={model !== "ready" || current || lack > 0}
                 aria-label={`${action} ${name}`}
                 onClick={() => {

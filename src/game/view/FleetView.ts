@@ -69,8 +69,8 @@ const PICTURE_HEAD = /* glsl */ `
 uniform sampler2D uArt;
 float traitChance(float salt) { return fract(sin(vTrait.x * 912.7 + salt * 78.233) * 43758.5453); }
 vec4 artAt(float place, vec2 at, vec2 dx, vec2 dy) {
-  float packed = floor(vTrait.y + 0.5);
-  float cell = place < 0.5 ? mod(packed, 32.0) : place < 1.5 ? mod(floor(packed / 32.0), 32.0) : floor(packed / 1024.0);
+  float code = floor(vTrait.y + 0.5);
+  float cell = place < 0.5 ? mod(code, 32.0) : place < 1.5 ? mod(floor(code / 32.0), 32.0) : floor(code / 1024.0);
   if (cell > ${(CELL_COUNT - 0.5).toFixed(1)}) return vec4(0.0);
   vec2 size = vec2(0.25, 0.125);
   vec2 corner = vec2(mod(cell, 4.0), 7.0 - floor(cell / 4.0));
