@@ -125,7 +125,8 @@ def build_parks(osm: OsmData, surf: Surfaces, built: list[Building], boundary: P
     spots = _Spots(taken)
     inside = prep(boundary.buffer(-4))
     street = tile_index(unary_union([surf.asphalt, surf.sidewalk, surf.paving]), 64.0)
-    solid = [b.ring for b in built if not b.min_height]
+    # Halaman dalam sebuah gedung ikut dihitung tertutup; isinya milik model gedung itu.
+    solid = [Polygon(b.ring.exterior) for b in built if not b.min_height]
     shapes = STRtree(solid)
     courts = unary_union([Polygon(osm.coords(i)).buffer(0) for i, w in osm.ways.items() if w["tags"].get("leisure") == "pitch" and len(w["nodes"]) > 3 and w["nodes"][0] == w["nodes"][-1]])
     plazas = [Point(*map(float, proj.to_local(lon, lat))).buffer(r, quad_segs=8) for lon, lat, r in cfg.get("parks", {}).get("plazas", [])]
@@ -151,7 +152,8 @@ def build_parks(osm: OsmData, surf: Surfaces, built: list[Building], boundary: P
     for key, name, shape in park_shapes(osm, cfg):
         if not boundary.intersects(shape):
             continue
-        lawn = unary_union([p for p in polygons(surf.green.intersection(shape.buffer(0.5))) if p.area > 30])
+        lawn = surf.green.intersection(shape.buffer(0.5)).difference(unary_union([solid[i] for i in shapes.query(shape)]))
+        lawn = unary_union([p for p in polygons(lawn) if p.area > 30])
         if lawn.is_empty:
             continue
         lines = [part for t in trails if t.intersects(lawn) for part in _lines(t.intersection(lawn.buffer(1.0))) if part.length > 6]

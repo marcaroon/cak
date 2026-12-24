@@ -56,7 +56,9 @@ export class SidewalkNet {
   lateral(edge: RoadEdge): [number, number] {
     const w = edge.sidewalk || WIDTH[edge.roadClass];
     if (w >= CLEAR_OF_POLES + 0.5) return [CLEAR_OF_POLES, w - 0.45];
-    return w > 1.7 ? [w - 0.42, w - 0.36] : [w * 0.4, w * 0.45];
+    // Trotoar sempit: di antara tiang di dekat kerb dan tembok di sisi lainnya.
+    const mid = Math.min(w - 0.5, 1.5);
+    return w > 1.7 ? [mid - 0.1, mid] : [w * 0.4, w * 0.45];
   }
 
   /** Titik di trotoar, `lateral` meter dari tepi aspal. */

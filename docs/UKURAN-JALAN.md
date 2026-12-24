@@ -1,47 +1,92 @@
-# Ukuran jalan dan perabotnya (K17, belum selesai)
+# Ukuran jalan dan perabotnya (K17)
 
-Bahan kerja K17. **Ukuran di game belum diubah**; tabel ini mencatat ukuran sekarang, dasar resminya, dan usulan perbaikannya. Dibaca pada 24 Desember 2026.
+Tabel ini salinan dari `src/game/world/streetSizes.json`, satu-satunya tempat ukuran ditulis. Game dan pipeline peta membacanya, dan `tests/unit/sizes.test.ts` serta `tools/map/tests/test_sizes.py` mengukur bentuk yang benar-benar digambar. Sumber dibaca pada 24 Desember 2026.
 
-Dasar: **S** standar yang pasalnya sudah dibaca, **K** kutipan standar dari skripsi atau makalah (naskah aslinya belum dibaca), **C** cuplikan hasil pencarian saja, **T** taksiran.
+Dasar: **standar** pasalnya sudah dibaca, **kutipan** dikutip skripsi atau berita (naskah aslinya belum dibaca), **cuplikan** hanya terbaca di hasil pencarian, **taksiran** tanpa sumber.
 
-| Benda | Di game sekarang | Dasar | Sumber | Usulan |
-| --- | --- | --- | --- | --- |
-| Garis putus-putus | 3 m, celah 5 m | S | PM 34/2014 Pasal 18 (2) dan (4), di bawah 60 km/jam | tetap |
-| Lebar garis membujur | 0,12 sampai 0,15 m | S | PM 34/2014 Pasal 17 (3) dan 18 (3), minimal 0,10 m | tetap |
-| Garis henti | 0,34 m | S | PM 34/2014 Pasal 24 (2), 0,20 sampai 0,30 m | 0,30 m |
-| Panah lajur | 3,4 m | S | PM 34/2014 Pasal 32 (2), minimal 5 m | 5 m |
-| Zebra cross | batang 3,2 × 0,48 m, celah 0,50 m | S | PM 34/2014 Pasal 41, panjang minimal 2,5 m, lebar 0,30 m, celah 0,30 sampai 0,60 m | lebar 0,30 m, celah 0,30 sampai 0,60 m |
-| Tinggi kerb | 0,14 m | K | Pedoman 07/P/BM/2023 Tabel 2.1, arteri dan kolektor 0,15 sampai 0,20 m | 0,15 m atau lebih; periksa fisika mobil |
-| Trotoar minimum | 1,2 m (perumahan) | S | Permen PUPR 5/2023 Pasal 29, minimal 1,85 m | 1,85 m di jalan utama |
-| Trotoar menurut jalan | lihat bawah | K | Pedoman 07/P/BM/2023 Tabel 2.2: arteri 5 sampai 6 m, kolektor 3,5 sampai 4 m, lokal 2,5 sampai 4 m | per jalan |
-| Lebar lajur | 2,5 sampai 3,5 m | T | tabel di lampiran Permen PUPR 5/2023 belum terbaca | tetap |
-| Sisi bawah rambu | 2,01 m (dilarang parkir), 2,5 m (nama jalan) | S | PM 13/2014 Pasal 36, 1,75 sampai 2,65 m | tetap |
-| Lampu merah di tepi jalan | 2,75 m | S | PM 49/2014 Pasal 35 (1), minimal 3 m | 3 m |
-| Lampu merah di atas jalan | 5,35 m | S | PM 49/2014 Pasal 35 (4), minimal 5 m | tetap |
-| Garis tengah lampu merah | belum diperiksa | S | PM 49/2014 Pasal 20 (4), 0,20 sampai 0,30 m | 0,30 m |
-| Tiang lampu jalan | 7,2 sampai 7,96 m | S | SNI 7391:2008 Lampiran C (contoh): 11, 13, 15 m, lengan 2,8 m; Tabel 9 memuat tinggi 4 sampai 12 m | tentukan per kelas jalan |
-| Jarak lampu jalan | 30 m | S | SNI 7391:2008 Tabel 9, tergantung lampu dan lebar jalan | tetap |
-| Tiang listrik | 8,6 m di atas tanah | K | SPLN 1997: tiang 9, 11, 13 m menjadi 7,5, 9,2, 11 m di atas tanah | 9,2 m |
-| Bangku | tinggi 0,44 m, panjang 1,56 m | K | Pedoman 07/P/BM/2023: tinggi 0,35 sampai 0,40 m, panjang 1,2 m, lebar 0,4 sampai 0,5 m | tinggi 0,40 m |
-| Halte | 3,7 m, tinggi 2,58 m | C | makalah halte Medan: panjang minimal 4 m, lebar 2 m | 4 × 2 m |
-| Jembatan penyeberangan | dek 5,6 m | K | Pedoman 07/P/BM/2023, minimal 5,1 m | tetap |
-| Petak parkir | belum ada | C | 272/HK.105/DRJD/96: mobil 2,30 × 5,00 m, motor 0,75 × 2,00 m | pakai di lahan parkir |
-| Pintu gedung | belum diperiksa | C | Permen PUPR 14/2017: lebar minimal 0,90 m utama, 0,80 m lainnya; tinggi tidak ditemukan | periksa |
-| Pohon, pagar, gerobak | lihat `propGeometry.ts`, `yardProps.ts`, `furniture.ts` | T | tidak ditemukan angka resmi | tetap |
+| Benda | Ukuran (m) | Rentang aturan | Dasar | Sumber | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| Lebar lajur jalan utama | 3,25 | 2,75 sampai 3,5 | taksiran |  | dipakai bila OSM tidak mencatat lebarnya |
+| Lebar lajur jalan perumahan | 3 | 2,5 sampai 3,5 | taksiran |  | dipakai bila OSM tidak mencatat lebarnya |
+| Panjang garis putus-putus | 3 | tepat 3 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 18 (2) | kecepatan di bawah 60 km/jam |
+| Celah garis putus-putus | 5 | tepat 5 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 18 (4) |  |
+| Lebar garis lajur | 0,13 | minimal 0,1 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 18 (3) |  |
+| Lebar garis tepi | 0,12 | minimal 0,1 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 17 (3) |  |
+| Lebar garis tengah utuh | 0,15 | minimal 0,1 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 17 (3) |  |
+| Lebar garis henti | 0,3 | 0,2 sampai 0,3 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 24 (2) |  |
+| Panjang panah lajur | 5 | minimal 5 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 32 (2) |  |
+| Panjang batang zebra cross | 3,2 | minimal 2,5 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 41 |  |
+| Lebar batang zebra cross | 0,3 | tepat 0,3 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 41 |  |
+| Celah batang zebra cross | 0,5 | 0,3 sampai 0,6 | standar | Peraturan Menteri Perhubungan PM 34 Tahun 2014 tentang Marka Jalan, Pasal 41 |  |
+| Lebar petak parkir mobil | 2,3 | minimal 2,3 | cuplikan | Keputusan Dirjen Perhubungan Darat 272/HK.105/DRJD/96 tentang parkir, hanya cuplikan pencarian |  |
+| Panjang petak parkir mobil | 5 | minimal 5 | cuplikan | Keputusan Dirjen Perhubungan Darat 272/HK.105/DRJD/96 tentang parkir, hanya cuplikan pencarian |  |
+| Lebar petak parkir motor | 0,75 | minimal 0,75 | cuplikan | Keputusan Dirjen Perhubungan Darat 272/HK.105/DRJD/96 tentang parkir, hanya cuplikan pencarian |  |
+| Panjang petak parkir motor | 2 | minimal 2 | cuplikan | Keputusan Dirjen Perhubungan Darat 272/HK.105/DRJD/96 tentang parkir, hanya cuplikan pencarian |  |
+| Tinggi kerb dari aspal | 0,16 | 0,15 sampai 0,2 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya, Tabel 2.1, arteri dan kolektor |  |
+| Lebar puncak kerb | 0,2 |  | taksiran |  |  |
+| Trotoar tersempit di jalan utama bernama | 1,85 | minimal 1,85 | standar | Peraturan Menteri PUPR Nomor 5 Tahun 2023 tentang Persyaratan Teknis Jalan, Pasal 29 |  |
+| Lebar jalur ubin pemandu | 0,3 |  | taksiran |  |  |
+| Jarak terdekat jalur pemandu dari tepi aspal | 1,85 | minimal 0,6 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya | pedoman meminta ruang bebas 0,60 m; di sini lebih jauh supaya bebas dari pohon dan tiang, sampai 2,35 m di trotoar lebar |
+| Jarak tiang papan nama jalan dari aspal | 0,8 |  | taksiran |  |  |
+| Sisi bawah rambu dilarang parkir dari trotoar | 2,01 | 1,75 sampai 2,65 | standar | Peraturan Menteri Perhubungan PM 13 Tahun 2014 tentang Rambu Lalu Lintas, Pasal 36 |  |
+| Garis tengah rambu dilarang parkir | 0,58 |  | taksiran |  |  |
+| Sisi bawah papan nama jalan dari trotoar | 2,4 | 1,75 sampai 2,65 | standar | Peraturan Menteri Perhubungan PM 13 Tahun 2014 tentang Rambu Lalu Lintas, Pasal 36 |  |
+| Panjang papan nama jalan | 1,84 |  | taksiran |  |  |
+| Tinggi papan nama jalan | 0,445 |  | taksiran |  |  |
+| Sisi bawah lampu merah di tepi jalan | 3 | minimal 3 | standar | Peraturan Menteri Perhubungan PM 49 Tahun 2014 tentang Alat Pemberi Isyarat Lalu Lintas, Pasal 35 (1) |  |
+| Sisi bawah lampu merah di atas jalan | 5 | minimal 5 | standar | Peraturan Menteri Perhubungan PM 49 Tahun 2014 tentang Alat Pemberi Isyarat Lalu Lintas, Pasal 35 (4) |  |
+| Garis tengah lampu merah | 0,28 | 0,2 sampai 0,3 | standar | Peraturan Menteri Perhubungan PM 49 Tahun 2014 tentang Alat Pemberi Isyarat Lalu Lintas, Pasal 20 (4) |  |
+| Jarak kotak lampu merah dari tepi jalan | 0,6 | minimal 0,6 | standar | Peraturan Menteri Perhubungan PM 49 Tahun 2014 tentang Alat Pemberi Isyarat Lalu Lintas, Pasal 35 |  |
+| Tinggi lampu jalan biasa | 8 | 4 sampai 12 | standar | SNI 7391:2008 Spesifikasi penerangan jalan di kawasan perkotaan, Tabel 9 | rentang dari SNI, tinggi pastinya taksiran |
+| Lengan lampu jalan biasa | 2,2 |  | taksiran |  |  |
+| Tinggi lampu jalan primer | 11 | 11 sampai 15 | standar | SNI 7391:2008 Spesifikasi penerangan jalan di kawasan perkotaan, Lampiran C, contoh 11, 13, dan 15 m |  |
+| Lengan lampu jalan primer | 2,8 | tepat 2,8 | standar | SNI 7391:2008 Spesifikasi penerangan jalan di kawasan perkotaan, Lampiran C, contoh |  |
+| Tinggi lampu hias Jalan Tunjungan | 5,25 |  | taksiran |  | dikira dari foto rujukan |
+| Tinggi lampu taman dan pejalan kaki | 4 | maksimal 4 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya |  |
+| Jarak lampu jalan biasa | 30 | 20 sampai 60 | standar | SNI 7391:2008 Spesifikasi penerangan jalan di kawasan perkotaan, Tabel 9 | rentang dari SNI, jarak pastinya taksiran |
+| Jarak lampu jalan primer | 36 | 20 sampai 60 | standar | SNI 7391:2008 Spesifikasi penerangan jalan di kawasan perkotaan, Tabel 9 | rentang dari SNI, jarak pastinya taksiran |
+| Tinggi tiang listrik di atas tanah | 7,5 | 7,5 sampai 11 | kutipan | SPLN 1997 tentang tiang listrik, dibaca lewat makalah ITP Padang | tiang 9 m, sebagian ditanam |
+| Tinggi dudukan bangku | 0,4 | 0,35 sampai 0,4 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya |  |
+| Panjang bangku | 1,2 | minimal 1,2 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya |  |
+| Lebar dudukan bangku | 0,42 | 0,4 sampai 0,5 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya |  |
+| Tinggi tempat sampah | 0,88 | maksimal 0,9 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya | pedoman mengatur tinggi lubangnya |
+| Tinggi bolard | 0,7 | 0,6 sampai 1,2 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya |  |
+| Jarak bolard dari tepi aspal | 0,45 | minimal 0,3 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya |  |
+| Panjang atap halte | 4 | minimal 4 | cuplikan | Makalah kajian halte di Medan yang mengutip pedoman halte, hanya cuplikan pencarian |  |
+| Lebar atap halte | 2 | minimal 2 | cuplikan | Makalah kajian halte di Medan yang mengutip pedoman halte, hanya cuplikan pencarian |  |
+| Tinggi atap halte | 2,58 |  | taksiran |  |  |
+| Ruang bebas di bawah jembatan penyeberangan | 5,4 | minimal 5,1 | kutipan | Pedoman 07/P/BM/2023 Perencanaan Teknis Fasilitas Pejalan Kaki, dibaca lewat skripsi Universitas Muhammadiyah Surabaya |  |
+| Lebar jalan setapak taman | 1,85 | minimal 1,85 | standar | Peraturan Menteri PUPR Nomor 5 Tahun 2023 tentang Persyaratan Teknis Jalan, Pasal 29 | memakai lebar trotoar minimum |
+| Jarak batang pohon dari aspal | 1,05 |  | taksiran |  |  |
+| Jarak antarpohon di tepi jalan | 15 |  | taksiran |  |  |
+| Tinggi pohon peneduh | 9 |  | taksiran |  |  |
+| Tinggi tabebuya | 7,2 |  | taksiran |  |  |
+| Tinggi palem | 10,6 |  | taksiran |  |  |
+| Lebar pintu depan rumah | 1,19 | minimal 0,9 | cuplikan | Peraturan Menteri PUPR Nomor 14 Tahun 2017 tentang Kemudahan Bangunan Gedung, hanya cuplikan pencarian |  |
+| Tinggi pintu depan rumah | 2,2 |  | taksiran |  |  |
+| Tinggi pagar besi | 1,58 |  | taksiran |  |  |
+| Tinggi pagar tembok | 1,83 |  | taksiran |  |  |
+| Tinggi pagar hidup | 1,12 |  | taksiran |  |  |
+| Tinggi pagar seng | 2,1 |  | taksiran |  |  |
+| Tinggi tembok tepi sungai dari jalan | 0,95 | minimal 0,9 | taksiran |  |  |
+| Tinggi gerobak dengan atapnya | 2,2 |  | taksiran |  |  |
+| Panjang atap gerobak | 2,04 |  | taksiran |  |  |
+| Puncak papan reklame | 8,45 |  | taksiran |  |  |
+| Tinggi kerucut parkir | 0,64 |  | taksiran |  |  |
 
 ## Lebar trotoar per jalan
 
-"Ruang" adalah jarak tepi aspal ke gedung menurut denah OSM, kuartil bawah dari titik setiap 5 m (kiri/kanan searah garis jalan). Angka negatif berarti aspal di game menabrak denah gedung. Usulan adalah **taksiran** dari ruang itu dan Tabel 2.2, kecuali yang diberi sumber.
+"Ruang" adalah jarak tepi aspal ke gedung menurut denah OSM, kuartil bawah dari titik setiap 5 m (kiri/kanan searah garis jalan). Angka negatif berarti aspal di game menabrak denah gedung. Lebar yang dipakai adalah **taksiran** dari ruang itu dan Tabel 2.2, kecuali yang diberi sumber.
 
-| Jalan | Ruang kiri/kanan (m) | Usulan (m) | Catatan |
+| Jalan | Ruang kiri/kanan (m) | Dipakai (m) | Catatan |
 | --- | --- | --- | --- |
 | Tunjungan | 3,5 / 2,3 | 4,8 | nilai yang sudah dipakai |
-| Embong Malang | 3,3 / 5,4 | 5,0 | Dinas PU Bina Marga dan Pematusan di detik.com, 5 Agustus 2016: paling lebar 5 m |
+| Embong Malang | 3,3 / 5,4 | 5,0 | K: Dinas PU Bina Marga dan Pematusan di detik.com, 5 Agustus 2016: paling lebar 5 m |
 | Jenderal Basuki Rachmat | 5,6 / 6,5 | 3,5 | C: kajian ITS menyebut 3 sampai 4 m; sebagian gedung menempel ke kerb |
 | Genteng Kali | 3,6 / 7,7 | 3,5 | |
 | Panglima Besar Sudirman | 6,3 / 7,1 | 4,0 | |
 | Ambengan | 7,6 / 11,5 | 3,0 | |
-| Bubutan | 0,3 / -0,4 | 1,85 | aspal 10,5 m terlalu lebar untuk ruangnya |
+| Bubutan | 0,3 / -0,4 | 1,85 | lajur disempitkan 3,5 m menjadi 3 m, aspal 10,5 m menjadi 9 m |
 | Praban | 8,7 / 1,7 | 2,0 | |
 | Ngemplak | tidak ada gedung dekat | 2,75 | |
 | Yos Sudarso | 10,5 / 11,1 | 3,5 | |
@@ -62,13 +107,15 @@ Dasar: **S** standar yang pasalnya sudah dibaca, **K** kutipan standar dari skri
 
 ## Hamparan kerb hitam-putih
 
-Bukan di titik (-18, 581) persis, tetapi di lahan parkir sekitar (13, 627), kira-kira 48 × 80 m. Lorong parkirnya digambar di OSM sebagai jalan `service` (way 1516824310, 1516824320, 1516824321, 1516824329), jadi tiap lorong mendapat kerb di kedua sisi dan sela 1 sampai 2,5 m di antaranya menjadi rumput. Dua tempat lebih kecil dengan kepadatan kerb serupa: (66, 1098) dan (-306, 390). Tanda `parking_aisle` tidak ada di way tersebut, jadi perlu dikenali dari bentuknya: sela sempit di antara jalan `service` disatukan menjadi satu lahan parkir tanpa kerb.
+Bukan di titik (-18, 581) persis, tetapi di lahan parkir sekitar (13, 627), kira-kira 48 × 80 m. Lorong parkirnya digambar di OSM sebagai jalan `service` (way 1516824310, 1516824320, 1516824321, 1516824329), jadi tiap lorong mendapat kerb di kedua sisi dan sela 1 sampai 2,5 m di antaranya menjadi rumput. Dua tempat lebih kecil dengan kepadatan kerb serupa: (66, 1098) dan (-306, 390). Tanda `parking_aisle` tidak ada di way tersebut, jadi dikenali dari bentuknya: sela sempit di antara jalan `service` disatukan menjadi satu lahan parkir tanpa kerb.
+
+Perbaikannya: `parking_lots` di `surfaces.py`, dengan garis petak di `markings.py`.
 
 ## Yang terlihat di foto sebelum
 
 - Taman Apsari, Prestasi, Ekspresi, dan taman di Bambu Runcing hanya hamparan rumput kosong, tanpa jalan setapak, pohon, bangku, atau lampu.
 - Basuki Rachmat dan Praban: di sebagian titik gedung menempel ke kerb tanpa trotoar.
-- Pos polisi dari OSM ada di (18, -6), way 487567211; sekarang tampil sebagai gedung biasa.
+- Pos polisi dari OSM ada di (18, -6), way 487567211; sebelumnya tampil sebagai gedung biasa.
 
 ## Sumber
 
