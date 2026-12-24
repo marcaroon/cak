@@ -17,8 +17,6 @@ export function takePhoto(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: T
   const scale = Math.min(1, WIDEST / from.width);
   [canvas.width, canvas.height] = [Math.round(from.width * scale), Math.round(from.height * scale)];
   canvas.getContext("2d")!.drawImage(from, 0, 0, canvas.width, canvas.height);
-  canvas.toBlob((blob) => {
-    const saved = blob ? addPhoto({ at: Date.now(), place: hud.street, clock: hud.clock, blob }) : Promise.resolve(false);
-    void saved.then((ok) => (ok ? notify("Tersimpan di album", "good") : notify("Foto gagal disimpan", "warn")));
-  }, "image/jpeg", 0.88);
+  const blob = new Promise<Blob | null>((ready) => canvas.toBlob(ready, "image/jpeg", 0.88));
+  void addPhoto({ at: Date.now(), place: hud.street, clock: hud.clock, blob }).then((ok) => (ok ? notify("Tersimpan di album", "good") : notify("Foto gagal disimpan", "warn")));
 }

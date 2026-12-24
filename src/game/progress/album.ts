@@ -34,8 +34,21 @@ async function using<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) 
   }
 }
 
-export async function addPhoto(photo: Omit<Photo, "id">): Promise<boolean> {
+/** Foto yang masih dipadatkan atau ditulis; album menunggunya, supaya foto terbaru tidak tertinggal. */
+let saving: Promise<unknown> = Promise.resolve();
+
+/** `blob` boleh belum siap: gambar dari kanvas dipadatkan di latar belakang. */
+export function addPhoto(photo: Omit<Photo, "id" | "blob"> & { blob: Promise<Blob | null> }): Promise<boolean> {
+  const done = store(photo);
+  saving = Promise.all([saving, done]);
+  return done;
+}
+
+async function store(late: Omit<Photo, "id" | "blob"> & { blob: Promise<Blob | null> }): Promise<boolean> {
   try {
+    const blob = await late.blob;
+    if (!blob) return false;
+    const photo = { ...late, blob };
     await using("readwrite", async (store) => {
       await wait(store.add(photo));
       const keys = await wait(store.getAllKeys());
@@ -51,6 +64,7 @@ export async function addPhoto(photo: Omit<Photo, "id">): Promise<boolean> {
 /** Yang terbaru lebih dulu. */
 export async function listPhotos(): Promise<Photo[]> {
   try {
+    await saving;
     return (await using("readonly", (store) => wait(store.getAll() as IDBRequest<Photo[]>))).reverse();
   } catch {
     return [];
