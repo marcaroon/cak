@@ -435,6 +435,11 @@ export class Pedestrians {
 
   /** Berhenti di jalan; rombongan berhenti bersama, kadang untuk berfoto. */
   private pause(c: Mind): void {
+    // Di mulut jalan orang terus berjalan; berhentinya setelah kembali di trotoar.
+    if (this.street.net.astride(c.x, c.z, c.spot.edge)) {
+      c.timer = 1.5;
+      return;
+    }
     if (!c.band) {
       this.strolling.rest(c);
       return;

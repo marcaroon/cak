@@ -82,7 +82,7 @@ export class Strolling {
       // Dua orang yang berpapasan kadang saling kenal.
       if (o.state === "walk" && !c.band && !o.band && c.aloof <= 0 && o.aloof <= 0 && facing < -0.5) {
         c.aloof = o.aloof = 25;
-        if (this.street.random() < 0.35) {
+        if (this.street.random() < 0.35 && !this.street.net.astride(c.x, c.z, c.spot.edge)) {
           this.converse(c, o);
           return 0;
         }

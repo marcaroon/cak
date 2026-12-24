@@ -108,6 +108,12 @@ export class SidewalkNet {
     return ok;
   }
 
+  /** Benar bila titik ini di aspal jalan lain, misalnya saat memotong sudut persimpangan. */
+  astride(x: number, z: number, own: RoadEdge): boolean {
+    const other = this.graph.nearest(x, z, 14, (e) => e !== own && e.roadClass in WIDTH);
+    return !!other && other.distance < other.edge.width / 2 + 0.3;
+  }
+
   private heading({ edge, dir }: HalfEdge, end: boolean): number {
     const p = edge.points;
     const n = p.length / 2;

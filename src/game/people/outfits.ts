@@ -50,7 +50,7 @@ export function dress(outfit: Outfit | null, id: number): Dress {
   const plain = (top: string | null, bottom: string | null): Dress => ({ top, bottom, weave: null });
   switch (outfit) {
     // Putih dengan bawahan merah, biru, atau abu-abu: SD, SMP, dan SMA.
-    case "school": return plain("#f0f0ed", pick(["#8f1f26", "#262d42", "#262d42", "#7d8288", "#7d8288"], id, 1));
+    case "school": return plain("#f0f0ed", pick(["#262d42", "#7d8288"], id, 1));
     case "koko": return plain(pick(["#efece2", "#dfe6e4", "#cfdccf", "#c9d3df"], id, 2), pick(["#2b2b30", "#23402f", "#3a2430"], id, 3));
     case "office": {
       if ((id * 0.7548776662) % 1 < 0.35) {

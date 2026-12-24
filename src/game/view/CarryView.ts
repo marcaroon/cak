@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { reach } from "../people/limbIk";
-import { measureStance, type PersonRig } from "../people/PersonRig";
+import type { PersonModel } from "../people/models";
+import { measureStance, PersonRig } from "../people/PersonRig";
 
 type Prop = "bag" | "shopping" | "backpack" | "umbrella" | "broom" | "cup" | "peci" | "caping";
 
@@ -49,8 +50,63 @@ function shopping(): THREE.BufferGeometry {
 function backpack(): THREE.BufferGeometry {
   const pack = new THREE.CapsuleGeometry(0.135, 0.17, 3, 10).scale(1.05, 1, 0.62).translate(0, -0.1, -0.21);
   const pocket = new THREE.CapsuleGeometry(0.09, 0.07, 2, 8).scale(1.05, 0.9, 0.5).translate(0, -0.17, -0.29);
-  const strap = (s: number) => new THREE.TorusGeometry(0.125, 0.014, 4, 9, Math.PI * 1.05).scale(1.05, 1.05, 1.6).rotateY(-Math.PI / 2).rotateZ(s * 0.06).translate(s * 0.115, 0, -0.045);
-  return merged([pack, "#ffffff"], [pocket, "#d2d2d2"], [strap(1), "#8a8a8a"], [strap(-1), "#8a8a8a"]);
+  return merged([pack, "#ffffff"], [pocket, "#d2d2d2"]);
+}
+
+/**
+ * Tali ransel yang menempel di badan model ini: dari punggung, melewati bahu,
+ * lalu turun di dada ke ketiak. Titik nolnya sama dengan ranselnya.
+ */
+function straps(model: PersonModel): THREE.BufferGeometry {
+  const rig = new PersonRig(model);
+  rig.update(0, 0);
+  rig.root.updateMatrixWorld(true);
+  const origin = new THREE.Vector3().setFromMatrixPosition(rig.bone("Spine2").matrixWorld);
+  const skin = new THREE.Group();
+  const v = new THREE.Vector3();
+  rig.root.traverse((o) => {
+    if (!(o instanceof THREE.SkinnedMesh)) return;
+    const { position } = o.geometry.attributes;
+    const points = new Float32Array(position.count * 3);
+    for (let i = 0; i < position.count; i++) o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).sub(origin).toArray(points, i * 3);
+    const body = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(points, 3));
+    body.setIndex(o.geometry.index);
+    skin.add(new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+  });
+  rig.dispose();
+  const caster = new THREE.Raycaster();
+  const steps = 16;
+  const points: number[] = [];
+  for (const side of [1, -1]) {
+    const rows: [THREE.Vector3, THREE.Vector3][] = [];
+    let last = 0.15;
+    for (let i = 0; i <= steps; i++) {
+      // Dari dada bawah di depan (-60 derajat) sampai punggung (175 derajat).
+      const a = THREE.MathUtils.degToRad(-60 + (235 * i) / steps);
+      const low = THREE.MathUtils.smoothstep(-a, 0, 1.05);
+      const edge = [0, 0.04].map((w) => {
+        const x = side * (0.095 + w + low * 0.035);
+        const out = new THREE.Vector3(0, Math.sin(a), Math.cos(a));
+        caster.set(new THREE.Vector3(x, 0, 0).addScaledVector(out, 0.45), out.clone().negate());
+        const hit = caster.intersectObject(skin, true)[0];
+        const r = hit ? 0.45 - hit.distance : last;
+        last = r;
+        return new THREE.Vector3(x, 0, 0).addScaledVector(out, r + 0.009);
+      });
+      rows.push([edge[0], edge[1]]);
+    }
+    for (let i = 0; i < steps; i++) {
+      const [[a, b], [c, d]] = [rows[i], rows[i + 1]];
+      for (const p of side > 0 ? [a, b, c, b, d, c] : [a, c, b, b, c, d]) points.push(p.x, p.y, p.z);
+    }
+  }
+  for (const o of skin.children) {
+    (o as THREE.Mesh).geometry.dispose();
+    ((o as THREE.Mesh).material as THREE.Material).dispose();
+  }
+  const cloth = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  cloth.computeVertexNormals();
+  return tinted(cloth, "#8a8a8a");
 }
 
 /** Payung: titik nol di genggaman, gagang ke atas. */
@@ -106,6 +162,9 @@ interface Batch {
 export class CarryView {
   readonly group = new THREE.Group();
   private readonly batches: Record<Prop, Batch>;
+  /** Tali ransel menurut bentuk badan; dibuat saat model itu pertama kali memakai ransel. */
+  private readonly straps = new Map<PersonModel, Batch>();
+  private shaded = false;
   private readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, side: THREE.DoubleSide });
   private readonly matrix = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
@@ -119,33 +178,41 @@ export class CarryView {
   private readonly euler = new THREE.Euler(0, 0, 0, "YXZ");
   private readonly color = new THREE.Color();
 
-  constructor(most: number, prepare: (material: THREE.Material) => void) {
+  constructor(private readonly most: number, prepare: (material: THREE.Material) => void) {
     prepare(this.material);
     const make = { bag, shopping, backpack, umbrella, broom, cup, peci, caping };
     this.batches = Object.fromEntries(
-      Object.entries(make).map(([name, build]) => {
-        const mesh = new THREE.InstancedMesh(build(), this.material, most);
-        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3);
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        mesh.frustumCulled = false;
-        mesh.receiveShadow = true;
-        this.group.add(mesh);
-        return [name, { mesh, count: 0 }];
-      }),
+      Object.entries(make).map(([name, build]) => [name, this.batch(build())]),
     ) as unknown as Record<Prop, Batch>;
     this.end();
   }
 
+  private batch(geometry: THREE.BufferGeometry): Batch {
+    const mesh = new THREE.InstancedMesh(geometry, this.material, this.most);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 3).fill(1), 3);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    mesh.castShadow = this.shaded;
+    this.group.add(mesh);
+    return { mesh, count: 0 };
+  }
+
+  private all(): Batch[] {
+    return [...Object.values(this.batches), ...this.straps.values()];
+  }
+
   set shadows(on: boolean) {
-    for (const { mesh } of Object.values(this.batches)) mesh.castShadow = on;
+    this.shaded = on;
+    for (const { mesh } of this.all()) mesh.castShadow = on;
   }
 
   begin(): void {
-    for (const batch of Object.values(this.batches)) batch.count = 0;
+    for (const batch of this.all()) batch.count = 0;
   }
 
   end(): void {
-    for (const batch of Object.values(this.batches)) {
+    for (const batch of this.all()) {
       const { mesh, count } = batch;
       mesh.count = count;
       mesh.visible = count > 0;
@@ -164,7 +231,12 @@ export class CarryView {
 
   wear(rig: PersonRig, id: number): void {
     this.follow(rig, "Spine2");
-    this.put("backpack", pick(PACKS, id));
+    let belt = this.straps.get(rig.model);
+    if (!belt) this.straps.set(rig.model, (belt = this.batch(straps(rig.model))));
+    const color = pick(PACKS, id);
+    this.size.copy(rig.root.scale);
+    this.place(this.batches.backpack, color, this.size);
+    this.place(belt, color, this.size);
   }
 
   hat(rig: PersonRig, what: "peci" | "caping"): void {
@@ -218,7 +290,10 @@ export class CarryView {
   }
 
   private put(what: Prop, color: string, size = this.one): void {
-    const batch = this.batches[what];
+    this.place(this.batches[what], color, size);
+  }
+
+  private place(batch: Batch, color: string, size: THREE.Vector3): void {
     const { mesh } = batch;
     if (batch.count >= mesh.instanceMatrix.count) return;
     mesh.setMatrixAt(batch.count, this.matrix.compose(this.at, this.turn, size));
@@ -226,7 +301,7 @@ export class CarryView {
   }
 
   dispose(): void {
-    for (const { mesh } of Object.values(this.batches)) {
+    for (const { mesh } of this.all()) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
