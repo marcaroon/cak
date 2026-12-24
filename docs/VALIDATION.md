@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tugas di `master` sampai K7, ditambah K11 di `claude/k11-kota-bereaksi`.
+Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tugas di `master` sampai K7 dan K11.
 
 ## Ringkasan
 

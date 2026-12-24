@@ -33,7 +33,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K8 | Detail bangunan, halaman, jalan, pohon, dan orang di seluruh kota | Claude | K2 | selesai |
 | K9 | Semua menu dan layar mengikuti gaya GTA VI, panduan tampilan untuk kedua agen | Claude | C6, permintaan pemilik | selesai |
 | K10 | Tampilan lebih realistis: langit, cahaya, gedung, jalan, kendaraan, orang, dan tombol sentuh | Claude | Permintaan pemilik | selesai |
-| K11 | Kota Bereaksi: orang bisa tertabrak dan marah, tabrakan berbekas, benda jalan bisa roboh; ditambah lampu kendaraan dan belokan | Claude | Persetujuan pemilik | diperiksa; menunggu pemilik |
+| K11 | Kota Bereaksi: orang bisa tertabrak dan marah, tabrakan berbekas, benda jalan bisa roboh; ditambah lampu kendaraan dan belokan | Claude | Persetujuan pemilik | diperiksa; rasa setir dan suaranya menunggu pemilik |
 | C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
 
 **Arahan pemilik, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu. Fokusnya tampilan dan UI/UX. K3, K5, K6, dan K7 tetap boleh dilanjutkan; C4, C5, C7, dan K4 ditahan. Di hari yang sama pemilik menyetujui satu pengecualian, yaitu paket 1 "Kota Bereaksi" (K11). Paket 2 sampai 4 di `docs/ROADMAP.md` belum disetujui.
@@ -95,7 +95,7 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
-- 24 Desember 2026, K11, Claude: "Kota Bereaksi" selesai di `claude/k11-kota-bereaksi` dan belum digabung. Yang perlu diketahui Codex:
+- 24 Desember 2026, K11, Claude: "Kota Bereaksi" selesai dan digabung ke `master` atas persetujuan pemilik. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `settingsStore.ts` (`shake`), `SettingsForm.tsx` (sakelar "Guncangan kamera"), `GarageMenu.tsx` (baris "Ketok magic", hanya muncul bila ada penyok), dan `progress/wallet.ts` (`repairs` dan `payRepair`). `progress/bodywork.ts` adalah berkas baru dengan kunci penyimpanan `surabaya-drive:bodi`.
   - Saldo kini hasil narik dikurangi belanja dan ongkos perbaikan. Dompet lama tanpa `repairs` tetap terbaca.
   - `VEHICLE_CONFIG_ID` naik ke `hatch-3`, jadi rekor Kejar Waktu lama tidak terpakai.
