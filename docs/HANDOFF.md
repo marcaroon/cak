@@ -4,7 +4,7 @@
 **Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), tampilan bergaya GTA VI di semua menu (K9), kegiatan warga (K3), penyetelan berkendara dan ponsel (K5, K6), tampilan yang lebih realistis (K10), rekaman suara (K7), dan kota yang bereaksi terhadap tabrakan (K11). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
 **Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan. Sesudah itu pemilik menyetujui paket 1 "Kota Bereaksi" (K11), termasuk orang yang bisa tertabrak dan jatuh. **Tanpa darah dan tanpa kematian.** Paket 2 sampai 4 di `docs/ROADMAP.md` masih usulan.
-**Permintaan berikutnya:** K12 sampai K17 di `docs/RENCANA-PENINGKATAN.md`, disetujui pemilik, dikerjakan enam sesi di cabang masing-masing dengan tes bergantian.
+**Permintaan berikutnya:** K12 sampai K17 di `docs/RENCANA-PENINGKATAN.md`, disetujui pemilik, dikerjakan enam sesi di cabang masing-masing dengan tes bergantian. K16 selesai diperiksa di `claude/k16-pemain-44259f` dan belum digabung. Naik becak aktif sendiri setelah jenis `becak` dari K14 ada di `SPECS`, tetapi perlu dicoba dan difoto saat itu.
 **Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, K7, dan K11 sudah digabung ke `master`. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **K15 (24 Desember 2026):** warga punya urusan, pekerjaan, dan rombongan. Ada di `claude/k15-warga-2ebf6b`, belum digabung ke `master`.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
@@ -31,6 +31,9 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Percikan, serpihan, dan barang yang tercecer | `src/game/view/Debris.ts` |
 | Gerobak, kursi, pot, rambu, dan kerucut yang bisa roboh | `src/game/world/LooseProps.ts`, `looseKinds.ts` |
 | Turun, jalan, naik mobil | `src/game/people/OnFoot.ts`, `Walker.ts`, `FootCamera.ts` |
+| Mulai, berhenti, berbalik, lari kencang, jongkok, melangkahi pagar | `src/game/people/Transit.ts`, `steps.ts`, `vault.ts`, `Walker.ts`, `PersonRig.ts` |
+| Kegiatan jalan kaki dan satu tombol interaksi | `src/game/people/acts/Acts.ts` memilih tombolnya; `Sit`, `Lean`, `Snacking`, `Ride`, `Court`, dan `Phone` kegiatannya |
+| Ponsel, foto, dan album | `acts/Phone.ts`, `src/game/view/HeldView.ts`, `takePhoto.ts`, `src/game/progress/album.ts`, `src/components/play/PhoneMenu.tsx`, `AlbumMenu.tsx` |
 | Warga di trotoar dan percakapan | `src/game/people/SidewalkNet.ts`, `Pedestrians.ts`, `dialog.ts` |
 | Animasi orang | `src/game/people/PersonRig.ts`, `motion.ts`, `limbIk.ts`, `src/game/view/PlayerView.ts` |
 | Telapak terkunci, langkah berputar, kepala menoleh | `src/game/people/Footing.ts`, `gait.ts`, `swivel.ts` |
@@ -161,6 +164,8 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Tombol sentuh.** Browser tidak mengirim `click` untuk jari kedua selama jari lain menahan gas atau tongkat. Pakai `tapping` di `src/components/play/Hud.tsx`, bukan `onClick` saja.
 - **Simulasi sentuh di tes.** `touchEnd` pada `Input.dispatchTouchEvent` diisi titik yang diangkat, bukan titik yang masih menempel.
 - **Tes browser bersamaan.** Tiga browser sekaligus di kualitas sedang pernah gagal dengan `ERR_INSUFFICIENT_RESOURCES`. Karena itu `openPlay` memakai kualitas rendah.
+- **Tempat duduk pemain.** `acts/spots.ts` menghitung ulang letak kursi dari angka yang sama dengan `furniture.ts` dan `yardProps.ts`. Bila bentuk bangku, halte, gerobak, atau tenda diubah, sesuaikan juga di sana; `tests/unit/acts.test.ts` gagal bila tidak cocok.
+- **Arah hadap yang berubah di tengah putaran.** Klip berbalik mengikuti sisa putaran. Jangan mengganti tujuannya mendadak, misalnya dengan `footCamera.snap(pose)`, karena badan terlihat menghadap arah lama sesaat.
 - **NaN di suasana.** Satu angka cuaca yang hilang menghitamkan seluruh gambar 3D. Laporan dari server diperiksa oleh `isReport` di `src/game/env/liveWeather.ts`; kolom baru di `WeatherReport` harus ikut diperiksa di sana.
 - **Cuaca di tes.** Selalu tiruan lewat `steady`, supaya hasil tidak bergantung pada cuaca dan jam sungguhan.
 - **Alpha tekstur fasad.** 255 berarti ikut warna cat, 128 polos, 0 kaca. Gambar baru yang lupa mengisi dasarnya akan tampil sebagai lubang hitam.

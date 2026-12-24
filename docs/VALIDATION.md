@@ -14,6 +14,35 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | Production build | Berhasil |
 | Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker pada K11. Setelah kamera diubah: 33 lulus, 3 melewati batas waktu memuat karena berjalan bersamaan dengan tes unit, lalu ketiganya lulus saat diulang di build yang sama |
 
+## Gerak dan interaksi pemain (K16)
+
+Diuji 25 Desember 2026 di cabang `claude/k16-pemain-44259f`, port 3116, belum digabung ke `master`.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| ESLint, TypeScript, production build | Bersih dan berhasil |
+| Tes unit | 257 dari 257 lulus, termasuk `acts.test.ts` dan `moves.test.ts` yang baru |
+| Tes browser, 2 worker | 45 dari 45 lulus. Putaran sebelumnya 44 dari 45, dan ulangan `dialog.spec` 8 dari 9: rekaman ulangan menunjukkan petunjuk berganti dari "Sapa" ke "Duduk" tepat saat E ditekan. Permainannya diperbaiki (tombol masih menyapa 0,4 detik sesudah petunjuknya berganti), tesnya tidak diubah; sesudah itu `dialog.spec` lulus 15 dari 15 |
+| Tangan di puncak pagar 1,15 m | Telapak 2 cm dari puncak, di bawah 8 cm selama 10 sampai 14 langkah simulasi (sebelumnya 7 cm, 4 langkah) |
+| Kursi | Semua contoh kursi berada paling jauh 5 cm dari bidang dudukannya, diperiksa pada seperlima potongan peta |
+
+FPS, sedang, 1080p, Iris Xe, Chrome tanpa jendela (diukur pada `a0fda9d`, sebelum perbaikan tombol menyapa; tidak diukur ulang):
+
+| Keadaan | FPS median | P95 | Frame di atas 33 ms | Resolusi akhir |
+| --- | --- | --- | --- | --- |
+| Berkendara 60 dtk, siang cerah | 59,88 | 16,8 ms | 18 | 1920 × 1080 |
+| Berkendara 30 dtk, malam hujan | 59,88 | 33,3 ms | 23 | 1728 × 972 |
+| Berlari 20 dtk, siang cerah | 59,88 | 16,9 ms | 9 | 1824 × 1026 |
+| Berlari 20 dtk, malam hujan | 59,88 | 33,3 ms | 30 | 1728 × 972 |
+| Swafoto 10 dtk, siang cerah | 59,88 | 33,3 ms | 20 | 1824 × 1026 |
+| Swafoto 10 dtk, malam hujan | 59,88 | 50 ms | 50 | 1536 × 864 |
+| Basket 10 dtk, siang cerah | 59,88 | 16,9 ms | 2 | 1920 × 1080 |
+| Basket 10 dtk, malam hujan | 59,88 | 16,9 ms | 1 | 1632 × 918 |
+
+- Swafoto malam hujan paling berat: mediannya tetap 60, tetapi sekitar satu dari sembilan frame tersendat.
+- Difoto dan diperiksa mata: duduk, jongkok, bersandar, pagar, jajan, ketus, ponsel, kamera, swafoto, album, halte, angkot, dan basket dengan papan ketik di 1280 × 720; ponsel, swafoto, dan berjalan dengan sentuh di 844 × 390; jajan dan ketus dengan sentuh di 640 × 360; bersandar, pagar, angkot, dan basket dengan sentuh di 640 × 360 saat malam hujan.
+- Belum diuji: naik becak (menunggu kendaraan K14), ponsel sungguhan, serta rasa gerak dan kamera oleh pemilik. Kalimat Suroboyoan yang baru belum diperiksa penutur asli.
+
 ## Kendaraan (K14)
 
 Diperiksa di cabang `claude/k14-kendaraan-80a32d`, Chrome 159, Iris Xe, kualitas sedang.

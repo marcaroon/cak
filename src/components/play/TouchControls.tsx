@@ -57,6 +57,8 @@ function Pad({ input, control, label, className, children }: { input: InputManag
 }
 
 const STICK = 52;
+/** Jari yang ditarik sejauh ini dari tengah tongkat berarti lari sekencangnya. */
+const FAR = 88;
 
 /** Tongkat gerak saat berjalan kaki. */
 function Stick({ input }: { input: InputManager }) {
@@ -69,7 +71,7 @@ function Stick({ input }: { input: InputManager }) {
     const dx = e.clientX - r.left - r.width / 2;
     const dy = e.clientY - r.top - r.height / 2;
     const k = 1 / Math.max(STICK, Math.hypot(dx, dy));
-    input.setStick(dx * k, -dy * k);
+    input.setStick(dx * k, -dy * k, Math.hypot(dx, dy) > FAR);
     knob.current!.style.transform = `translate(${dx * k * STICK}px, ${dy * k * STICK}px)`;
   };
   const end = (e: PointerEvent) => {
@@ -129,6 +131,9 @@ export function TouchControls({ session }: { session: GameSession }) {
   const { input } = session;
   const onFoot = useGame((s) => s.onFoot);
   const free = useGame((s) => s.mode === "free");
+  const phone = useGame((s) => s.phone);
+  const ball = useGame((s) => s.ball);
+  const framing = phone === "camera" || phone === "selfie";
   const left = "absolute bottom-4 left-[max(12px,env(safe-area-inset-left))] flex";
   const right = "absolute right-[max(12px,env(safe-area-inset-right))] bottom-4 grid justify-items-end";
   if (onFoot)
@@ -136,8 +141,15 @@ export function TouchControls({ session }: { session: GameSession }) {
       <>
         <LookArea input={input} />
         <div className="pointer-events-none absolute inset-0 z-10" data-testid="touch-controls">
-          <div className={left}><Stick input={input} /></div>
-          <div className={right}><Pad input={input} control="jump" label="Lompat" className="h-20 w-20"><Glyph name="jump" size={30} />Lompat</Pad></div>
+          {!framing && <div className={left}><Stick input={input} /></div>}
+          {phone === "off" && (
+            <div className={right}>
+              <div className="flex items-end">
+                {!ball && <button type="button" className="touch-pad pointer-events-auto h-14 w-16" data-testid="touch-crouch" onClick={() => session.act("crouch")}><Glyph name="crouch" size={22} />Jongkok</button>}
+                <Pad input={input} control="jump" label={ball ? "Tembak" : "Lompat"} className="h-20 w-20"><Glyph name="jump" size={30} />{ball ? "Tembak" : "Lompat"}</Pad>
+              </div>
+            </div>
+          )}
         </div>
       </>
     );
@@ -170,6 +182,7 @@ const GLYPHS = {
   brake: "M5.2 7h13.6a1.4 1.4 0 011.4 1.5l-.5 7a1.4 1.4 0 01-1.4 1.3H5.7a1.4 1.4 0 01-1.4-1.3l-.5-7A1.4 1.4 0 015.2 7zM8 10v4M12 10v4M16 10v4",
   handbrake: "M12 18a6 6 0 100-12 6 6 0 000 12zM10.7 15V9h1.9a1.8 1.8 0 010 3.6h-1.9M4.6 6.5a9.2 9.2 0 000 11M19.4 6.5a9.2 9.2 0 010 11",
   leave: "M13 4.5H6v15h7M10 12h9.5M16 8.5l3.5 3.5-3.5 3.5",
+  crouch: "M6 5.5l6 6 6-6M6 11.5l6 6 6-6",
   jump: "M6 13l6-6 6 6M6 18.5l6-6 6 6",
 } as const;
 

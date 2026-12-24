@@ -8,6 +8,7 @@ import type { FixedLights } from "./CityLight";
 import type { ChunkGeometry } from "./chunkGeometry";
 import { chunkDistance, planChunks, type ChunkRect, type Focus } from "./chunkPlan";
 import type { WorldMaterials } from "./materials";
+import { SPOT, SPOT_FIELDS, type Spot } from "../people/acts/spots";
 import type { Post } from "../people/Pedestrians";
 import { roleAt } from "../people/workplaces";
 import type { MeshArrays } from "./meshBuilder";
@@ -179,6 +180,18 @@ export class ChunkStreamer {
     }
     const near = found.sort((a, b) => a.d - b.d).map((f) => f.post);
     return [...near.filter((p) => !p.idle).slice(0, count.trade), ...near.filter((p) => p.idle).slice(0, count.idle)];
+  }
+
+  /** Kursi, lapak, dan halte dalam `range` meter, yang terdekat dulu. */
+  spotsNear(x: number, z: number, range: number, kind: number): Spot[] {
+    const found: { spot: Spot; d: number }[] = [];
+    for (const { geometry: { origin, spots } } of this.live.values()) {
+      for (let i = 0; i < spots.length; i += SPOT_FIELDS) {
+        const d = spots[i] === kind ? Math.hypot(spots[i + 1] + origin[0] - x, spots[i + 2] + origin[1] - z) : Infinity;
+        if (d < range) found.push({ d, spot: { kind, x: spots[i + 1] + origin[0], z: spots[i + 2] + origin[1], yaw: spots[i + 3], a: spots[i + 4], b: spots[i + 5] } });
+      }
+    }
+    return found.sort((a, b) => a.d - b.d).map((f) => f.spot);
   }
 
   /** Kemajuan chunk dalam radius tertentu, untuk layar pemuatan. */
@@ -379,8 +392,12 @@ export class ChunkStreamer {
 
   /** Gerobak yang roboh berhenti berjualan dan lampunya padam; bangku yang roboh tidak lagi diduduki. */
   shut(kind: number, x: number, z: number): void {
-    for (const { geometry: { origin, vendors, posts, shops } } of this.live.values()) {
+    for (const { geometry: { origin, vendors, posts, shops, spots } } of this.live.values()) {
       const [lx, lz] = [x - origin[0], z - origin[1]];
+      const reach = kind === LOOSE.cart ? 1.2 : kind === LOOSE.stool ? 0.3 : kind === LOOSE.bench ? 0.7 : 0;
+      for (let i = 0; i < spots.length; i += SPOT_FIELDS) {
+        if ((spots[i] === SPOT.stall) === (kind === LOOSE.cart) && Math.hypot(spots[i + 1] - lx, spots[i + 2] - lz) < reach) spots[i + 1] = 1e7;
+      }
       const clear = (list: Float32Array, step: number, range: number, when: (i: number) => boolean = () => true) => {
         for (let i = 0; i < list.length; i += step) if (Math.hypot(list[i] - lx, list[i + 1] - lz) < range && when(i)) list[i] = 1e7;
       };

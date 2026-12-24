@@ -3,6 +3,7 @@ import type { BuildingData, ChunkData, FlatMesh } from "../geo/mapTypes";
 import { addCompressor, addDish, addPipe, addRebar, addServiceDrops, addSideUnits, addUpperDepth, type Anchor, type Face } from "./facadeDetail";
 import { addFurniture, signUv } from "./furniture";
 import { AD_LAYERS, FACADE, KERB_Y, LIT, MARKING_Y, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
+import { readSpots } from "../people/acts/spots";
 import { MeshBuilder, WHITE, type MeshArrays, type Rgb } from "./meshBuilder";
 import { paintSkyline } from "./skyline";
 import { addFences } from "./yardProps";
@@ -36,6 +37,8 @@ export interface ChunkGeometry {
   vendors: Float32Array;
   /** Tempat penjual dan pembeli kaki lima: x, z, arah hadap, 1 bila duduk. */
   posts: Float32Array;
+  /** Kursi, lapak, dan halte yang bisa dipakai pemain, lihat people/acts/spots.ts. */
+  spots: Float32Array;
   raised: ColliderArrays;
   walls: ColliderArrays;
   /** x, z, jari-jari, tinggi. */
@@ -131,6 +134,7 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     shops: Float32Array.from(shops),
     vendors: Float32Array.from(vendors),
     posts: Float32Array.from(posts),
+    spots: readSpots(data),
     raised: raised.build(),
     walls: walls.build(),
     poles: Float32Array.from(poles),
@@ -140,7 +144,7 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
 
 /** Semua buffer yang bisa dipindahkan antar thread tanpa disalin. */
 export function transferables(g: ChunkGeometry): ArrayBuffer[] {
-  const arrays: ArrayBufferView[] = [g.raised.vertices, g.raised.indices, g.walls.vertices, g.walls.indices, g.poles, g.props, g.shops, g.vendors, g.posts, g.surfaceCells, g.buildingCells, g.occluders, g.skyline, ...g.trees, ...g.lamps];
+  const arrays: ArrayBufferView[] = [g.raised.vertices, g.raised.indices, g.walls.vertices, g.walls.indices, g.poles, g.props, g.shops, g.vendors, g.posts, g.spots, g.surfaceCells, g.buildingCells, g.occluders, g.skyline, ...g.trees, ...g.lamps];
   for (const m of [g.surfaces, g.buildings]) arrays.push(m.position, m.normal, m.uv, m.tint, m.index);
   if (g.water) arrays.push(g.water.position, g.water.index);
   return arrays.map((a) => a.buffer as ArrayBuffer);

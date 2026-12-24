@@ -1,4 +1,5 @@
 import type { Greeting } from "@/game/people/dialog";
+import type { PhoneScreen } from "@/game/people/acts/Phone";
 import type { VehicleKind } from "@/game/vehicle/config";
 import { create } from "zustand";
 
@@ -7,7 +8,7 @@ export type Phase = "loading" | "countdown" | "driving" | "paused" | "finished" 
 
 /** Tombol yang berguna saat ini, misalnya F untuk naik mobil. */
 export interface Prompt {
-  key: "E" | "F";
+  key: "E" | "F" | "Q" | "P" | "Spasi";
   text: string;
 }
 
@@ -84,6 +85,12 @@ interface GameState {
   onFoot: boolean;
   garageModels: Partial<Record<VehicleKind, "ready" | "failed">>;
   prompts: Prompt[];
+  /** Layar ponsel pemain yang sedang terbuka. */
+  phone: PhoneScreen;
+  /** Pemain memegang bola basket. */
+  ball: boolean;
+  /** Menu jeda dibuka langsung di album foto. */
+  album: boolean;
   /** Ucapan warga atau keterangan gedung di bagian bawah layar. */
   speech: Speech | null;
   fps: { median: number; p95: number } | null;
@@ -108,6 +115,9 @@ export const INITIAL_GAME: GameState = {
   onFoot: false,
   garageModels: {},
   prompts: [],
+  phone: "off",
+  ball: false,
+  album: false,
   speech: null,
   fps: null,
   weatherSource: null,

@@ -1,7 +1,12 @@
 import * as THREE from "three";
 
 export type Sex = "m" | "f";
-export type MotionName = "walk" | "stroll" | "run" | "breathe" | "idle" | "look" | "wave" | "listen" | "shrug" | "sit" | "sitDown" | "standUp" | "door";
+export type MotionName = "walk" | "stroll" | "run" | "breathe" | "idle" | "look" | "wave" | "listen" | "shrug" | "sit" | "sitDown" | "standUp" | "door" | PlayerMotion;
+/** Isi clips-player.bin, hanya dimuat untuk pemain. Akhiran R berarti cerminannya: kaki kiri yang melangkah lebih dulu. */
+export type PlayerMotion =
+  | "walkStart" | "walkStop" | "runStart" | "runStop" | "walkStartR" | "walkStopR" | "runStartR" | "runStopR" | "sprint"
+  | "turnLeft90" | "turnRight90" | "turnLeft180" | "turnRight180" | "crouchIn" | "crouchIdle" | "crouchOut" | "sitDownChair" | "standUpChair"
+  | "take" | "waveBig" | "deny" | "accept" | "dust" | "cheer";
 
 interface ClipHeader {
   sex: Sex;
@@ -12,6 +17,8 @@ interface ClipHeader {
   legs: number;
   loop: boolean;
   offset: number;
+  /** Jejak akar tiap contoh: maju, ke kiri, putaran. */
+  trail?: number[];
 }
 
 export interface Motion {
@@ -19,6 +26,7 @@ export interface Motion {
   seconds: number;
   /** Kecepatan maju asli klip untuk avatar ini, m/detik. */
   speed: number;
+  trail?: Float32Array;
 }
 
 export type MotionSet = Partial<Record<MotionName, Motion>>;
@@ -53,7 +61,7 @@ export class MotionLibrary {
       if (header.sex !== sex && out[header.name]) continue;
       const scale = legs / header.legs;
       const track = new THREE.VectorKeyframeTrack("Pelvis.position", times, hips.map((v) => v * scale));
-      out[header.name] = { clip: new THREE.AnimationClip(header.name, header.seconds, [track, ...turns]), seconds: header.seconds, speed: header.speed * scale };
+      out[header.name] = { clip: new THREE.AnimationClip(header.name, header.seconds, [track, ...turns]), seconds: header.seconds, speed: header.speed * scale, trail: header.trail && Float32Array.from(header.trail, (v, i) => (i % 3 === 2 ? v : v * scale)) };
     }
     return out;
   }

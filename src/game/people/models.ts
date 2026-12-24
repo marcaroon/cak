@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { ActingLibrary } from "./acting";
 import { readGait, type Gait } from "./gait";
 import { MotionLibrary, type MotionSet, type Sex } from "./motion";
+import { readSteps, type Step } from "./steps";
 
 const BASE = "/models/people";
 export { CITIZENS, riderLook } from "./cast";
@@ -11,6 +12,8 @@ export interface PersonModel {
   scene: THREE.Group;
   motions: MotionSet;
   gait: Gait;
+  /** Mulai, berhenti, dan berbalik; hanya pemain yang memilikinya. */
+  steps: Step[];
 }
 
 async function retry<T>(what: string, load: () => Promise<T>): Promise<T> {
@@ -43,6 +46,21 @@ export function loadActing(): Promise<ActingLibrary> {
   });
 }
 
+let forPlayer: Promise<MotionLibrary | null> | null = null;
+
+/** Gerakan khusus pemain. Tanpa berkas ini pemain tetap bisa berjalan dengan klip biasa. */
+function loadPlayerMotions(): Promise<MotionLibrary | null> {
+  return (forPlayer ??= retry("gerak pemain", async () => {
+    const response = await fetch(`${BASE}/clips-player.bin`);
+    if (!response.ok) throw new Error(String(response.status));
+    return new MotionLibrary(await response.arrayBuffer());
+  }).catch((error) => {
+    console.warn(error);
+    forPlayer = null;
+    return null;
+  }));
+}
+
 async function texture(name: string, color: boolean): Promise<THREE.Texture> {
   const t = await new THREE.TextureLoader().loadAsync(`${BASE}/${name}.webp`);
   // UV dari GLB berasal dari kiri atas.
@@ -52,9 +70,10 @@ async function texture(name: string, color: boolean): Promise<THREE.Texture> {
   return t;
 }
 
-export function loadPerson(id: string, sex: Sex, library: MotionLibrary, bump = false): Promise<PersonModel> {
+/** `player` menambahkan gerakan khusus pemain di atas klip warga. */
+export function loadPerson(id: string, sex: Sex, library: MotionLibrary, bump = false, player = false): Promise<PersonModel> {
   return retry(`karakter ${id}`, async () => {
-    const [gltf, map, normalMap] = await Promise.all([new GLTFLoader().loadAsync(`${BASE}/${id}.glb`), texture(id, true), bump ? texture(`${id}-normal`, false) : null]);
+    const [gltf, map, normalMap, own] = await Promise.all([new GLTFLoader().loadAsync(`${BASE}/${id}.glb`), texture(id, true), bump ? texture(`${id}-normal`, false) : null, player ? loadPlayerMotions() : null]);
     const material = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0, alphaTest: 0.45, side: THREE.DoubleSide, envMapIntensity: 0.9 });
     const { scene } = gltf;
     scene.traverse((o) => {
@@ -70,8 +89,9 @@ export function loadPerson(id: string, sex: Sex, library: MotionLibrary, bump = 
     });
     const joint = (name: string) => scene.getObjectByName(name)!;
     const legs = joint("LCalf").position.length() + joint("LFoot").position.length();
-    const motions = library.for(sex, legs);
-    return { scene, motions, gait: readGait(scene, motions) };
+    const motions = { ...library.for(sex, legs), ...own?.for(sex, legs) };
+    const steps = own ? readSteps(scene, motions) : [];
+    return { scene, motions, gait: readGait(scene, motions), steps };
   });
 }
 

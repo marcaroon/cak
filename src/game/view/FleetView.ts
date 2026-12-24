@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { interpolate } from "../core/GameSession";
-import { cargoOf, chance, FLEET, FLEET_KINDS, type FleetKind, type FleetSpec } from "../traffic/fleet";
-import type { Actor, Traffic } from "../traffic/Traffic";
+import { cargoOf, chance, FLEET, FLEET_KINDS, hasGuest, type FleetKind, type FleetSpec } from "../traffic/fleet";
+import { SERVICES } from "../people/acts/Ride";
+import type { Actor, Mover, Traffic } from "../traffic/Traffic";
 import type { Pose } from "../vehicle/VehicleSim";
 import type { Dent } from "../vehicle/Damage";
 import type { Visibility } from "../world/Visibility";
@@ -484,8 +485,10 @@ export class FleetView {
     if (a.state === "parked" || a.id < 0) return;
     const { base, part, local } = this;
     if (driver && !a.vacant) this.batches.get(chance(a.seed, 11) < 0.76 ? "driver_m" : "driver_f")?.add(part.multiplyMatrices(base, local.makeTranslation(...driver)), people[0]);
+    // Kursi yang akan dipakai pemain dikosongkan sejak kendaraannya dicegat.
+    const taken = (a as Mover).hail ? SERVICES[a.kind]?.seat : null;
     guests.forEach((spot, i) => {
-      if (chance(a.seed, 20 + i) > 0.5) return;
+      if (!hasGuest(a.seed, i) || (taken && Math.hypot(spot[0] - taken.x, spot[2] - taken.z) < 0.45)) return;
       this.batches.get(chance(a.seed, 40 + i) < 0.5 ? "guest_m" : "guest_f")?.add(part.multiplyMatrices(base, local.makeTranslation(...spot)), people[i + 1]);
     });
   }

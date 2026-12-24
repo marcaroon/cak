@@ -2,17 +2,22 @@ import * as THREE from "three";
 import type { GameSession } from "../core/GameSession";
 import { reach } from "../people/limbIk";
 import type { PersonModel } from "../people/models";
+import { vaultPose } from "../people/acts/poses";
 import { PersonRig, type Footed } from "../people/PersonRig";
+import { FIXED_DT } from "../vehicle/config";
 import type { CarModel } from "./CarModel";
 
 /** Tinggi panggul di klip duduk, dari telapak kaki. */
 const CHAIR_HIP = 0.59;
 const LOOK_AFTER = 7;
+/** Laju merendah dan berdiri lagi, bagian per detik. */
+const CROUCH_RATE = 7;
 
 /** Pemain di layar: berjalan, duduk memegang setir, dan peralihan di antaranya. */
 export class PlayerView {
   rig: PersonRig;
   private still = 0;
+  private idles = 0;
   private reaches = 0;
   private readonly seat = new THREE.Matrix4();
   private readonly seatPosition = new THREE.Vector3();
@@ -24,10 +29,12 @@ export class PlayerView {
   private worn: THREE.Object3D | null = null;
   private above = 0;
   private readonly footed: Footed;
+  /** Benda di tangan pemain, dipasang sesudah rangkanya digerakkan. */
+  hands: ((rig: PersonRig, dt: number) => void) | null = null;
   private readonly eyes = { x: 0, y: 0, z: 0 };
 
   constructor(model: PersonModel, session: GameSession) {
-    this.footed = { ground: (x, z) => session.player.ground(x, z, this.above), turn: 0 };
+    this.footed = { ground: (x, z) => session.player.ground(x, z, this.above), turn: 0, wish: session.player.walker.wish };
     this.rig = new PersonRig(model);
     this.rig.shadow = true;
   }
@@ -53,22 +60,45 @@ export class PlayerView {
       session.greeting = null;
       rig.play("wave", 2.2);
     }
+    const { acts } = session;
+    if (acts.gesture) {
+      rig.play(acts.gesture.name, acts.gesture.seconds);
+      acts.gesture = null;
+    }
+    acts.motions = rig.model.motions;
+    rig.script = acts.act?.script ?? null;
     if (player.reaches !== this.reaches) {
       this.reaches = player.reaches;
       rig.play("door", 0.75);
     }
-    this.still = player.mode === "foot" && player.stride < 0.1 ? this.still + dt : 0;
+    // Orang yang memegang ponsel, jajanan, atau bola tidak melihat sekeliling.
+    const busy = acts.phone.screen !== "off" || !!acts.snack || !!acts.court?.holding;
+    if (busy && this.still < 0) rig.stop();
+    this.still = player.mode === "foot" && player.stride < 0.1 && !busy ? this.still + dt : 0;
     if (this.still > LOOK_AFTER) {
       this.still = -6;
-      rig.play("look");
+      // Sesekali menepuk debu di baju, selebihnya melihat sekeliling.
+      rig.play(this.idles++ % 3 === 2 ? "dust" : "look");
     }
+    const { vault, crouched } = player.walker;
+    const acting = player.mode === "act";
+    rig.crouch += ((player.walking && crouched ? 1 : 0) - rig.crouch) * (1 - Math.exp(-CROUCH_RATE * dt));
+    if (rig.crouch < 0.002) rig.crouch = 0;
     rig.seated = seated;
     rig.airborne = player.mode === "foot" && player.walker.airborne;
     this.footed.turn = player.walker.turn;
     this.above = pose.y + 0.6;
-    rig.gaze = player.mode === "foot" ? this.sight(session) : null;
+    rig.gaze = player.mode === "foot" || acting ? this.sight(session) : null;
     // Selama turun, naik, dan duduk, badan dipandu klip dan kursi.
-    rig.move(dt, player.stride, pose, player.walking ? this.footed : null);
+    rig.move(dt, player.stride, pose, player.walking && !vault ? this.footed : null);
+    if (vault) vaultPose(rig, vault, Math.min(1, Math.max(0, (vault.time - (1 - session.alpha) * FIXED_DT) / vault.seconds)));
+    if (acting) {
+      rig.root.updateMatrixWorld(true);
+      acts.act?.pose(rig, dt);
+      this.hands?.(rig, dt);
+      this.wear(null);
+      return;
+    }
     if (seated > 0) {
       // Kursi ikut miring bersama bodi; berdiri selalu tegak.
       const { seat } = car.spec;
@@ -82,6 +112,7 @@ export class PlayerView {
     }
     rig.root.updateMatrixWorld(true);
     if (seated > 0.02) this.hold(car, seated);
+    if (player.walking) this.hands?.(rig, dt);
     this.wear(seated > 0.6 ? car.helmet : null);
   }
 
@@ -89,6 +120,7 @@ export class PlayerView {
   private sight(session: GameSession): { x: number; y: number; z: number } | null {
     const { pose, stride } = session.player;
     const { eyes } = this;
+    if (session.acts.phone.screen === "selfie") return session.acts.phone.lens;
     const near = session.people.companion(pose.x, pose.z, pose.yaw);
     if (near) return Object.assign(eyes, { x: near.x, y: near.y + 1.58, z: near.z });
     if (stride > 0.3) return null;

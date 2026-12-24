@@ -106,7 +106,7 @@ export class CrowdView {
         // Satu ragam per frame, supaya tidak ada yang tersendat.
         await new Promise((done) => setTimeout(done, 0));
         const motions = { ...model.motions, walk };
-        const style = { scene: model.scene, motions, gait: readGait(model.scene, motions) };
+        const style = { scene: model.scene, motions, gait: readGait(model.scene, motions), steps: model.steps };
         measureStance(style);
         styles.push(style);
       }

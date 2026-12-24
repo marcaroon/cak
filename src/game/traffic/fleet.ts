@@ -146,6 +146,11 @@ export const FLEET_KINDS = Object.keys(FLEET) as FleetKind[];
 /** Jenis yang modelnya diunduh sesudah permainan mulai. */
 export const RARE: ReadonlySet<FleetKind> = new Set<FleetKind>(["sedan", "taxi", "suv", "minibus", "ambulance", "boxtruck", "truck", "sport", "electric", "becak", "bicycle"]);
 
+/** Kursi penumpang ke-`i` terisi atau tidak, tetap selama kendaraannya ada. */
+export function hasGuest(seed: number, i: number): boolean {
+  return chance(seed, 20 + i) <= 0.5;
+}
+
 export function isDrivable(kind: FleetKind): kind is VehicleKind {
   return Object.hasOwn(SPECS, kind);
 }

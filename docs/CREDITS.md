@@ -67,6 +67,7 @@ Semua orang memakai [Microsoft Rocketbox](https://github.com/microsoft/Microsoft
 | `f4`, `f5`, `f6` | Female_Adult_10, 05, 02 |
 | `clips.bin` | 13 animasi `m_*` dan 9 animasi `f_*`, daftarnya di `tools/models/people.py` |
 | `clips-warga.bin` | 68 animasi kegiatan warga (35 `m_*` dan 33 `f_*`), daftarnya di tabel `WARGA` pada berkas yang sama |
+| `clips-player.bin` | Gerak khusus pemain (mulai, berhenti, berbalik, jongkok, duduk, dan isyarat), daftarnya di `PLAYER` dalam `tools/models/people.py`; 22 berkas ditambahkan 24 Desember 2026 atas izin pemilik |
 
 Perubahan: tekstur digabung dan diperkecil (warga 1024 px dengan peta relief 512 px), warna kulit `m1`, `m2`, `f1`, `f2`, dan `f3` digelapkan sedikit, segitiga warga dikurangi, tulang wajah dilebur ke kepala, dan arah permukaan helai rambut diperbaiki. Berkas sumber disimpan di `tools/models/source/rocketbox` (520 MB, diabaikan Git): isi tiap avatar di `avatars/<Nama>/`, animasi `.max.fbx` di `animations/`, dan `LICENSE.md`.
 

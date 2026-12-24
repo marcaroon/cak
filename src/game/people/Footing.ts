@@ -21,6 +21,13 @@ export interface Stance {
   /** Condong ke depan dan ke samping, radian. */
   lean: number;
   bank: number;
+  /** Panggul diturunkan dan digeser ke belakang, meter: saat jongkok, mengerem, dan mendarat. */
+  drop: number;
+  back: number;
+  /** Tabel menapak dari gerak peralihan; null memakai siklus jalan atau lari. */
+  tables: [boolean[], boolean[]] | null;
+  /** Bobot jongkok diam: kaki melebar, satu di depan. */
+  kneel: number;
   ground: Ground;
 }
 
@@ -57,6 +64,8 @@ const STRAY = 0.15;
 const TWIST = 0.6;
 /** Kaki yang terkunci ditarik bila klip sudah sejauh ini darinya. */
 const SLACK = 0.3;
+/** Saat berlari, kaki yang tertinggal diangkat dan baru menapak lagi setelah sedekat ini dengan klipnya. */
+const REJOIN = { speed: 2.4, near: 0.07, most: 0.2 };
 const CLIMB = 0.32;
 const HEEL = 0.95;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -109,6 +118,17 @@ export class Footing {
     if (r.state === "step") return 0;
     // Kaki yang di belakang melangkah lebih dulu.
     return (l.x - r.x) * Math.sin(s.yaw) + (l.z - r.z) * Math.cos(s.yaw) >= 0 ? 0 : 1;
+  }
+
+  /** Kaki kiri dan kanan yang sedang menapak. */
+  planted(): [boolean, boolean] {
+    return this.feet.map((f) => f.state === "held") as [boolean, boolean];
+  }
+
+  /** Seberapa maju bola kaki kiri dan kanan dari badan, meter. */
+  spread(s: { x: number; z: number; yaw: number }): [number, number] {
+    const [dx, dz] = [Math.sin(s.yaw), Math.cos(s.yaw)];
+    return this.feet.map((f) => (f.x - s.x) * dx + (f.z - s.z) * dz) as [number, number];
   }
 
   /** Dipanggil setelah klip diterapkan. `grip` 0 mengikuti klip sepenuhnya, 1 sepenuhnya di tanah. */
@@ -177,12 +197,13 @@ export class Footing {
 
   /** Berjalan dan berlari: terkunci selama menapak, mengikuti klip selama mengayun. */
   private stride(dt: number, s: Stance): void {
-    const tables = s.running ? this.gait.run : this.gait.walk;
+    const tables = s.tables ?? (s.running ? this.gait.run : this.gait.walk);
     this.calm = 0;
     this.feet.forEach((f, k) => {
       const touch = touches(tables[k], s.phase);
       const raise = f.ball.y - s.y;
-      if (f.state === "held" && touch) {
+      const lost = s.speed > REJOIN.speed && Math.hypot(f.x - f.ball.x, f.z - f.ball.z) > SLACK;
+      if (f.state === "held" && touch && !lost) {
         const dx = f.x - f.ball.x;
         const dz = f.z - f.ball.z;
         const far = Math.hypot(dx, dz);
@@ -192,7 +213,8 @@ export class Footing {
         }
         const twist = wrap(f.heading - s.yaw);
         if (Math.abs(twist) > 0.8) f.heading = s.yaw + Math.sign(twist) * 0.8;
-        f.lift += (raise - f.lift) * ease(dt, 20);
+        // Klip berhenti mendadak menekan telapaknya sedikit di bawah lantai.
+        f.lift += (Math.max(-0.004, raise) - f.lift) * ease(dt, 20);
       } else {
         if (f.state !== "free") {
           f.from.x = f.x - f.ball.x;
@@ -213,10 +235,11 @@ export class Footing {
         f.heading = s.yaw + f.from.heading;
         f.time += dt;
         // Langkah pertama masih bercampur pose berdiri dan bisa menyeret ujung kaki.
-        f.lift = Math.max(Math.min(0.026, f.time * 0.5), raise + f.from.lift);
+        // Makin laju badannya, makin cepat ujungnya lepas dari tanah.
+        f.lift = Math.max(Math.min(0.026, f.time * (0.5 + s.speed * 0.7)), raise + f.from.lift);
         const floor = this.floorAt(f, s, 0.05 + s.speed * 0.09);
         f.floor += (floor - f.floor) * ease(dt, floor > f.floor ? 32 : 12);
-        if (touch) this.hold(f, s);
+        if (touch && (s.speed < REJOIN.speed || f.time > REJOIN.most || Math.hypot(f.from.x, f.from.z) < REJOIN.near)) this.hold(f, s);
       }
       f.tilt *= Math.exp(-12 * dt);
     });
@@ -287,13 +310,20 @@ export class Footing {
   }
 
   private readonly at = { x: 0, z: 0, heading: 0 };
+  private readonly low = new THREE.Vector3();
+
+  /** Letak bola kaki saat diam, berdiri atau jongkok. */
+  private home(k: number, kneel: number): THREE.Vector3 {
+    const { rest, kneel: down } = this.gait;
+    return down && kneel > 0.01 ? this.low.lerpVectors(rest[k], down[k], kneel) : rest[k];
+  }
 
   /** Tempat kaki ini saat berdiri, diperkirakan `later` detik ke depan. */
   private spot(k: number, s: Stance, later: number): { x: number; z: number; heading: number } {
     const wait = Math.max(0, later);
     const more = s.spin * wait;
     const yaw = s.yaw + (Math.abs(more) > Math.abs(s.turn) ? s.turn : more);
-    const rest = this.gait.rest[k];
+    const rest = this.home(k, s.kneel);
     const size = this.root.scale.x;
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
@@ -306,7 +336,7 @@ export class Footing {
   }
 
   private place(s: Stance, grip: number): void {
-    this.body.position.set(this.sway * grip, (this.height - s.y - this.sag) * grip, 0);
+    this.body.position.set(this.sway * grip, (this.height - s.y - this.sag - s.drop) * grip, -s.back * grip);
     this.body.rotation.set(s.lean * grip, 0, s.bank * grip);
     this.root.updateMatrixWorld(true);
   }

@@ -119,6 +119,15 @@ test.describe("ponsel terkecil", () => {
       expect(column.x + column.width, view).toBeLessThanOrEqual(640 * 0.47);
       await button(page, "Kembali").tap();
     }
+    await button(page, "Lanjutkan").tap();
+    await page.evaluate(() => window.__surabaya.session.openAlbum());
+    await expect(page.getByTestId("pause")).toContainText("Belum ada foto");
+    const album = (await page.locator("dialog .menu-body").boundingBox())!;
+    expect(album.x + album.width, "Album").toBeLessThanOrEqual(640 * 0.47);
+    expect(await boxes(page), "Album").toEqual([]);
+    expect(await largestText(page, "dialog"), "Album").toBeLessThanOrEqual(28);
+    await button(page, "Lanjutkan").tap();
+    await page.getByRole("button", { name: "Jeda", exact: true }).tap();
     await expect(page.locator(".credit")).toBeVisible();
     await button(page, "Pengaturan").tap();
     await expect(page.locator(".credit")).toBeHidden();

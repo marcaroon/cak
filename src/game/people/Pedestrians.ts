@@ -564,13 +564,17 @@ export class Pedestrians {
     return this.upset.calm(citizen, seconds);
   }
 
+  /** Warga ini bisa disapa sekarang. Yang marah masih bisa dimintai maaf; yang sedang menyeberang dibiarkan lewat. */
+  open({ state }: Citizen): boolean {
+    return state !== "dodge" && state !== "talk" && state !== "guest" && state !== "cross" && (!UPSET.has(state) || state === "rant");
+  }
+
   /** Warga terdekat yang bisa disapa dari posisi dan arah hadap ini. */
   nearby(x: number, z: number, yaw: number): Citizen | null {
     let best: Citizen | null = null;
     let score = TALK_RANGE;
     for (const c of this.list) {
-      // Yang marah masih bisa dimintai maaf.
-      if (c.state === "dodge" || c.state === "talk" || c.state === "guest" || c.state === "cross" || (UPSET.has(c.state) && c.state !== "rant")) continue;
+      if (!this.open(c)) continue;
       const dx = c.x - x;
       const dz = c.z - z;
       const d = Math.hypot(dx, dz);

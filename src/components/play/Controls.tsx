@@ -3,12 +3,12 @@ type Keys = [string, string][];
 /** Daftar tombol. Yang ditampilkan hanya yang berlaku saat itu. */
 const KEYBOARD: Record<"car" | "foot", Keys> = {
   car: [["W S", "Gas, rem dan mundur"], ["A D", "Setir"], ["Spasi", "Rem tangan"], ["F", "Turun dari mobil"], ["J", "Narik"], ["H", "Klakson"], ["R", "Kembali ke jalan"]],
-  foot: [["W A S D", "Jalan"], ["Mouse", "Lihat sekeliling"], ["Shift", "Lari"], ["Spasi", "Lompat"], ["E", "Sapa, baca info gedung"], ["1 2", "Pilih jawaban"], ["F", "Naik atau pinjam kendaraan"], ["R", "Datangkan mobil"]],
+  foot: [["W A S D", "Jalan"], ["Mouse", "Lihat sekeliling"], ["Shift", "Lari, ketuk dua kali untuk kencang"], ["Spasi", "Lompat, langkahi pagar"], ["X", "Jongkok"], ["E", "Sapa, duduk, jajan, bersandar"], ["Q", "Sapa ketus"], ["P", "Ponsel"], ["1 2", "Pilih jawaban"], ["F", "Naik kendaraan, cegat angkot"], ["R", "Datangkan mobil"]],
 };
 const ALWAYS: Keys = [["C", "Jarak kamera"], ["M", "Peta"], ["Esc", "Jeda"]];
 const TOUCH: Record<"car" | "foot", Keys> = {
   car: [["Kiri", "Setir"], ["Kanan", "Gas dan rem"], ["Turun", "Keluar dari mobil"], ["Tas", "Mulai atau berhenti narik"]],
-  foot: [["Tongkat", "Jalan, dorong penuh untuk lari"], ["Geser", "Lihat sekeliling"], ["Kanan", "Sapa atau naik mobil"], ["Ketuk", "Pilih jawaban di bawah"]],
+  foot: [["Tongkat", "Jalan, tarik jauh untuk lari kencang"], ["Geser", "Lihat sekeliling"], ["Kanan", "Sapa, duduk, jajan, naik kendaraan"], ["Ketuk", "Pilih jawaban di bawah"]],
 };
 
 export function Key({ children }: { children: string }) {

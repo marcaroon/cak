@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState, type TouchEvent } from "react";
+import { useEffect, useState } from "react";
 import type { GameSession } from "@/game/core/GameSession";
 import { formatDelta, formatDistance, formatLeft, formatTime } from "@/lib/format";
-import { useGame, type Notice } from "@/stores/gameStore";
+import { useGame, type Notice, type Prompt } from "@/stores/gameStore";
 import { useSettings } from "@/stores/settingsStore";
 import { Minimap } from "../map/Minimap";
 import type { BaseMap } from "../map/drawMap";
 import { Coach } from "./Coach";
 import { Key } from "./Controls";
+import { PhoneMenu } from "./PhoneMenu";
+import { tapping } from "./tapping";
 
 /** Di layar sentuh seluruh pojok ini dikecilkan, jadi satuannya dibuat lebih besar supaya tetap terbaca. */
 function Speed({ touch }: { touch: boolean }) {
@@ -127,31 +129,16 @@ function Subtitle({ session, touch }: { session: GameSession; touch: boolean }) 
   );
 }
 
-/**
- * Tombol di layar permainan. Browser tidak mengirim `click` untuk jari kedua
- * selama jari pertama menahan gas, jadi sentuhan ditangani saat jari diangkat.
- */
-function tapping(act: () => void) {
-  return {
-    onClick: act,
-    onTouchEnd: (e: TouchEvent<HTMLButtonElement>) => {
-      // Cegah `click` susulan mengenai menu yang baru terbuka di bawah jari.
-      if (e.cancelable) e.preventDefault();
-      const { clientX: x, clientY: y } = e.changedTouches[0];
-      const box = e.currentTarget.getBoundingClientRect();
-      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) act();
-    },
-  };
-}
+const ACTION = { E: "interact", F: "enter", Q: "rude", P: "phone" } as const;
 
 /** Tombol yang berlaku saat ini saja. Di layar sentuh, tulisannya bisa diketuk. */
 function Prompts({ session, touch }: { session: GameSession; touch: boolean }) {
   const prompts = useGame((s) => s.prompts);
-  const act = (key: "E" | "F") => session.act(key === "E" ? "interact" : "enter");
+  const act = (key: Prompt["key"]) => key !== "Spasi" && session.act(ACTION[key]);
   return (
     <div className={`absolute flex flex-col items-end gap-1.5 ${touch ? "top-20 right-[max(16px,env(safe-area-inset-right))]" : "right-7 bottom-14"}`} data-testid="prompts">
       {prompts.map(({ key, text }) =>
-        touch ? (
+        touch ? key !== "Spasi" && (
           <button key={key} type="button" className="touch-pad appear pointer-events-auto min-h-11 px-4 text-sm" {...tapping(() => act(key))}>{text}</button>
         ) : (
           <p key={key} className="hud-text appear flex items-center gap-1.5 text-sm font-medium text-white/90">{text}<Key>{key}</Key></p>
@@ -165,6 +152,7 @@ const ICONS = {
   pause: "M7 5h4v14H7zM13 5h4v14h-4z",
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z",
   work: "M8 7V5.5A1.5 1.5 0 019.5 4h5A1.5 1.5 0 0116 5.5V7h4v12H4V7zM10 7h4V6h-4z",
+  phone: "M8 3h8a1.5 1.5 0 011.5 1.5v15A1.5 1.5 0 0116 21H8a1.5 1.5 0 01-1.5-1.5v-15A1.5 1.5 0 018 3zM8.5 5.5v11.5h7V5.5zM11 18.3v1h2v-1z",
   map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 6.2l6 2v9.6l-6-2z",
 };
 
@@ -186,6 +174,8 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
   const phase = useGame((s) => s.phase);
   const onFoot = useGame((s) => s.onFoot);
   const fps = useGame((s) => s.fps);
+  const phone = useGame((s) => s.phone);
+  const framing = phone === "camera" || phone === "selfie";
   const free = useGame((s) => s.mode === "free");
   const clean = useSettings((s) => s.cleanScreen);
   const showFps = useSettings((s) => s.showFps);
@@ -202,7 +192,7 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
 
   return (
     <div className={`pointer-events-none absolute inset-0 z-10 select-none ${phase === "paused" || phase === "finished" ? "hidden" : ""}`} data-testid="hud">
-      <div className={`absolute flex gap-4 ${touch ? "top-3 left-[max(12px,env(safe-area-inset-left))] origin-top-left scale-75" : "bottom-6 left-6 items-end"}`}>
+      <div className={`absolute flex gap-4 ${framing ? "hidden" : ""} ${touch ? "top-3 left-[max(12px,env(safe-area-inset-left))] origin-top-left scale-75" : "bottom-6 left-6 items-end"}`}>
         {!clean && <Clock touch={touch} />}
         {!clean && <Minimap session={session} base={base} />}
         <div className="flex flex-col justify-end gap-2">
@@ -211,21 +201,22 @@ export function Hud({ session, base, touch }: { session: GameSession; base: Base
           {!clean && !onFoot && <Speed touch={touch} />}
         </div>
       </div>
-      {!clean && street && (
+      {!clean && !framing && street && (
         <p key={street} className={`hud-text glimpse absolute font-semibold whitespace-nowrap ${touch ? "bottom-3 left-1/2 -translate-x-1/2 text-sm" : "right-7 bottom-6 text-base"}`} data-testid="street">{street}</p>
       )}
       <Messages alertsOnly={clean} />
       <Subtitle session={session} touch={touch} />
-      {(touch || !clean) && <Prompts session={session} touch={touch} />}
-      {!touch && !clean && <Coach />}
+      {(touch || !clean) && (phone === "home" ? <PhoneMenu session={session} touch={touch} /> : <Prompts session={session} touch={touch} />)}
+      {!touch && !clean && !framing && <Coach />}
       {phase === "countdown" && countdown > 0 && (
         <div className="hud-text absolute top-5 left-1/2 -translate-x-1/2 text-4xl leading-none font-semibold" data-testid="countdown" aria-live="assertive">{countdown}</div>
       )}
       {go && <div className="hud-text absolute top-5 left-1/2 -translate-x-1/2 text-2xl leading-none font-semibold">Jalan!</div>}
-      {touch && (
+      {touch && !framing && (
         <div className="absolute top-3 right-[max(16px,env(safe-area-inset-right))] flex gap-2">
           <ActionButton icon="camera" label="Ganti jarak kamera" onClick={() => session.act("camera")} />
           {free && <ActionButton icon="work" label="Mulai atau berhenti narik" onClick={() => session.act("work")} />}
+          {onFoot && <ActionButton icon="phone" label="Buka atau tutup ponsel" onClick={() => session.act("phone")} />}
           <ActionButton icon="map" label="Buka peta" onClick={() => session.act("map")} />
           <ActionButton icon="pause" label="Jeda" onClick={() => session.act("pause")} />
         </div>

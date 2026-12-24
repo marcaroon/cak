@@ -5,9 +5,19 @@ import { WALK, Walker, wrapAngle, type FootPose, type WalkInput } from "./Walker
 
 /**
  * car: menyetir. leaving: turun. foot: bebas berjalan. approach: berjalan
- * sendiri ke pintu. boarding: naik dan duduk.
+ * sendiri ke pintu atau tempat duduk. boarding: naik dan duduk. act: badannya
+ * dipandu kegiatan di `acts`, misalnya duduk di bangku atau menumpang angkot.
  */
-export type PlayerMode = "car" | "leaving" | "foot" | "approach" | "boarding";
+export type PlayerMode = "car" | "leaving" | "foot" | "approach" | "boarding" | "act";
+
+/** Kegiatan yang memandu badan pemain sampai `release` dipanggil. */
+export interface Guide {
+  /** 0 berdiri, 1 duduk. */
+  readonly seated: number;
+  step(dt: number): void;
+  /** Letak akar badan untuk frame ini. */
+  place(alpha: number, out: FootPose): void;
+}
 
 /** Ruang bebas saat berjalan memutari kendaraan. */
 const AROUND = 0.55;
@@ -35,11 +45,16 @@ export class OnFoot {
   /** Bertambah setiap tangan meraih gagang pintu. */
   reaches = 0;
   readonly pose: FootPose = { x: 0, y: 0, z: 0, yaw: 0 };
+  guide: Guide | null = null;
+  /** Diminta merendah; berlari atau naik kendaraan membatalkannya. */
+  crouching = false;
   private time = 0;
   private doorTarget = 0;
   private exit: { x: number; z: number };
   private path: { x: number; z: number }[] = [];
   private readonly from: FootPose = { x: 0, y: 0, z: 0, yaw: 0 };
+  /** Yang dilakukan setelah sampai di ujung `path`; null berarti naik kendaraan. */
+  private arrival: { yaw: number; done: () => void } | null = null;
 
   constructor(private readonly rapier: typeof RAPIER, private readonly world: RAPIER.World, private ride: VehicleSim) {
     this.exit = ride.spec.stand;
@@ -75,6 +90,38 @@ export class OnFoot {
     this.stopping = false;
     this.walker.active = false;
     this.path = [];
+    this.arrival = this.guide = null;
+    this.crouching = false;
+  }
+
+  // ------------------------------------------------------------ kegiatan
+  /** Berjalan sendiri ke titik ini, menghadap `yaw`, lalu jalankan `done`. Menggerakkan kaki membatalkannya. */
+  walkTo(x: number, z: number, yaw: number, done: () => void): void {
+    if (this.mode !== "foot") return;
+    this.path = [{ x, z }];
+    this.arrival = { yaw, done };
+    this.crouching = false;
+    this.mode = "approach";
+    this.time = 0;
+  }
+
+  /** Serahkan badan ke satu kegiatan. */
+  follow(guide: Guide): void {
+    this.guide = guide;
+    this.mode = "act";
+    this.crouching = false;
+    this.arrival = null;
+    this.path = [];
+    this.walker.active = false;
+  }
+
+  /** Kegiatannya selesai; pemain berdiri di titik ini. */
+  release(at: FootPose): void {
+    this.guide = null;
+    this.mode = "foot";
+    this.seated = 0;
+    this.walker.active = true;
+    this.walker.place(at.x, at.y, at.z, at.yaw);
   }
 
   private get yaw(): number {
@@ -158,6 +205,8 @@ export class OnFoot {
       path.push({ x: side * corner.x, z: end });
     }
     this.path = [...path, stand].map((q) => this.toWorld(q.x, q.z));
+    this.arrival = null;
+    this.crouching = false;
     this.mode = "approach";
     this.time = 0;
     return true;
@@ -171,13 +220,17 @@ export class OnFoot {
       this.leave();
       return;
     }
-    if (this.mode === "foot") this.walker.beforeStep(dt, input, heading);
+    if (this.mode === "foot") {
+      if (input.run && Math.hypot(input.x, input.y) > 0.3) this.crouching = false;
+      this.walker.beforeStep(dt, { ...input, crouch: this.crouching }, heading);
+    } else if (this.mode === "act") this.guide!.step(dt);
     else if (this.mode === "approach") this.stepApproach(dt, input);
   }
 
   private stepApproach(dt: number, input: WalkInput): void {
     if (Math.hypot(input.x, input.y) > 0.3 || this.time > APPROACH_LIMIT + this.car.spec.size.l * 0.8) {
       this.mode = "foot";
+      this.arrival = null;
       return;
     }
     const { x, z } = this.walker.current;
@@ -187,6 +240,10 @@ export class OnFoot {
       target = this.path[0];
     }
     const gap = Math.hypot(target.x - x, target.z - z);
+    if (this.arrival) {
+      this.stepArrival(dt, this.arrival, target, gap);
+      return;
+    }
     if (this.path.length === 1 && gap < 0.3) {
       this.mode = "boarding";
       this.time = 0;
@@ -200,6 +257,23 @@ export class OnFoot {
     }
     const hurry = gap > 2.2 || this.path.length > 1;
     this.walker.beforeStep(dt, { x: 0, y: hurry ? 1 : 0.95, run: hurry && gap > 3, jump: false }, Math.atan2(target.x - x, target.z - z));
+  }
+
+  /** Melangkah sampai titiknya, lalu berputar di tempat ke arah yang diminta. */
+  private stepArrival(dt: number, { yaw, done }: { yaw: number; done: () => void }, target: { x: number; z: number }, gap: number): void {
+    const { walker } = this;
+    if (gap > 0.14 && this.time < 4) {
+      const size = Math.min(0.95, 0.4 + gap);
+      walker.beforeStep(dt, { x: 0, y: size, run: false, jump: false }, Math.atan2(target.x - walker.current.x, target.z - walker.current.z));
+      return;
+    }
+    this.path = [{ ...walker.current }];
+    walker.face(yaw);
+    walker.beforeStep(dt, { x: 0, y: 0, run: false, jump: false }, yaw);
+    if (Math.abs(wrapAngle(yaw - walker.current.yaw)) > 0.12 || walker.speed > 0.1) return;
+    this.arrival = null;
+    this.mode = "foot";
+    done();
   }
 
   afterStep(): void {
@@ -242,6 +316,11 @@ export class OnFoot {
       out.y = a.y + (b.y - a.y) * alpha;
       out.z = a.z + (b.z - a.z) * alpha;
       out.yaw = wrapAngle(a.yaw + wrapAngle(b.yaw - a.yaw) * alpha);
+      return out;
+    }
+    if (this.mode === "act") {
+      this.guide!.place(alpha, out);
+      this.seated = this.guide!.seated;
       return out;
     }
     if (this.mode === "car") {

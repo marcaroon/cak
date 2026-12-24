@@ -33,7 +33,10 @@ import { Daylight } from "./Daylight";
 import { Debris } from "./Debris";
 import { FleetView, fleetParts } from "./FleetView";
 import { FootShadows } from "./FootShadows";
+import { CourtView } from "./CourtView";
+import { HeldView } from "./HeldView";
 import { JobView } from "./JobView";
+import { takePhoto } from "./takePhoto";
 import { OWN_PAINT, paintOf } from "./paints";
 import { PlayerView } from "./PlayerView";
 import { PhoneView } from "./PhoneView";
@@ -127,6 +130,10 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       city.apply(player.rig.root);
       root.add(player.rig.root);
     };
+    const held = new HeldView(session, (o) => city.apply(o));
+    player.hands = (rig, dt) => held.update(rig, dt);
+    const court = new CourtView((o) => city.apply(o));
+    root.add(held.group, court.group);
     const showroom = (session.showroom = new Showroom(session, root, city, rapier, world));
     assets.wardrobe.onFit = (model) => showroom.person(model);
     const crowd = new CrowdView(session, assets.motions, new PhoneView(16, (m) => city.apply(m)), new CarryView(24, (m) => city.apply(m)));
@@ -253,6 +260,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         session.modelReady(kind);
       }
     };
+    // Benda di tangan dan lapangan disusun shadernya sejak awal supaya kemunculannya tidak menahan layar.
+    const rehearseHands = () => Promise.all([rehearse(held.group), rehearse(court.group)]);
     const fleetReady = session.traffic ? loadFleet().catch((error: unknown) => console.warn("Lalu lintas tidak dimuat:", error)) : Promise.resolve();
     const offSettings = useSettings.subscribe((now, before) => {
       if (now.quality !== before.quality) applyQuality();
@@ -275,7 +284,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       if (showroom.dressing) city.lamp(showroom.feet.x, showroom.feet.z, 3.2, 1.6);
       for (const ride of garage.rides) {
         const mine = ride === garage.active;
-        if (!mine || session.player.mode === "foot") continue;
+        if (!mine || session.player.walking || session.player.mode === "act") continue;
         const { x, y, z } = session.pose;
         const out = lampsOut(ride.sim.spec.size, ride.damage.dents);
         city.vehicle(x, y - rideHeight(ride.sim.spec), z, session.viewer.yaw, ride.sim.spec.size, ride.sim.spec.bike, ride.sim.braking, 1.45 * [1, 0.72, 0.72, 0.34][out & 3], out);
@@ -317,6 +326,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         onReady(session);
         // Warga menyusul di latar; permainan tetap jalan bila unduhannya gagal.
         void fleetReady
+          .then(rehearseHands)
           .then(() => crowd.load())
           .catch((error: unknown) => console.warn("Warga tidak dimuat:", error))
           .then(() => loadRare())
@@ -370,13 +380,18 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
           model.setDoor(mine ? session.player.door : 0);
           model.setHelm(ride.sim.steer);
           model.setWheels(ride.sim.wheels, delta);
-          model.setLights(mine && session.player.mode !== "foot" ? night : 0);
+          model.setLights(mine && !session.player.walking && session.player.mode !== "act" ? night : 0);
           model.setBrake(mine && !session.player.driving ? false : ride.sim.braking);
         }
         const car = carOf(active);
         const moving = paused ? 0 : delta;
+        held.begin();
         player.update(moving, session, car);
-        player.visible = !showroom.dressing;
+        held.end();
+        court.update(session, view);
+        const { phone } = session.acts;
+        // Lensa kamera belakang berada di depan wajah; badan pemain tidak ikut terpotret.
+        player.visible = !showroom.dressing && !(phone.screen === "camera" && phone.time > 0.25);
         crowd.update(moving, camera.position, view);
         jobs.update(moving, clock, useSettings.getState().gps, car);
         feet.begin();
@@ -405,6 +420,10 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         boundary.update(viewer.x, viewer.y + (session.player.driving ? 0 : 0.6), viewer.z);
         route.update(delta, clock, useSettings.getState().gps, phase === "driving" || phase === "countdown" || phase === "paused");
         drawRehearsal();
+        if (phone.shutter && phase === "driving") {
+          phone.shutter = false;
+          takePhoto(gl, scene, camera, session);
+        }
         if (!begun) {
           waitForWorld();
           return;
@@ -436,6 +455,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         showroom.dispose();
         disposePerson(assets.wardrobe.active.model);
         jobs.dispose();
+        held.dispose();
+        court.dispose();
         riders.dispose();
         crowd.dispose();
         feet.dispose();

@@ -12,6 +12,7 @@ import { Icon } from "../ui/Icon";
 import { Panel } from "../ui/Panel";
 import { SettingsForm } from "../ui/SettingsForm";
 import type { Wardrobe } from "@/game/progress/wardrobe";
+import { AlbumMenu } from "./AlbumMenu";
 import { CharacterMenu } from "./CharacterMenu";
 import { GarageMenu } from "./GarageMenu";
 import { Controls } from "./Controls";
@@ -60,11 +61,13 @@ export function PauseMenu({ session, touch, wardrobe }: { session: GameSession; 
     session.resume();
     session.act("reset");
   };
-  const [view, setView] = useState<"menu" | "settings" | "garage" | "character">("menu");
+  const [view, setView] = useState<"menu" | "settings" | "garage" | "character" | "album">(() => (useGame.getState().album ? "album" : "menu"));
   const [{ trips, earned, stars }] = useState(readLedger);
   return (
-    <Panel label={view === "character" ? "Karakter" : view === "garage" ? "Garasi" : "Jeda"} onClose={() => session.resume()} testId="pause">
-      {view === "character" ? (
+    <Panel label={view === "character" ? "Karakter" : view === "garage" ? "Garasi" : view === "album" ? "Album" : "Jeda"} onClose={() => session.resume()} testId="pause">
+      {view === "album" ? (
+        <AlbumMenu onDone={() => session.resume()} />
+      ) : view === "character" ? (
         <CharacterMenu session={session} wardrobe={wardrobe} onBack={() => setView("menu")} />
       ) : view === "garage" ? (
         <GarageMenu session={session} onBack={() => setView("menu")} />
