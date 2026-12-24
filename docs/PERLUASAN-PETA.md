@@ -6,7 +6,7 @@ Setiap peningkatan di peta sekarang dicatat di sini, jadi wilayah baru tidak per
 
 Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.23-4`.
 
-## Ikut otomatis (6)
+## Ikut otomatis (9)
 
 - **Jalan, arah, larangan belok, marka, lampu merah, dan GPS** (K0). Terbentuk sendiri dari data OSM wilayah baru. Lokasi: `tools/map/sbymap/roads.py, markings.py, traffic.py`.
 - **Fasad, isi toko, atap, AC, balkon, noda, dan papan nama untuk gedung biasa** (K8). Gaya dipilih dari jenis, luas, dan jumlah lantai. Lokasi: `tools/map/sbymap/buildings.py, src/game/world/facadeTextures.ts`.
@@ -14,8 +14,11 @@ Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.23
 - **Lalu lintas, kendaraan parkir, dan kepadatan menurut jam** (K5). Membaca graph.json wilayah baru. Lokasi: `src/game/traffic`.
 - **Warga di trotoar, penjual, orang duduk, dan reaksi terhadap tabrakan** (K3). Membaca trotoar dan perabot jalan di tiap potongan peta. Lokasi: `src/game/people`.
 - **Hanya yang terlihat kamera yang digambar** (K8). Bekerja per potongan 256 m. Lokasi: `src/game/world/Visibility.ts`.
+- **Bangku, halte, dan kursi plastik yang bisa diduduki, serta lapak yang bisa dibeli jajanannya** (K16). Dibaca dari perabot jalan tiap potongan peta. Perabot jenis baru perlu satu cabang di readSpots. Lokasi: `src/game/people/acts/spots.ts`.
+- **Bersandar di tembok, melangkahi pagar rendah, dan naik tangga** (K16). Memakai tembok fisika yang sudah ada. Lokasi: `src/game/people/acts/Lean.ts, vault.ts, Walker.ts`.
+- **Mencegat angkot di tepi jalan atau menunggunya di halte** (K16). Bekerja di semua jalan yang dilalui angkot. Trayek asli belum dipakai. Lokasi: `src/game/people/acts/Ride.ts, src/game/traffic/Traffic.ts`.
 
-## Perlu data wilayah (5)
+## Perlu data wilayah (7)
 
 - [ ] **Tinggi gedung dari sumber, bukan taksiran** (K8). Isi tinggi dari sumber data, lalu periksa menara satu per satu. Lokasi: `tools/map/sbymap/buildings.py`.
   - 10.826 dari 11.107 gedung masih taksiran
@@ -24,6 +27,8 @@ Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.23
 - [ ] **Lampu hias dan pohon khas satu jalan** (K8). Sekarang hanya Jalan Tunjungan, dan namanya tertulis di kode. Pindahkan ke config.json saat wilayah kedua ditambah. Lokasi: `tools/map/sbymap/props.py`.
 - [ ] **Lebar sungai tanpa poligon dan tinggi muka air** (K0). Lebar bawaan 26 m hanya taksiran untuk Kali Mas. Lokasi: `river di tools/map/config.json`.
 - [ ] **Kode kelurahan untuk prakiraan BMKG** (K0). Sekarang hanya Kelurahan Genteng. Tambahkan kode per wilayah. Lokasi: `src/lib/weather.ts`.
+- [ ] **Jajanan dan harga yang cocok dengan papan nama gerobak dan kain tenda** (K16). Papan nama makanan yang baru perlu satu baris di MENU; tes acts.test.ts gagal bila lupa. Lokasi: `src/game/people/acts/snacks.ts`.
+- [ ] **Lapangan basket dari data peta** (K16). Jalankan ulang tools/map/courts.py untuk wilayah baru, lalu periksa arah dan ukurannya. Lokasi: `tools/map/courts.py, src/game/people/acts/courts.json`.
 
 ## Dibuat satu per satu (3)
 

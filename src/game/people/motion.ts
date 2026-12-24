@@ -6,7 +6,7 @@ export type MotionName = "walk" | "stroll" | "run" | "breathe" | "idle" | "look"
 export type PlayerMotion =
   | "walkStart" | "walkStop" | "runStart" | "runStop" | "walkStartR" | "walkStopR" | "runStartR" | "runStopR" | "sprint"
   | "turnLeft90" | "turnRight90" | "turnLeft180" | "turnRight180" | "crouchIn" | "crouchIdle" | "crouchOut" | "sitDownChair" | "standUpChair"
-  | "photo" | "texting" | "drink" | "take" | "waveBig" | "deny" | "accept" | "dust" | "cheer";
+  | "take" | "waveBig" | "deny" | "accept" | "dust" | "cheer";
 
 interface ClipHeader {
   sex: Sex;

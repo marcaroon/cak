@@ -17,6 +17,7 @@ const CROUCH_RATE = 7;
 export class PlayerView {
   rig: PersonRig;
   private still = 0;
+  private idles = 0;
   private reaches = 0;
   private readonly seat = new THREE.Matrix4();
   private readonly seatPosition = new THREE.Vector3();
@@ -73,7 +74,8 @@ export class PlayerView {
     this.still = player.mode === "foot" && player.stride < 0.1 ? this.still + dt : 0;
     if (this.still > LOOK_AFTER) {
       this.still = -6;
-      rig.play("look");
+      // Sesekali menepuk debu di baju, selebihnya melihat sekeliling.
+      rig.play(this.idles++ % 3 === 2 ? "dust" : "look");
     }
     const { vault, crouched } = player.walker;
     const acting = player.mode === "act";

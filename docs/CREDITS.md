@@ -62,6 +62,7 @@ Semua orang memakai [Microsoft Rocketbox](https://github.com/microsoft/Microsoft
 | `m1`, `m2`, `m3`, `m4` | Male_Adult_09, 08, 17, 15 |
 | `f1`, `f2`, `f3` | Female_Adult_06, 03, 08 |
 | `clips.bin` | 13 animasi `m_*` dan 9 animasi `f_*`, daftarnya di `tools/models/people.py` |
+| `clips-player.bin` | Gerak khusus pemain (mulai, berhenti, berbalik, jongkok, duduk, dan isyarat), daftarnya di `PLAYER` dalam `tools/models/people.py`; 22 berkas ditambahkan 24 Desember 2026 atas izin pemilik |
 
 Perubahan: tekstur digabung dan diperkecil (warga 1024 px dengan peta relief 512 px), warna kulit `m1`, `m2`, `f1`, `f2`, dan `f3` digelapkan sedikit, segitiga warga dikurangi, tulang wajah dilebur ke kepala, dan arah permukaan helai rambut diperbaiki. Berkas sumber disimpan di `tools/models/source/rocketbox` (520 MB, diabaikan Git): isi tiap avatar di `avatars/<Nama>/`, animasi `.max.fbx` di `animations/`, dan `LICENSE.md`.
 
