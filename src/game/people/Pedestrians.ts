@@ -9,7 +9,7 @@ import type { Line } from "./dialog";
 import { crossingPlaces } from "./journey";
 import { owns, WET, type Moment } from "./routine";
 import { Shelter } from "./shelter";
-import { SidewalkNet } from "./SidewalkNet";
+import { SidewalkNet, type SidewalkSpot } from "./SidewalkNet";
 import { Stalls } from "./stalls";
 import { Street } from "./street";
 import { Strolling } from "./strolling";
@@ -24,6 +24,8 @@ export { TALK_RANGE } from "./citizen";
 export type { ArmUse, CarThreat, Citizen, CitizenState, CrowdFocus, Errand, HandSign, PeopleEvent, PhoneUse, Post } from "./citizen";
 
 const FORGET = 92;
+/** Tanah dan halangan di depan tiap orang diperiksa sesering ini, detik. */
+const CHECK = 0.16;
 /** Pejalan kaki yang lewat sedekat ini dilirik sebentar. */
 const GLANCE = 5.5;
 /** Laju putar badan (rad/detik) dan percepatannya. */
@@ -379,7 +381,7 @@ export class Pedestrians {
     if (c.fall) return;
     c.check -= dt;
     if (c.check <= 0) {
-      c.check = 0.16;
+      c.check = CHECK;
       c.floor = street.ground(c.x, c.z, c.y);
       if (c.state === "walk") this.strolling.lookAhead(c);
     }
@@ -407,12 +409,28 @@ export class Pedestrians {
     const pace = c.rush > 0 ? Math.max(2.3, c.pace * 1.5) : c.pace;
     const want = this.bands.keep(c, pace) * this.strolling.courtesy(c, focus);
     if ((c.state as Mind["state"]) !== "walk" || !leads) return [face, want];
+    if (c.check <= dt) this.wander(c);
     if (c.timer <= 0) this.pause(c);
     else if (!c.band && c.check <= dt && this.moment && random() < 0.012) {
       const stall = this.stalls.tempting(c);
       if (stall) this.stalls.join(c, stall);
     }
     return [face, want];
+  }
+
+  /** Yang berjalan santai kadang menyeberang di zebra cross yang dilewatinya, beserta rombongannya. */
+  private wander(c: Mind): void {
+    const { spot } = c;
+    if (c.way.length || c.errands?.purpose === "sweep") return;
+    const total = this.street.net.length(spot.edge);
+    for (const at of this.arrivals.crossings.get(spot.edge.id) ?? []) {
+      const s = spot.dir > 0 ? at : total - at;
+      // Diputuskan sekali, beberapa langkah sebelum sampai.
+      if (s < spot.s + 2.5 || s >= spot.s + 2.5 + Math.max(0.25, c.speed) * CHECK || this.street.random() > 0.35) continue;
+      const over: SidewalkSpot = { ...spot, side: -spot.side as 1 | -1, s };
+      for (const o of c.band?.members ?? [c]) if (o === c || o.spot.edge === spot.edge) o.way = [{ spot: { ...spot, s }, over: { ...over } }];
+      return;
+    }
   }
 
   /** Berhenti di jalan; rombongan berhenti bersama, kadang untuk berfoto. */

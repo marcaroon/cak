@@ -26,10 +26,12 @@ export class Crossings {
 
   begin(c: Mind, { spot, over }: Waypoint): void {
     const { net } = this.street;
-    const a = net.at(spot, spot.s, KERB, this.place);
+    // Rombongan menyeberang bersebelahan, tidak berdiri di satu titik.
+    const s = Math.max(0, spot.s - (c.band ? c.band.members.indexOf(c) * 0.65 : 0));
+    const a = net.at(spot, s, KERB, this.place);
     const from = { x: a.x, z: a.z };
     // Titik seberang diambil dari ruas yang sama, supaya garisnya tegak lurus jalan.
-    const b = net.at({ ...spot, side: -spot.side as 1 | -1 }, spot.s, KERB + 0.5, this.place);
+    const b = net.at({ ...spot, side: -spot.side as 1 | -1 }, s, KERB + 0.5, this.place);
     c.cross = { from, to: { x: b.x, z: b.z }, over: { ...over! }, wait: 0, out: false };
     c.state = "cross";
     c.timer = 60;
