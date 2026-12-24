@@ -17,3 +17,4 @@ __pycache__/
 tools/map/preview*.svg
 tools/map/raw/tmp*
 tools/models/source/
+tools/audio/source/

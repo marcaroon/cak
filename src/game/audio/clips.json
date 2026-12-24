@@ -1,0 +1,81 @@
+{
+  "rain": {
+    "file": "rain.mp3",
+    "start": 0.12,
+    "length": 12.0
+  },
+  "street": {
+    "file": "street.mp3",
+    "start": 0.12,
+    "length": 18.0
+  },
+  "birds": {
+    "file": "birds.mp3",
+    "start": 0.12,
+    "length": 22.0
+  },
+  "cabin": {
+    "file": "cabin.mp3",
+    "start": 0.12,
+    "length": 9.0
+  },
+  "scooter": {
+    "file": "scooter.mp3",
+    "start": 0.12,
+    "length": 3.01571,
+    "fires": 74.7
+  },
+  "single": {
+    "file": "single.mp3",
+    "start": 0.12,
+    "length": 2.57451,
+    "fires": 24
+  },
+  "thunder": {
+    "file": "thunder.mp3",
+    "roll": 7.6
+  },
+  "shots": {
+    "file": "shots.wav",
+    "marks": {
+      "doorOpen": [
+        [
+          0.0,
+          0.8
+        ]
+      ],
+      "doorClose": [
+        [
+          0.82,
+          0.6286
+        ]
+      ],
+      "step": [
+        [
+          1.4686,
+          0.128
+        ],
+        [
+          1.6166,
+          0.164
+        ],
+        [
+          1.8006,
+          0.3167
+        ],
+        [
+          2.1373,
+          0.3236
+        ],
+        [
+          2.481,
+          0.3138
+        ],
+        [
+          2.8147,
+          0.2457
+        ]
+      ]
+    }
+  }
+}

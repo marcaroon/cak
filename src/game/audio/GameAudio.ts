@@ -1,5 +1,6 @@
 import type { VehicleKind } from "../vehicle/config";
 import { CityAudio, type CityFrame } from "./CityAudio";
+import { Recordings, type ShotName } from "./Recordings";
 
 export interface AudioFrame {
   kind: VehicleKind;
@@ -27,9 +28,17 @@ const ENGINES: Record<VehicleKind, { fires: number; rough: number; bright: numbe
   motor: { fires: 0.5, rough: 0.7, bright: 1.55, level: 0.72 },
 };
 
+/** Pengali supaya rekaman motor sekeras mesin buatan kode yang digantikannya. */
+const BIKE_LEVEL = 3.6;
+
+interface Layer {
+  gain: GainNode;
+  source: AudioBufferSourceNode | null;
+}
+
 /**
- * Seluruh suara disintesis dengan Web Audio, tanpa berkas rekaman. Konteks
- * baru dibuat setelah interaksi pertama sesuai aturan browser.
+ * Suara buatan kode yang dilapisi rekaman sungguhan begitu rekamannya datang.
+ * Konteks baru dibuat setelah interaksi pertama sesuai aturan browser.
  */
 export class GameAudio {
   private ctx: AudioContext | null = null;
@@ -37,6 +46,9 @@ export class GameAudio {
   private engine!: { gain: GainNode; filter: BiquadFilterNode; low: OscillatorNode; mid: OscillatorNode; high: OscillatorNode; rough: GainNode };
   private tyre!: { gain: GainNode; filter: BiquadFilterNode };
   private city: CityAudio | null = null;
+  private recordings: Recordings | null = null;
+  /** Rekaman mesin: motor pelan, motor kencang, dan gemuruh kabin mobil. */
+  private real!: { filter: BiquadFilterNode; single: Layer; scooter: Layer; cabin: Layer };
   private skid!: { gain: GainNode; filter: BiquadFilterNode };
   private wind!: GainNode;
   private noise!: AudioBuffer;
@@ -48,12 +60,21 @@ export class GameAudio {
   unlock(): void {
     if (!this.ctx) this.build();
     if (this.ctx?.state === "suspended") void this.ctx.resume();
+    this.fetchRecordings();
+  }
+
+  /** Pemain yang membisukan suara, atau menghemat data, tidak ikut mengunduh rekaman. */
+  private fetchRecordings(): void {
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (this.level > 0 && !connection?.saveData) void this.recordings?.load();
   }
 
   setVolume(volume: number, muted: boolean): void {
     this.volume = volume;
     this.muted = muted;
-    if (this.ctx) this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.04);
+    if (!this.ctx) return;
+    this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.04);
+    this.fetchRecordings();
   }
 
   private get level(): number {
@@ -112,7 +133,19 @@ export class GameAudio {
     const skidFilter = this.loop("bandpass", 1150, 5.5, 1);
     skidFilter.connect(skidGain).connect(this.master);
     this.skid = { gain: skidGain, filter: skidFilter };
-    this.city = new CityAudio(ctx, this.master, this.noise);
+    const recordings = (this.recordings = new Recordings(ctx));
+    const bright = ctx.createBiquadFilter();
+    bright.type = "lowpass";
+    bright.connect(this.master);
+    const layer = (name: "single" | "scooter" | "cabin", to: AudioNode): Layer => {
+      const l: Layer = { gain: ctx.createGain(), source: null };
+      l.gain.gain.value = 0;
+      l.gain.connect(to);
+      recordings.loop(name, l.gain, (source) => (l.source = source));
+      return l;
+    };
+    this.real = { filter: bright, single: layer("single", bright), scooter: layer("scooter", bright), cabin: layer("cabin", this.master) };
+    this.city = new CityAudio(ctx, this.master, this.noise, recordings);
   }
 
   private loop(type: BiquadFilterType, frequency: number, q: number, rate: number): BiquadFilterNode {
@@ -142,7 +175,8 @@ export class GameAudio {
     set(this.engine.high.frequency, fire * 2.01);
     const rev = f.rpm / f.redline;
     set(this.engine.filter.frequency, (220 + rev * 1500 + f.throttle * 1300) * e.bright, 0.05);
-    set(this.engine.gain.gain, (0.1 + rev * 0.1 + f.throttle * 0.13) * e.level, 0.05);
+    const strength = 0.1 + rev * 0.1 + f.throttle * 0.13;
+    set(this.engine.gain.gain, strength * e.level * this.recorded(f, fire, rev, strength, set), 0.05);
     set(this.engine.rough.gain, (0.12 + f.throttle * 0.4 * rev) * e.rough, 0.05);
     const v = Math.abs(f.speed);
     set(this.tyre.gain.gain, Math.min(0.28, v * 0.009) * (1 + f.wet * 0.5), 0.08);
@@ -154,6 +188,25 @@ export class GameAudio {
       this.lastImpact = t;
       this.thud(Math.min(1, f.impact / 7));
     }
+  }
+
+  /** Atur lapisan rekaman; hasilnya bagian yang tersisa untuk mesin buatan kode. */
+  private recorded(f: AudioFrame, fire: number, rev: number, strength: number, set: (p: AudioParam, v: number, tau?: number) => void): number {
+    const { filter, single, scooter, cabin } = this.real;
+    const bike = f.kind === "motor" && single.source !== null && scooter.source !== null;
+    // Rekaman putaran rendah digeser ke rekaman putaran tinggi sebelum nadanya terdengar dipaksa.
+    const high = Math.min(1, Math.max(0, (fire - 26) / 22));
+    set(single.gain.gain, bike ? strength * BIKE_LEVEL * Math.cos((high * Math.PI) / 2) : 0, 0.05);
+    set(scooter.gain.gain, bike ? strength * BIKE_LEVEL * Math.sin((high * Math.PI) / 2) : 0, 0.05);
+    set(filter.frequency, 1500 + rev * 3800 + f.throttle * 3600, 0.05);
+    if (bike) {
+      set(single.source!.playbackRate, Math.max(0.4, fire / this.recordings!.fires("single")));
+      set(scooter.source!.playbackRate, Math.max(0.4, fire / this.recordings!.fires("scooter")));
+    }
+    const inside = f.kind !== "motor" && cabin.source !== null;
+    set(cabin.gain.gain, inside ? (0.16 + rev * 0.3 + f.throttle * 0.28) * ENGINES[f.kind].level : 0, 0.08);
+    if (inside) set(cabin.source!.playbackRate, 0.85 + rev * 0.75, 0.08);
+    return bike ? 0.22 : inside ? 0.8 : 1;
   }
 
   /** Suara sekitar pemain, baik di kendaraan maupun berjalan kaki. */
@@ -179,7 +232,7 @@ export class GameAudio {
   /** Redam suara mobil tanpa menghentikan konteks. */
   quiet(): void {
     if (!this.ctx) return;
-    for (const g of [this.engine.gain, this.engine.rough, this.tyre.gain, this.wind, this.skid.gain]) g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+    for (const g of [this.engine.gain, this.engine.rough, this.tyre.gain, this.wind, this.skid.gain, this.real.single.gain, this.real.scooter.gain, this.real.cabin.gain]) g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
   }
 
   private thud(strength: number): void {
@@ -210,13 +263,18 @@ export class GameAudio {
 
   /** Telapak kaki di trotoar: bunyi pendek dan teredam. */
   footstep(running: boolean): void {
-    this.puff(running ? 0.2 : 0.11, running ? 950 : 700, 0.07);
+    if (!this.shot("step", running ? 0.2 : 0.11, 0.9 + Math.random() * 0.2)) this.puff(running ? 0.2 : 0.11, running ? 950 : 700, 0.07);
   }
 
   /** Pintu mobil: engsel ringan saat dibuka, debam saat ditutup. */
   door(closing: boolean): void {
+    if (this.shot(closing ? "doorClose" : "doorOpen", closing ? 0.36 : 0.22)) return;
     if (closing) this.puff(0.55, 420, 0.16);
     else this.puff(0.22, 1500, 0.05);
+  }
+
+  private shot(name: ShotName, level: number, rate = 1): boolean {
+    return this.ctx?.state === "running" && !!this.recordings?.shot(name, this.master, level, rate);
   }
 
   private puff(level: number, hz: number, seconds: number): void {

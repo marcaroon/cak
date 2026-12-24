@@ -4,7 +4,7 @@
 **Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), tampilan bergaya GTA VI di semua menu (K9), kegiatan warga (K3), penyetelan berkendara dan ponsel (K5, K6), dan tampilan yang lebih realistis (K10). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
 **Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan.
-**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, dan K10 sudah digabung ke `master`, termasuk daftar rekaman untuk K7. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, dan K10 sudah digabung ke `master`, dan K7 ada di `claude/k7-suara`, menunggu persetujuan pemilik. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -40,7 +40,7 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Narik: pesanan, rute, bintang | `src/game/jobs/Jobs.ts`, `src/game/geo/Navigator.ts`, `src/game/view/JobView.ts` |
 | Karakter dan pakaian | `src/components/play/CharacterMenu.tsx`, `src/game/progress/appearance.ts`, `wardrobe.ts`, `fabric.ts` |
 | Garasi dan saldo hasil narik | `src/game/progress/wallet.ts`, `roadside.ts`, `src/components/play/GarageMenu.tsx` |
-| Suara kota | `src/game/audio/CityAudio.ts`, `GameAudio.ts` |
+| Suara kota dan rekaman | `src/game/audio/CityAudio.ts`, `GameAudio.ts`, `Recordings.ts`; pengolahnya `tools/audio/build.py` |
 | Penyaring yang terlihat kamera | `src/game/world/Visibility.ts`, `cells.ts`, `Scatter.ts` |
 | Layar bersih | `src/stores/settingsStore.ts`, `src/components/ui/SettingsForm.tsx`, `src/components/play/Hud.tsx` |
 | Pilihan jawaban saat menyapa | `src/game/people/dialog.ts`, `src/game/core/GameSession.ts`, `InputManager.ts`, `src/components/play/Hud.tsx` |
@@ -56,7 +56,7 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 191 dari 191 lulus |
+| `npm test` | 195 dari 195 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat meninjau C2 dan C3; pipeline tidak berubah sejak K8 |
 | `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
 | `npm run build` | Berhasil |
@@ -87,7 +87,8 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Isi ruangan di balik kaca adalah gambar semu di shader** (`roomAt` di `materials.ts`). Tidak ada geometri tambahan, dan di atas 80 m tinggal satu warna.
 - **Noda, retak, dan plester lepas dihitung di shader dari satu tekstur derau**, dengan benih per gedung di byte keempat normal (`meshAttributes.ts`), supaya gedung yang teksturnya sama tetap berbeda.
 - **Kota disembunyikan selama memuat.** Bila ikut digambar, tiap shader ditunggu satu per satu dan halaman berhenti sekitar empat detik. Sekarang semuanya disusun bersamaan lewat `compileAsync` (`warmUp` di `GameWorld.tsx`).
-- **Tekstur kota dan suara dibuat saat runtime.** Tidak ada urusan lisensi dan unduhan tetap kecil.
+- **Tekstur kota dibuat saat runtime.** Tidak ada urusan lisensi dan unduhan tetap kecil.
+- **Rekaman suara melapisi suara buatan kode** (`Recordings.ts`). Totalnya 0,9 MB, baru diambil setelah suara dinyalakan, dan tidak diambil bila pemain membisukan suara atau memakai mode hemat data. Bila gagal, suara buatan kode tetap terdengar. Mesin mobil tetap buatan kode karena rekaman kabinnya hanya gemuruh tanpa nada.
 - **Orang memakai Microsoft Rocketbox (MIT)**, bukan model buatan sendiri, atas permintaan pemilik. Semua avatar memakai rangka yang sama sehingga satu berkas animasi melayani semuanya.
 - **Kecepatan klip mengikuti kecepatan badan** agar kaki tidak meluncur. Waktu animasi diatur oleh `PersonRig`, bukan oleh `AnimationMixer`.
 - **Warga bukan benda fisika.** Mereka bergerak di jalur trotoar, memakai sinar untuk tanah dan rintangan, serta selalu didorong keluar dari badan mobil. Tidak ada tabrakan dengan orang.
@@ -144,7 +145,7 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 ## Langkah berikutnya
 
 1. **Codex:** belum ada tugas yang siap, karena C4, C5, dan C7 adalah fitur baru yang ditahan pemilik. Buat cabang berikutnya dari `master` terbaru dan baca `docs/PANDUAN-TAMPILAN.md` dahulu.
-2. **Claude:** K7 setelah pemilik mengizinkan unduhan di `docs/SUARA.md`.
+2. **Claude:** menyetel lagi setir, ponsel, dan suara menurut catatan pemilik (K5, K6, K7).
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan penyetelan K5 dan K6 berikutnya.
 
 Urutan lengkap ada di `docs/PEMBAGIAN-TUGAS.md`, dan alasannya di `docs/ROADMAP.md`.

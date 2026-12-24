@@ -1,11 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 import { Icon } from "@/components/ui/Icon";
 
 export const metadata: Metadata = { title: "Kredit dan lisensi" };
 
 const SOFTWARE: [string, string][] = [
   ["Next.js, React", "MIT"], ["Three.js, React Three Fiber, react-three-rapier", "MIT"], ["Rapier", "Apache-2.0"], ["Zustand, Tailwind CSS", "MIT"], ["Font Overpass oleh Red Hat, Delve Fonts", "SIL OFL 1.1"],
+];
+
+const SOUNDS: [string, string, string][] = [
+  ["jalan", "Kang_Alpin", "https://freesound.org/s/611054/"],
+  ["burung di kampus ITS", "bagustris", "https://freesound.org/s/395780/"],
+  ["mobil", "NachtmahrTV", "https://freesound.org/s/556692/"],
+  ["motor", "jonatantevaniemi", "https://freesound.org/s/773004/"],
+  ["motor lewat", "nickpursehouse", "https://freesound.org/s/509522/"],
+  ["hujan", "Kresiek The Furry", "https://opengameart.org/content/amb-rain-loop-1"],
+  ["guntur", "unfa", "https://freesound.org/s/124548/"],
+  ["pintu", "looneybits", "https://opengameart.org/content/cardoorsfx"],
+  ["langkah kaki", "GboxMikeFozzy", "https://opengameart.org/content/footsteps-0"],
 ];
 
 export default function CreditsPage() {
@@ -28,11 +41,21 @@ export default function CreditsPage() {
         <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a> (CC BY 4.0). Sumber yang sedang dipakai tampil di menu jeda.
       </p>
       <h2 className="mt-8 text-base font-semibold">Aset game</h2>
-      <p className="mt-2 text-white/85">Semua kendaraan, Gedung Siola, Hotel Majapahit, fasad khas Jalan Tunjungan, perabot jalan, tekstur bangunan, dan suara dibuat khusus untuk Surabaya Drive. Merek di reklame, gerobak, dan kendaraan adalah rekaan. Nama gedung seperti Varna Hotel dan Graha Tunjungan adalah penanda tempat; game ini tidak berafiliasi dengan pemiliknya.</p>
+      <p className="mt-2 text-white/85">Semua kendaraan, Gedung Siola, Hotel Majapahit, fasad khas Jalan Tunjungan, perabot jalan, dan tekstur bangunan dibuat khusus untuk Surabaya Drive. Merek di reklame, gerobak, dan kendaraan adalah rekaan. Nama gedung seperti Varna Hotel dan Graha Tunjungan adalah penanda tempat; game ini tidak berafiliasi dengan pemiliknya.</p>
       <p className="mt-3 text-white/85">
         Karakter dan animasi orang berasal dari{" "}
         <a className="underline" href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noreferrer">Microsoft Rocketbox</a>, © 2020 Microsoft, disederhanakan untuk web dan dipakai dengan{" "}
         <a className="underline" href="/models/people/LICENSE.txt" target="_blank">lisensi MIT</a>.
+      </p>
+      <p className="mt-3 text-white/85">
+        Rekaman suara (CC0):{" "}
+        {SOUNDS.map(([what, who, id], i) => (
+          <Fragment key={id}>
+            {i > 0 && ", "}
+            {what} oleh <a className="underline" href={id} target="_blank" rel="noreferrer">{who}</a>
+          </Fragment>
+        ))}
+        . Suara lainnya dibuat oleh kode.
       </p>
       <h2 className="mt-8 text-base font-semibold">Perangkat lunak dan font</h2>
       <dl className="mt-2">

@@ -1,8 +1,8 @@
-# Calon rekaman suara (K7)
+# Rekaman suara (K7)
 
-Dicari pada 24 Desember 2026. **Belum ada yang diunduh**; tiap berkas menunggu izin pemilik. Saat ini semua suara di game masih dibuat oleh kode.
+Dicari dan diunduh pada 24 Desember 2026 atas izin pemilik. Berkas sumbernya di `tools/audio/source` (diabaikan Git), dan hasil olahannya di `public/audio`.
 
-Semuanya berlisensi CC0 menurut halaman sumbernya: boleh dipakai dan diubah, tanpa kewajiban mencantumkan nama. Nama pembuatnya tetap akan ditulis di `docs/CREDITS.md`.
+Semuanya berlisensi CC0 menurut halaman sumbernya: boleh dipakai dan diubah, tanpa kewajiban mencantumkan nama. Nama pembuatnya tetap ditulis di `docs/CREDITS.md` dan halaman `/kredit`.
 
 | Untuk | Berkas | Pembuat dan sumber | Ukuran |
 | --- | --- | --- | --- |
@@ -16,9 +16,23 @@ Semuanya berlisensi CC0 menurut halaman sumbernya: boleh dipakai dan diubah, tan
 | Pintu mobil | `door_opening.wav`, `door_closing.wav` | looneybits, [Car_door_SFX](https://opengameart.org/content/cardoorsfx) | 0,30 MB |
 | Langkah kaki | `01-footstep_0.ogg`, `02-footstep.ogg` sampai `06-footstep.ogg` | GboxMikeFozzy, [Footsteps](https://opengameart.org/content/footsteps-0) | 0,07 MB |
 
-Jumlahnya 6,9 MB. Yang masuk ke game akan lebih kecil karena dipotong menjadi putaran pendek.
+Jumlahnya 6,9 MB. Yang masuk ke game 0,9 MB, setelah dipotong menjadi putaran pendek.
 
-- Berkas Freesound di tabel adalah versi dengar, yang terbuka tanpa akun. Berkas aslinya lebih jernih tetapi perlu akun Freesound milik pemilik.
-- Belum ada yang didengarkan. Kecocokannya baru dinilai dari keterangan, durasi, dan lisensi.
+## Mengolah ulang
+
+```powershell
+python tools/audio/build.py
+```
+
+Perlu NumPy dan ffmpeg. Skrip ini menulis `public/audio` dan `src/game/audio/clips.json`. Jangan mengubah keduanya dengan tangan.
+
+## Yang ditemukan saat mengukur
+
+- **Kampus ITS** berisi kicau burung di 5 sampai 7 kHz. Dengung jalannya disaring, tinggal burungnya.
+- **Kabin mobil** hanya gemuruh tanpa nada, jadi tidak bisa mengikuti putaran mesin. Dipakai sebagai lapisan di bawah mesin buatan kode.
+- **Honda Monkey** meletup 24 kali per detik (sekitar 2.900 rpm), dan **motor lewat** 74,7 kali. Keduanya bergantian menurut putaran mesin, supaya nadanya tidak ditarik terlalu jauh.
+
+## Batasnya
+
+- Berkas Freesound adalah versi dengar 128 kbps. Berkas aslinya lebih jernih tetapi perlu akun Freesound milik pemilik.
 - Belum ditemukan rekaman CC0 untuk klakson telolet, pedagang keliling, atau percakapan Suroboyoan. Bagian itu tetap memakai suara buatan kode.
-- Suara mesin buatan kode mengikuti putaran mesin dengan halus. Rekaman dicampurkan sebagai lapisan warna, bukan menggantikannya.

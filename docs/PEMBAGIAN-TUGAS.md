@@ -29,7 +29,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | C6 | Pilih karakter dan pakaian pemain | Codex | K2 | selesai |
 | K5 | Menyetel setir, rem, kamera, kepadatan, dan suara | Claude | Catatan pemilik setelah menyetir 10 menit | diperiksa; rasanya menunggu pemilik |
 | K6 | Perbaikan untuk ponsel | Claude | Hasil FPS dari ponsel pemilik | diperiksa; ponsel fisik menunggu pemilik |
-| K7 | Rekaman suara asli berlisensi bebas | Claude | Izin mengunduh tiap berkas | menunggu pemilik; daftarnya di `docs/SUARA.md` |
+| K7 | Rekaman suara asli berlisensi bebas | Claude | Izin mengunduh tiap berkas | diperiksa di `claude/k7-suara`; mutunya menunggu telinga pemilik |
 | K8 | Detail bangunan, halaman, jalan, pohon, dan orang di seluruh kota | Claude | K2 | selesai |
 | K9 | Semua menu dan layar mengikuti gaya GTA VI, panduan tampilan untuk kedua agen | Claude | C6, permintaan pemilik | selesai |
 | K10 | Tampilan lebih realistis: langit, cahaya, gedung, jalan, kendaraan, orang, dan tombol sentuh | Claude | Permintaan pemilik | selesai |
@@ -94,6 +94,7 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 24 Desember 2026, K7, Claude: rekaman diunduh atas izin pemilik dan dipasang di `claude/k7-suara`, **belum digabung**. Berkas Codex yang berubah hanya `src/app/kredit/page.tsx` (daftar pembuat rekaman). Rekaman tidak diambil selama suara dibisukan. Tes browser tidak membisukan suara, jadi ikut mengambil 0,9 MB rekaman setelah permainan mulai.
 - 24 Desember 2026, K3, K5, K6, dan K10, Claude: selesai dan digabung ke `master` atas persetujuan pemilik. K7 baru sampai daftar calon rekaman. Codex perlu membuat cabang berikutnya dari `master` terbaru, bukan melanjutkan `codex/c6-karakter`. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `globals.css` (bayangan huruf, `touch-pad`, `touch-stick`), `TouchControls.tsx` (ikon tanpa kotak, pedal di kanan bawah; semua `data-testid` tetap), `Hud.tsx` (`Speed` menerima `touch`), `Overlays.tsx` (petunjuk putar ponsel bisa diketuk untuk layar penuh), `Landing.tsx`, `PlayScreen.tsx`, dan `settingsStore.ts`. `src/lib/device.ts` adalah berkas baru.
   - Kunjungan pertama dari ponsel mulai di kualitas rendah. Pilihan yang sudah tersimpan tidak berubah.

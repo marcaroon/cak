@@ -140,7 +140,7 @@ Berkas sumber orang berukuran 520 MB dan tidak ikut dalam proyek kecuali di komp
 | `src/game/jobs` | Aturan narik, catatan pendapatan, kalimat penumpang |
 | `src/game/progress` | Harga, saldo, cat, kepemilikan dan pencarian tempat parkir |
 | `src/game/env` | Jam, posisi matahari, cuaca, warna langit |
-| `src/game/audio` | Mesin, klakson, dan suara kota, semuanya disintesis |
+| `src/game/audio` | Mesin, klakson, dan suara kota: rekaman CC0 di `public/audio`, dilengkapi suara buatan kode |
 | `src/game/people` | Jalan kaki, naik turun mobil, animasi, warga, percakapan |
 | `src/game/world` | Streaming chunk, penyaring yang terlihat, geometri, cahaya kota, langit, batas peta |
 | `src/game/geo` | Proyeksi, graf jalan, pencari rute, pembaca peta |

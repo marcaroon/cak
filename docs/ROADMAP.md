@@ -35,7 +35,7 @@ Lalu lintas, motor, cuaca, detail jalan, misi, dan suara kota sudah dikerjakan. 
 3. **Koridor Tunjungan yang bisa dikenali.** Delapan fasad pertama sudah ada. Lanjutannya: sisa sisi barat, ubin trotoar kotak-kotak, dan hiasan lampu di atas jalan.
 4. **Naik angkot dan Suroboyo Bus** sebagai penumpang, dengan rute dan halte.
 5. **Tur sejarah 10 November** sebagai misi bercerita di Majapahit dan sekitarnya.
-6. **Rekaman suara asli** berlisensi bebas, menggantikan sebagian suara sintetis. Calonnya di `docs/SUARA.md`.
+6. **Rekaman percakapan Suroboyoan dan pedagang keliling.** Suara jalan, burung, hujan, guntur, motor, pintu, dan langkah sudah memakai rekaman; dua hal itu belum ditemukan yang berlisensi bebas.
 
 Pada 24 Desember 2026 pemilik meminta fitur baru ditahan dan tampilan didahulukan.
 

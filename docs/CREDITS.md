@@ -19,7 +19,7 @@ Cuaca dari [BMKG](https://www.bmkg.go.id/data/prakiraan-cuaca), prakiraan untuk 
 | Delapan fasad khas Tunjungan (`tunjungan.glb`) | Blender, `tools/models/facades.py` dan `facade_kit.py`, di atas denah OSM. Teksturnya dibuat dengan rumus, bukan dari foto |
 | Tekstur jalan, fasad, isi toko, papan toko, spanduk, langit, pohon | Digambar saat game dimuat, `src/game/world` |
 | Pagar, tenda, pot, gapura, jemuran, bendera, unit AC, balkon | Dibentuk saat chunk dimuat, `src/game/world/yardProps.ts` dan `facadeDetail.ts` |
-| Suara mesin, ban, klakson, hujan, guntur, burung, jangkrik, penjual keliling | Disintesis dengan Web Audio, `src/game/audio` |
+| Suara mesin mobil, ban, klakson, jangkrik, penjual keliling, dan cadangan untuk semua rekaman | Disintesis dengan Web Audio, `src/game/audio` |
 | Gambar halaman awal | Tangkapan layar game, `tools/capture-hero.mjs` |
 
 Foto referensi untuk bentuk bangunan, tidak disertakan dalam proyek: [Tunjungan Siola di 2022](https://commons.wikimedia.org/wiki/File:Tunjungan_Siola_di_2022.jpg) dan [Hotel Majapahit](https://en.wikipedia.org/wiki/Hotel_Majapahit).
@@ -64,6 +64,22 @@ Semua orang memakai [Microsoft Rocketbox](https://github.com/microsoft/Microsoft
 | `clips.bin` | 13 animasi `m_*` dan 9 animasi `f_*`, daftarnya di `tools/models/people.py` |
 
 Perubahan: tekstur digabung dan diperkecil (warga 1024 px dengan peta relief 512 px), warna kulit `m1`, `m2`, `f1`, `f2`, dan `f3` digelapkan sedikit, segitiga warga dikurangi, tulang wajah dilebur ke kepala, dan arah permukaan helai rambut diperbaiki. Berkas sumber disimpan di `tools/models/source/rocketbox` (520 MB, diabaikan Git): isi tiap avatar di `avatars/<Nama>/`, animasi `.max.fbx` di `animations/`, dan `LICENSE.md`.
+
+## Aset luar: rekaman suara
+
+Semuanya CC0 menurut halaman sumbernya, jadi pencantuman nama tidak wajib. Diunduh 24 Desember 2026 atas izin pemilik, lalu dipotong, disaring, dan diratakan kerasnya oleh `tools/audio/build.py`. Berkas sumbernya di `tools/audio/source` (6,9 MB, diabaikan Git).
+
+| Berkas di game | Dipakai untuk | Pembuat dan sumber |
+| --- | --- | --- |
+| `street.mp3` | Dengung jalan besar | Kang_Alpin, [Jakarta Salemba Crossroads ambience](https://freesound.org/s/611054/) |
+| `birds.mp3` | Burung di siang yang sepi | bagustris, [soundscape_depankimia_ITS](https://freesound.org/s/395780/), direkam di kampus ITS Surabaya |
+| `cabin.mp3` | Gemuruh mobil | NachtmahrTV, [Car Engine interior](https://freesound.org/s/556692/) |
+| `single.mp3` | Motor putaran rendah | jonatantevaniemi, [honda-monkey-sound-9](https://freesound.org/s/773004/) |
+| `scooter.mp3` | Motor putaran tinggi dan motor yang lewat | nickpursehouse, [Scooter drive by](https://freesound.org/s/509522/) |
+| `rain.mp3` | Hujan | Kresiek The Furry, [AMB Rain Loop 1](https://opengameart.org/content/amb-rain-loop-1) |
+| `thunder.mp3` | Guntur | unfa, [Close Thunder 1](https://freesound.org/s/124548/) |
+| `shots.wav` | Pintu mobil | looneybits, [Car_door_SFX](https://opengameart.org/content/cardoorsfx) |
+| `shots.wav` | Langkah kaki | GboxMikeFozzy, [Footsteps](https://opengameart.org/content/footsteps-0) |
 
 ## Rujukan keterangan gedung
 

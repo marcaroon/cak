@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tugas sampai K3, K5, K6, dan K10 yang sudah ada di `master`.
+Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tugas sampai K3, K5, K6, dan K10 yang sudah ada di `master`, ditambah K7 di `claude/k7-suara` yang belum digabung.
 
 ## Ringkasan
 
@@ -8,11 +8,34 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 191 dari 191 lulus |
+| Tes unit (Vitest) | 195 dari 195 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus, diulang saat meninjau C2 dan C3; pipeline tidak berubah |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 |
+| Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker |
+
+## Rekaman suara (K7)
+
+Suara lama dan baru dijalankan bersamaan dengan 17 adegan yang sama, lalu keluarannya direkam dan diukur. **Belum ada yang menilai dengan telinga.**
+
+| Adegan | Lama | Baru |
+| --- | --- | --- |
+| Mobil, 3.000 rpm | −17,5 dB | −19,3 dB |
+| Motor, 4.500 rpm | −20,2 dB | −22,8 dB |
+| Jalan ramai | −31,6 dB | −33,0 dB |
+| Hujan | −29,9 dB | −30,7 dB |
+| Langkah kaki | −53,8 dB | −43,4 dB |
+| Pintu mobil | −46,0 dB | −33,3 dB |
+| Guntur dekat | −39,0 dB | −23,6 dB |
+| Guntur jauh | −42,8 dB | −42,1 dB |
+
+- Langkah, pintu, dan guntur dekat sengaja dikeraskan, karena dulu hampir tidak terdengar di atas suara jalan. Puncaknya paling tinggi 0,54 dari 1.
+- Sambungan putaran diperiksa: tidak ada lompatan gelombang, dan nada kedua rekaman motor bergeser kurang dari 1%.
+- Di build produksi, kedelapan berkas mulai diambil setelah permainan mulai, dan tidak ada galat. Saat suara dibisukan, tidak ada yang diambil.
+- Biaya di prosesor 0,156 ms per frame, dibanding 0,144 ms untuk suara lama. FPS-nya sama saat keduanya digilir di satu halaman pada 1280 × 720.
+- `tests/unit/audio.test.ts` memeriksa kelengkapan berkas, ukurannya, bisu, dan unduhan yang gagal.
+- Tes browser pertama kali dijalankan dengan 3 worker dan gagal di 5 dari 36. Jejaknya mencatat `GL_OUT_OF_MEMORY` dan `ERR_INSUFFICIENT_RESOURCES`: laptop kehabisan memori karena Chrome dan aplikasi lain ikut berjalan. Kelimanya lulus saat diulang, lalu seluruh 36 lulus dengan `--workers=2` di build yang sama, tanpa perubahan pada tes. Pakai `--workers=2` bila aplikasi lain sedang terbuka.
+- `npm run perf` hari itu turun menjadi P95 33 ms dan resolusinya turun sendiri ke 1728 × 972. Alat itu berjalan tanpa suara, dan laptopnya sedang memakai baterai dengan prosesor dibatasi 50 sampai 85%. **Perlu diulang saat laptop dicolok.**
 
 ## Tampilan lebih realistis (K10)
 
@@ -386,7 +409,7 @@ Yang perlu diperhatikan:
 - **Ponsel dan tablet fisik.** Kontrol sentuh hanya diuji lewat emulasi Chrome. Sasaran 30 FPS di ponsel belum diukur.
 - **Firefox, Safari, dan Edge.**
 - **Tampilan K10 di kartu grafis lain.** Semua pengukuran dan gambar berasal dari satu laptop dengan Intel Iris Xe.
-- **Suara.** Keras lembutnya sudah diukur (mesin, hujan, malam, dan jeda berbeda jelas) dan berjalan tanpa error, tetapi mutunya belum dinilai dengan telinga.
+- **Suara.** Keras lembut dan sambungannya sudah diukur, tetapi mutunya belum dinilai dengan telinga.
 - **Harga Garasi.** Belum diuji dengan pemain. Saldo awal tes browser disiapkan di penyimpanan lokal.
 - **Rasa narik dan kepadatan lalu lintas.** Ongkos, batas waktu, dan jumlah kendaraan adalah perkiraan awal.
 - **Rasa kemudi dan jalan kaki oleh pemain.** Angka fisika wajar, tetapi enak atau tidaknya perlu dicoba langsung.

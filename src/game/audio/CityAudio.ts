@@ -1,4 +1,5 @@
 import type { VehicleKind } from "../vehicle/config";
+import type { Recordings } from "./Recordings";
 
 export interface Heard {
   id: number;
@@ -33,6 +34,8 @@ interface Voice {
   filter: BiquadFilterNode;
   gain: GainNode;
   pan: StereoPannerNode;
+  /** Rekaman yang sedang dipakai, mengikuti jenis kendaraannya. */
+  real: { gain: GainNode; clip: "scooter" | "cabin" | null; source: AudioBufferSourceNode | null };
 }
 
 const VOICES = 4;
@@ -48,14 +51,16 @@ const ENGINE: Record<VehicleKind, { base: number; rise: number; bright: number; 
 };
 
 /**
- * Suara sekitar yang disintesis: dengung lalu lintas, mesin dan klakson warga,
- * hujan, guntur, burung, jangkrik, dan penjual makanan keliling.
+ * Suara sekitar: dengung lalu lintas, mesin dan klakson warga, hujan, guntur,
+ * burung, jangkrik, dan penjual makanan keliling. Jalan, hujan, guntur, burung,
+ * dan mesin memakai rekaman bila sudah datang; sisanya disintesis.
  */
 export class CityAudio {
   private readonly bus: GainNode;
   private readonly cabin: BiquadFilterNode;
   private readonly hum: { gain: GainNode; filter: BiquadFilterNode };
   private readonly rain: GainNode;
+  private readonly real: Record<"street" | "rain" | "birds", GainNode>;
   private readonly roof: GainNode;
   private readonly crickets: GainNode;
   private readonly voices: Voice[];
@@ -64,7 +69,7 @@ export class CityAudio {
   private lastHonk = -9;
   private clock = 0;
 
-  constructor(private readonly ctx: AudioContext, out: AudioNode, private readonly noise: AudioBuffer) {
+  constructor(private readonly ctx: AudioContext, out: AudioNode, private readonly noise: AudioBuffer, private readonly recordings: Recordings) {
     this.bus = this.gain(0);
     this.cabin = this.filter("lowpass", 18_000, 0.3);
     this.bus.connect(this.cabin).connect(out);
@@ -74,6 +79,11 @@ export class CityAudio {
     this.hum = { gain: humGain, filter: humFilter };
     this.rain = this.gain(0);
     this.loop(1).connect(this.filter("highpass", 1100, 0.3)).connect(this.filter("lowpass", 7200, 0.3)).connect(this.rain).connect(this.bus);
+    this.real = { street: this.gain(0), rain: this.gain(0), birds: this.gain(0) };
+    for (const name of ["street", "rain", "birds"] as const) {
+      this.real[name].connect(this.bus);
+      recordings.loop(name, this.real[name]);
+    }
     this.roof = this.gain(0);
     // Tetes di atap langsung ke telinga, tidak lewat peredam kabin.
     this.loop(0.55).connect(this.filter("bandpass", 520, 0.7)).connect(this.roof).connect(out);
@@ -140,7 +150,9 @@ export class CityAudio {
     const half = this.gain(0.5);
     body.connect(half).connect(filter);
     filter.connect(gain).connect(pan).connect(this.bus);
-    return { id: -1, tone, body, filter, gain, pan };
+    const real = this.gain(0);
+    real.connect(pan);
+    return { id: -1, tone, body, filter, gain, pan, real: { gain: real, clip: null, source: null } };
   }
 
   update(dt: number, f: CityFrame): void {
@@ -153,9 +165,12 @@ export class CityAudio {
     let busy = 0;
     for (const v of f.traffic) busy += Math.max(0, 1 - Math.hypot(v.current.x - f.x, v.current.z - f.z) / 170) * (0.35 + Math.min(1, v.speed / 9));
     const awake = f.hour >= 5 && f.hour < 22 ? 1 : 0.55;
-    set(this.hum.gain.gain, (0.05 + Math.min(0.11, busy * 0.014)) * awake, 0.8);
+    const has = (name: "street" | "rain" | "birds") => this.recordings.has(name);
+    set(this.hum.gain.gain, (0.05 + Math.min(0.11, busy * 0.014)) * awake * (has("street") ? 0.6 : 1), 0.8);
+    set(this.real.street.gain, (0.05 + Math.min(0.15, busy * 0.019)) * awake, 0.8);
     set(this.hum.filter.frequency, 190 + Math.min(260, busy * 28), 0.8);
-    set(this.rain.gain, f.rain > 0.02 ? 0.018 + f.rain * 0.085 : 0, 0.8);
+    set(this.rain.gain, f.rain > 0.02 ? (0.018 + f.rain * 0.085) * (has("rain") ? 0.25 : 1) : 0, 0.8);
+    set(this.real.rain.gain, f.rain > 0.02 ? 0.06 + f.rain * 0.3 : 0, 0.8);
     set(this.roof.gain, f.cabin && f.rain > 0.02 ? 0.03 + f.rain * 0.12 : 0, 0.5);
     const dry = f.rain < 0.05;
     set(this.crickets.gain, dry && f.altitude < -5 ? 0.0065 : 0, 1.5);
@@ -163,11 +178,12 @@ export class CityAudio {
     this.engines(f, set);
     for (const h of f.honks.splice(0)) this.honk(f, h);
     for (const d of f.thunder.splice(0)) this.rumble(d);
+    // Burung paling ramai saat fajar, dan tenggelam di jalan yang padat.
+    const dawn = f.hour > 5 && f.hour < 8;
+    set(this.real.birds.gain, dry && f.altitude > -3 ? (dawn ? 0.16 : 0.09) / (1 + busy * 0.22) : 0, 1.5);
     this.nextBird -= dt;
     if (this.nextBird <= 0) {
-      // Burung paling ramai saat fajar.
-      const dawn = f.hour > 5 && f.hour < 8;
-      this.nextBird = (dawn ? 0.7 : 2.4) + Math.random() * (dawn ? 2.2 : 7);
+      this.nextBird = (dawn ? 0.7 : 2.4) + Math.random() * (dawn ? 2.2 : 7) * (has("birds") ? 2 : 1);
       if (dry && f.altitude > -3) this.bird();
     }
     this.nextKnock -= dt;
@@ -188,6 +204,7 @@ export class CityAudio {
     for (const voice of free) {
       voice.id = -1;
       set(voice.gain.gain, 0, 0.12);
+      set(voice.real.gain.gain, 0, 0.12);
     }
     for (const { v, d } of near) {
       let voice = this.voices.find((o) => o.id === v.id);
@@ -202,9 +219,28 @@ export class CityAudio {
       set(voice.body.frequency, hz / 2, 0.12);
       set(voice.filter.frequency, e.bright * (0.6 + Math.min(1.2, v.speed / 9)), 0.12);
       const fade = (1 - d / EARSHOT) ** 2 / (1 + d * 0.09);
-      set(voice.gain.gain, e.level * fade * (0.4 + Math.min(1, v.speed / 8)), 0.1);
+      const level = e.level * fade * (0.4 + Math.min(1, v.speed / 8));
+      const real = this.dress(voice, v.kind === "motor" ? "scooter" : "cabin");
+      if (real) set(real.playbackRate, v.kind === "motor" ? Math.min(1.7, Math.max(0.6, hz / this.recordings.fires("scooter"))) : 0.9 + Math.min(0.6, v.speed / 25), 0.12);
+      // Motor sepenuhnya rekaman; mobil tetap memerlukan nada, karena rekamannya hanya gemuruh.
+      set(voice.gain.gain, level * (real ? (v.kind === "motor" ? 0.12 : 0.55) : 1), 0.1);
+      set(voice.real.gain.gain, real ? level * (v.kind === "motor" ? 5 : 4) : 0, 0.1);
       set(voice.pan.pan, this.side(f, v.current), 0.1);
     }
+  }
+
+  /** Pasang rekaman yang sesuai pada satu suara; `null` selama belum datang. */
+  private dress({ real }: Voice, clip: "scooter" | "cabin"): AudioBufferSourceNode | null {
+    if (real.clip !== clip) {
+      real.source?.stop();
+      real.source?.disconnect();
+      real.clip = real.source = null;
+      if (this.recordings.has(clip)) {
+        real.clip = clip;
+        this.recordings.loop(clip, real.gain, (source) => (real.source = source));
+      }
+    }
+    return real.source;
   }
 
   /** Letak kiri-kanan suatu titik terhadap arah pandang. */
@@ -277,6 +313,10 @@ export class CityAudio {
   private rumble(distance: number): void {
     const at = this.ctx.currentTime;
     const near = Math.max(0, 1 - distance / 3200);
+    const muffle = this.filter("lowpass", 260 + near ** 2 * 6500, 0.3);
+    muffle.connect(this.bus);
+    const far = near < 0.55;
+    if (this.recordings.thunder(muffle, far ? near * 0.35 : 0.06 + near ** 1.5 * 0.8, far)) return;
     if (near > 0.72) this.burst(2600, "lowpass", 0.4, at, 0.5, 0.35 * near, this.bus, 300);
     this.burst(130 + near * 260, "lowpass", 0.6, at + 0.05, 3 + (1 - near) * 3.5, 0.25 + near * 0.6, this.bus, 48);
     this.burst(90 + near * 90, "lowpass", 0.6, at + 0.7 + Math.random() * 0.7, 2.6, 0.2 + near * 0.35, this.bus, 42);
