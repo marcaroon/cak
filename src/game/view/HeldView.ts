@@ -81,11 +81,12 @@ export class HeldView {
   /** Tangan kiri memegang ponsel, tangan kanan bergaya. */
   private pose(rig: PersonRig, style: number, lens: THREE.Vector3): void {
     const { at, selfie } = this;
-    // Pergelangan sedikit di luar bingkai, tepat di bawah lensa.
-    hand(rig, "L", at.copy(lens).setY(lens.y - 0.1), selfie, [0.8, -1, 0]);
+    // Pergelangan di luar bingkai, di kiri bawah lensa, supaya lengan tidak menutupi wajah.
+    this.turn.copy(rig.root.quaternion);
+    hand(rig, "L", at.copy(lens).add(this.offset(0.24, -0.24, -0.04)), selfie, [0.8, -1, 0]);
     if (style === 0) return;
     const wave = style === 2 ? Math.sin(this.clock * 7) * 0.05 : 0;
-    hand(rig, "R", local(rig, -0.27 + wave, style === 1 ? 1.4 : 1.5, 0.24, at), selfie, [0.7, -1, 0.1]);
+    hand(rig, "R", local(rig, -0.29 + wave, 1.52, 0.22, at), selfie, [0.7, -1, 0.1]);
     if (style === 1) rig.clench("peace", selfie);
   }
 

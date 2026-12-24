@@ -16,7 +16,7 @@ import { doorOf, Ride, SERVICES } from "./Ride";
 import { Sit } from "./Sit";
 import { brokeLine, MENU, offerLine, servedLine } from "./snacks";
 import { Snacking } from "./Snacking";
-import { SPOT, type Spot } from "./spots";
+import { panelGap, SPOT, type Spot } from "./spots";
 
 const SEAT_REACH = 1.7;
 const STALL_REACH = 0.75;
@@ -44,6 +44,7 @@ export class Acts {
   private coming: Actor | null = null;
   private scan = 0;
   private atStop = false;
+  private shelter: Spot | null = null;
   private seat: Spot | null = null;
   private wall: Wall | null = null;
   private readonly told = new Set<string>();
@@ -51,6 +52,7 @@ export class Acts {
 
   constructor(private readonly s: GameSession, private readonly o: SessionOptions) {
     this.phone = new Phone(s, o);
+    s.footCamera.veil = (from, to) => (this.shelter ? panelGap(this.shelter, s.player.pose.y - (this.act ? 0 : 0.12), from, to) : 1);
   }
 
   // ------------------------------------------------------------ tombol
@@ -64,7 +66,11 @@ export class Acts {
     if (court?.holding) return [{ key: "Spasi", text: "Tahan, lalu lepas ke ring", run: () => {} }, { key: "E", text: "Taruh bola", run: () => court.drop(player.pose) }];
     const list: Offer[] = [];
     const citizen = s.talking ? null : s.people.nearby(player.walker.current.x, player.walker.current.z, player.walker.current.yaw);
-    const seated = this.snack && this.seat;
+    // Kursi yang lebih dekat daripada orangnya didahulukan; di lapak, membeli dulu baru duduk.
+    const { current } = player.walker;
+    const { seat } = this;
+    const closer = seat && citizen && citizen.state !== "post" && citizen.state !== "rant" && Math.hypot(seat.x - current.x, seat.z - current.z) < Math.hypot(citizen.x - current.x, citizen.z - current.z);
+    const seated = seat && (this.snack || closer);
     if (citizen && !seated) this.meet(citizen, list);
     else if (!s.talking) {
       const next = this.around();
@@ -94,7 +100,7 @@ export class Acts {
       return;
     }
     const stall = this.stallOf(citizen);
-    if (stall && !this.snack) list.push({ key: "E", text: "Beli jajan", run: () => this.shop(citizen, stall) });
+    if (stall && !this.snack) list.push({ key: "E", text: "Sapa, beli jajan", run: () => this.shop(citizen, stall) });
     else list.push({ key: "E", text: "Sapa", run: () => this.greet(citizen, "friendly") });
     list.push({ key: "Q", text: "Ketus", run: () => this.greet(citizen, "rude") });
   }
@@ -357,6 +363,8 @@ export class Acts {
     const { s, o } = this;
     this.seat = this.wall = this.coming = null;
     this.atStop = false;
+    const { pose } = s.player;
+    this.shelter = o.streamer.spotsNear(pose.x, pose.z, 4, SPOT.stop).find((stop) => stop.b === 1) ?? null;
     if (s.player.mode !== "foot") return;
     const { current, grounded, speed } = s.player.walker;
     const { x, z } = current;

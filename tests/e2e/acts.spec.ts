@@ -36,6 +36,19 @@ const spots = (page: Page, kind: number, range = 120) => page.evaluate(([kind, r
   return streamer.spotsNear(session.viewer.x, session.viewer.z, range, kind);
 }, [kind, range]);
 
+/** Tunggu waktu di dalam permainan; saat mesin sibuk, jam dinding tidak bisa dipakai. */
+const pass = (page: Page, seconds: number) => page.evaluate(async (steps) => {
+  const { session } = window.__surabaya;
+  const inner = session as unknown as { step(): void };
+  const own = Object.prototype.hasOwnProperty.call(session, "step");
+  const step = inner.step.bind(session);
+  let n = 0;
+  inner.step = () => (n++, step());
+  const limit = performance.now() + 25_000;
+  while (n < steps && performance.now() < limit) await new Promise((r) => requestAnimationFrame(r));
+  if (!own) delete (inner as { step?: () => void }).step;
+}, seconds * 60);
+
 test("duduk di bangku, bersandar, dan jongkok", async ({ page }) => {
   const errors = watchErrors(page);
   await walkOut(page);
@@ -45,16 +58,16 @@ test("duduk di bangku, bersandar, dan jongkok", async ({ page }) => {
   await page.keyboard.press("KeyE");
   await expect(prompts(page)).toContainText("Berdiri", { timeout: 15_000 });
   expect(await act(page)).toBe("Sit");
-  await page.waitForTimeout(700);
+  await pass(page, 0.7);
   await page.evaluate((yaw) => Object.assign(window.__surabaya.session.footCamera, { yaw: yaw + 2.5 }), bench.yaw);
-  await page.waitForTimeout(400);
+  await pass(page, 0.4);
   await shot(page, "duduk");
   await page.keyboard.press("KeyE");
   await expect.poll(() => mode(page), { timeout: 10_000 }).toBe("foot");
 
   await page.keyboard.press("KeyX");
   await expect.poll(() => page.evaluate(() => window.__surabaya.session.player.walker.crouched)).toBe(true);
-  await page.waitForTimeout(700);
+  await pass(page, 0.7);
   await shot(page, "jongkok");
   await page.keyboard.press("KeyX");
 
@@ -77,7 +90,7 @@ test("duduk di bangku, bersandar, dan jongkok", async ({ page }) => {
   await page.keyboard.press("KeyE");
   await expect(prompts(page)).toContainText("Berdiri", { timeout: 15_000 });
   await page.evaluate((yaw) => Object.assign(window.__surabaya.session.footCamera, { yaw: yaw + 2.4 }), wall!.yaw);
-  await page.waitForTimeout(700);
+  await pass(page, 0.7);
   await shot(page, "bersandar");
   await page.keyboard.down("KeyW");
   await expect.poll(() => mode(page), { timeout: 10_000 }).toBe("foot");
@@ -98,16 +111,16 @@ test("membeli jajan lalu memakannya, dan menyapa dengan ketus", async ({ page })
   await expect.poll(stall, { timeout: 45_000 }).not.toBeNull();
   const open = (await stall())!;
   await stand(page, open.x - Math.sin(open.yaw) * 1.1, open.z - Math.cos(open.yaw) * 1.1, open.yaw);
-  await expect(prompts(page)).toContainText("Beli jajan");
+  await expect(prompts(page)).toContainText("beli jajan");
   await expect(prompts(page)).toContainText("Ketus");
   await page.keyboard.press("KeyE");
   await expect(page.getByTestId("speech")).toContainText("Rp");
-  await page.waitForTimeout(500);
+  await pass(page, 0.5);
   await shot(page, "jajan-tawaran");
   await page.keyboard.press("Digit1");
   await expect.poll(() => page.evaluate(() => window.__surabaya.session.acts.snack?.snack.name ?? null)).not.toBeNull();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("surabaya-drive:garasi") ?? "{}").treats)).toBeGreaterThan(2000);
-  await page.waitForTimeout(4500);
+  await pass(page, 4.5);
   await page.evaluate((yaw) => Object.assign(window.__surabaya.session.footCamera, { yaw: yaw + 2.6 }), await page.evaluate(() => window.__surabaya.session.player.pose.yaw));
   await expect.poll(() => page.evaluate(() => window.__surabaya.session.acts.snack?.lift ?? 1), { intervals: [50], timeout: 8000 }).toBeGreaterThan(0.9);
   await shot(page, "jajan-makan");
@@ -116,7 +129,7 @@ test("membeli jajan lalu memakannya, dan menyapa dengan ketus", async ({ page })
   await expect(prompts(page)).toContainText("Ketus", { timeout: 15_000 });
   await page.keyboard.press("KeyQ");
   await expect(page.getByTestId("speech").getByRole("button")).toHaveCount(2);
-  await page.waitForTimeout(700);
+  await pass(page, 0.7);
   await shot(page, "ketus");
   await page.keyboard.press("Digit2");
   await expect(page.getByTestId("speech").getByRole("button")).toHaveCount(0);
@@ -127,28 +140,30 @@ test("membeli jajan lalu memakannya, dan menyapa dengan ketus", async ({ page })
 test("ponsel: memotret, swafoto, album, peta, dan pesanan", async ({ page }) => {
   const errors = watchErrors(page);
   await walkOut(page);
+  const bench = (await spots(page, 0)).find((s) => s.a > 0.45)!;
+  await stand(page, bench.x + Math.sin(bench.yaw) * 1.1, bench.z + Math.cos(bench.yaw) * 1.1, bench.yaw + 1.5);
   await page.keyboard.press("KeyP");
   await expect(page.getByTestId("phone")).toContainText("Kamera");
-  await page.waitForTimeout(800);
+  await pass(page, 0.8);
   await shot(page, "ponsel");
   await page.keyboard.press("Digit1");
   await expect(prompts(page)).toContainText("Jepret");
-  await page.waitForTimeout(700);
+  await pass(page, 0.7);
   await shot(page, "kamera");
   await page.keyboard.press("KeyE");
   await expect(page.getByTestId("message")).toContainText("Tersimpan di album");
   await page.keyboard.press("KeyQ");
   await expect(prompts(page)).toContainText("Ganti gaya");
-  await page.waitForTimeout(900);
+  await pass(page, 0.9);
   await shot(page, "swafoto-1");
   await page.keyboard.press("KeyF");
-  await page.waitForTimeout(500);
+  await pass(page, 0.5);
   await shot(page, "swafoto-2");
   await page.keyboard.press("KeyF");
-  await page.waitForTimeout(500);
+  await pass(page, 0.5);
   await shot(page, "swafoto-3");
   await page.keyboard.press("KeyE");
-  await page.waitForTimeout(500);
+  await pass(page, 0.5);
   await page.keyboard.press("KeyP");
   await expect(page.getByTestId("minimap")).toBeVisible();
   await page.keyboard.press("KeyP");
@@ -176,8 +191,11 @@ test("mencegat angkot, menumpang, lalu turun", async ({ page }) => {
   const stop = (await spots(page, 2, 150))[0];
   await stand(page, stop.x + Math.sin(stop.yaw) * 0.6, stop.z + Math.cos(stop.yaw) * 0.6, stop.yaw);
   await expect(prompts(page)).toContainText(/Tunggu angkot|Cegat angkot/, { timeout: 15_000 });
+  await pass(page, 1);
+  await shot(page, "halte");
   await page.keyboard.press("KeyF");
   await expect(prompts(page)).toContainText("Naik angkot", { timeout: 60_000 });
+  await pass(page, 1);
   await shot(page, "angkot-menepi");
   await page.keyboard.press("KeyF");
   await expect(prompts(page)).toContainText("Kiri! Turun", { timeout: 20_000 });
@@ -208,14 +226,14 @@ test("bermain basket di lapangan dari peta", async ({ page }) => {
   await expect(prompts(page)).toContainText("Ambil bola");
   await shot(page, "basket-lapangan");
   await page.keyboard.press("KeyE");
-  await page.waitForTimeout(900);
+  await pass(page, 0.9);
   await shot(page, "basket-giring");
   for (let i = 0; i < 4 && !(await page.evaluate(() => window.__surabaya.session.acts.court!.made)); i++) {
     await page.keyboard.down("Space");
     await expect.poll(() => page.evaluate(() => window.__surabaya.session.acts.court!.charge ?? 9), { intervals: [30] }).toBeGreaterThan(0.45);
     if (i === 0) await shot(page, "basket-bidik");
     await page.keyboard.up("Space");
-    await page.waitForTimeout(2300);
+    await pass(page, 2.3);
     await page.evaluate(() => window.__surabaya.session.acts.court!.grab());
   }
   expect(await page.evaluate(() => window.__surabaya.session.acts.court!.made)).toBeGreaterThan(0);
@@ -236,12 +254,12 @@ test("semua kegiatan bisa dipakai dengan layar sentuh", async ({ browser }) => {
   await page.getByRole("button", { name: "Duduk" }).tap();
   await expect(page.getByRole("button", { name: "Berdiri" })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Buka atau tutup ponsel" }).tap();
-  await page.waitForTimeout(700);
+  await pass(page, 0.7);
   await shot(page, "sentuh-ponsel");
   const box = (await page.getByRole("button", { name: "Swafoto" }).boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(36);
   await page.getByRole("button", { name: "Swafoto" }).tap();
-  await page.waitForTimeout(900);
+  await pass(page, 0.9);
   await shot(page, "sentuh-swafoto");
   await page.getByRole("button", { name: "Jepret" }).tap();
   await expect(page.getByTestId("message")).toContainText("Tersimpan di album");

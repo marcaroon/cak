@@ -80,7 +80,7 @@ export class Court {
     });
     this.current = { x: place.x, y: floor + BALL + 0.01, z: place.z };
     this.previous = { ...this.current };
-    this.body = world.createRigidBody(rapier.RigidBodyDesc.dynamic().setTranslation(this.current.x, this.current.y, this.current.z).setCcdEnabled(true).setAngularDamping(0.8).setLinearDamping(0.04));
+    this.body = world.createRigidBody(rapier.RigidBodyDesc.dynamic().setTranslation(this.current.x, this.current.y, this.current.z).setCcdEnabled(true).setAngularDamping(0.8));
     // Pantulan bola mengalahkan lantai yang tidak memantul.
     world.createCollider(rapier.ColliderDesc.ball(BALL).setMass(0.6).setRestitution(0.76).setRestitutionCombineRule(rapier.CoefficientCombineRule.Max).setFriction(0.6).setCollisionGroups(PROP_GROUPS), this.body);
   }

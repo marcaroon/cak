@@ -41,13 +41,15 @@ export class Phone {
   show(screen: PhoneScreen): void {
     if (screen === this.screen) return;
     const { s } = this;
+    // Dari kamera belakang, badan masih berputar ke arah pandang; lensa langsung menunggu di sana.
+    const facing = this.screen === "camera" && s.player.mode === "foot" ? s.footCamera.yaw : s.player.pose.yaw;
     this.screen = screen;
     this.time = 0;
     this.shutter = false;
     s.input.clickActs = this.framing;
     // Swafoto berganti dalam satu potongan; memutar kamera setengah lingkaran membuat pusing.
     s.cutCamera(screen !== "selfie");
-    if (screen === "selfie") s.footCamera.snap(s.player.pose);
+    if (screen === "selfie") s.footCamera.snap(s.player.pose, facing);
     useGame.setState({ phone: screen });
   }
 
@@ -98,7 +100,8 @@ export class Phone {
       camera.position.lerpVectors(head, to, free);
       to.sub(head).normalize().multiplyScalar(10).add(camera.position);
     } else {
-      const turn = pose.yaw + Math.min(0.6, Math.max(-0.6, wrapAngle(yaw - pose.yaw)));
+      // Yang berdiri ikut berputar menghadap lensa; yang duduk hanya bisa menoleh.
+      const turn = s.player.mode === "foot" ? yaw : pose.yaw + Math.min(0.6, Math.max(-0.6, wrapAngle(yaw - pose.yaw)));
       const [dx, dz] = [Math.sin(turn), Math.cos(turn)];
       const up = ARM.up + Math.min(0.3, Math.max(-0.35, pitch * 0.5));
       lens.set(head.x + dx * ARM.ahead + dz * ARM.left, head.y + up, head.z + dz * ARM.ahead - dx * ARM.left);

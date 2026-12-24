@@ -7,7 +7,7 @@ import { COURTS, Court, loft } from "@/game/people/acts/Court";
 import { findWall } from "@/game/people/acts/Lean";
 import { MENU, offerLine } from "@/game/people/acts/snacks";
 import { snub } from "@/game/people/acts/attitude";
-import { SPOT, SPOT_FIELDS } from "@/game/people/acts/spots";
+import { panelGap, SPOT, SPOT_FIELDS } from "@/game/people/acts/spots";
 import { buildChunkGeometry } from "@/game/world/chunkGeometry";
 import { chunk, graphFile, manifest, version } from "./realMap";
 import { RoadGraph } from "@/game/geo/roadGraph";
@@ -32,7 +32,7 @@ describe("tempat duduk dan lapak dari peta", () => {
     const menus = new Set<number>();
     for (const id of manifest.chunks.filter((_, i) => i % 5 === 0)) {
       const g = buildChunkGeometry(chunk(id), manifest.waterLevel);
-      const points = [...Object.values(g) as unknown[]].flatMap((v) => (v && typeof v === "object" && "positions" in v ? [(v as { positions: Float32Array }).positions] : []));
+      const points = [...Object.values(g) as unknown[]].flatMap((v) => (v && typeof v === "object" && "position" in v ? [(v as { position: Float32Array }).position] : []));
       expect(points.length).toBeGreaterThan(0);
       for (let i = 0; i < g.spots.length; i += SPOT_FIELDS) {
         const [kind, x, z, , a] = g.spots.subarray(i, i + SPOT_FIELDS);
@@ -51,6 +51,19 @@ describe("tempat duduk dan lapak dari peta", () => {
     expect(seats).toBeGreaterThan(20);
     expect(menus.size).toBeGreaterThan(3);
     expect(existsSync(join("public", "maps", "surabaya-pusat", version)) && readdirSync("src/game/people/acts").length).toBeGreaterThan(5);
+  });
+});
+
+describe("papan halte dan kamera", () => {
+  const stop = { kind: SPOT.stop, x: 10, z: 20, yaw: 0, a: 0, b: 1 };
+  const head = { x: 10.4, y: 1.4, z: 20 };
+  it("menahan kamera di depan papan, dan bebas dari samping", () => {
+    const k = panelGap(stop, 0, head, { x: 10.4, y: 1.7, z: 16.6 });
+    expect(20 - 3.4 * k).toBeGreaterThan(18.8);
+    expect(k).toBeGreaterThan(0.25);
+    expect(panelGap(stop, 0, head, { x: 13.8, y: 1.7, z: 20 })).toBe(1);
+    expect(panelGap(stop, 0, head, { x: 10.4, y: 1.7, z: 23.4 })).toBe(1);
+    expect(panelGap(stop, 0, { x: 10, y: 1, z: 26 }, { x: 10, y: 6, z: 14 })).toBe(1);
   });
 });
 
@@ -145,6 +158,8 @@ describe("angkot", () => {
     traffic.call(angkot, at.x, at.z);
     expect(run(40, () => angkot.speed < 0.1 && angkot.hail!.missed === false && Math.hypot(angkot.current.x - at.x, angkot.current.z - at.z) < 7)).toBe(true);
     const from = { ...angkot.current };
+    // Penumpangnya sudah di dalam, tidak lagi berdiri di jalan.
+    Object.assign(focus, { foot: null });
     traffic.resume(angkot, true);
     expect(run(40, () => Math.hypot(angkot.current.x - from.x, angkot.current.z - from.z) > 20)).toBe(true);
     expect(SERVICES.angkot.fare).toBeGreaterThan(0);

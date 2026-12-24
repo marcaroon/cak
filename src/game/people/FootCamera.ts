@@ -13,6 +13,8 @@ const FOV = 56;
 const PITCH = { min: -0.55, max: 1.1, rest: 0.17 };
 /** Setelah selama ini tanpa gerakan tetikus, kamera ikut arah jalan. */
 const IDLE_LOOK = 1.6;
+/** Laju kamera bergeser dari balik papan, rad/detik; cukup pelan supaya tidak memusingkan. */
+const SIDLE = 0.8;
 
 const damp = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
@@ -30,6 +32,8 @@ export class FootCamera {
   /** Pengali jarak dan geseran bahu; kendaraan yang ditumpangi butuh kamera yang lebih jauh. */
   reach = 1;
   private room = 1;
+  /** Bagian garis pandang yang bebas dari benda tipis yang bukan tembok fisika, misalnya papan halte. */
+  veil: ((from: THREE.Vector3Like, to: THREE.Vector3Like) => number) | null = null;
   private readonly probe: CameraProbe;
   private readonly target = new THREE.Vector3();
 
@@ -72,12 +76,15 @@ export class FootCamera {
     const cosP = Math.cos(this.pitch);
     const dir = { x: Math.sin(this.yaw) * cosP, y: -Math.sin(this.pitch), z: Math.cos(this.yaw) * cosP };
     // Bahu kanan: kebalikan dari sumbu kiri (cos, -sin).
-    const aside = SHOULDER / this.room;
+    const aside = SHOULDER / Math.max(1, this.room);
     const side = { x: -Math.cos(this.yaw) * aside, z: Math.sin(this.yaw) * aside };
     const head = { x: pose.x, y: this.height + EYE - this.low, z: pose.z };
     const reach = (this.distance + this.bob * 0.5) * this.room;
     const to = { x: head.x + side.x - dir.x * reach, y: Math.max(this.height + 0.25, head.y - dir.y * reach), z: head.z + side.z - dir.z * reach };
-    const open = this.probe.free(head, to, 0.18, 0.12);
+    const seen = this.veil?.(head, to) ?? 1;
+    // Duduk membelakangi papan: mundur tidak mungkin, jadi kamera bergeser pelan ke samping.
+    if (seen < 0.5 && sunk > 0) this.yaw = wrapAngle(this.yaw + (Math.sin(this.yaw - pose.yaw) < 0 ? -1 : 1) * SIDLE * dt);
+    const open = Math.min(this.probe.free(head, to, 0.18, 0.12), sunk > 0 ? 1 : seen);
     this.clearance = open < this.clearance ? open : damp(this.clearance, open, 3, dt);
     const k = this.clearance;
     camera.position.set(head.x + (to.x - head.x) * k, head.y + (to.y - head.y) * k, head.z + (to.z - head.z) * k);

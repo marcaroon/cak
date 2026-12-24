@@ -11,6 +11,7 @@ export const SPOT = { seat: 0, stall: 1, stop: 2 } as const;
 /**
  * Angka per tempat: jenis, x, z, arah hadap, lalu dua keterangan. Kursi: tinggi
  * dudukan, dan 1 bila didatangi dari belakang karena di depannya ada meja.
+ * Halte: 1 bila beratap dan berpapan iklan.
  * Lapak: nomor papan (lihat `snacks.ts`), titiknya tempat penjual berdiri.
  */
 export const SPOT_FIELDS = 6;
@@ -36,6 +37,24 @@ const TENT_CLOTHS = 6;
 /** Nomor kain tenda ditaruh sesudah nomor papan gerobak. */
 export const TENT_MENU = 100;
 
+/** Papan iklan di belakang bangku halte, terhadap titik haltenya: ke belakang, menyusuri trotoar, dan tingginya. */
+const PANEL = { back: -1.2, from: -0.75, to: 1.65, low: 0.6, high: 1.95 };
+
+/** Bagian garis `from` ke `to` yang belum tertutup papan halte; 1 bila bebas. Papannya bukan benda fisika. */
+export function panelGap(stop: Spot, base: number, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): number {
+  const [fx, fz] = [Math.sin(stop.yaw), Math.cos(stop.yaw)];
+  const ahead = (p: { x: number; z: number }) => (p.x - stop.x) * fx + (p.z - stop.z) * fz - PANEL.back;
+  const [a, b] = [ahead(from), ahead(to)];
+  if (a <= 0 || b >= 0.12) return 1;
+  const t = a / (a - b);
+  const x = from.x + (to.x - from.x) * t - stop.x;
+  const z = from.z + (to.z - from.z) * t - stop.z;
+  const y = from.y + (to.y - from.y) * t - base;
+  const s = z * fx - x * fz;
+  if (s < PANEL.from || s > PANEL.to || y < PANEL.low || y > PANEL.high) return 1;
+  return Math.max(0, (a - 0.12) / (a - b));
+}
+
 export function readSpots(data: ChunkData): Float32Array {
   const out: number[] = [];
   data.furniture.forEach(([xc, zc, angle, kind], i) => {
@@ -51,7 +70,7 @@ export function readSpots(data: ChunkData): Float32Array {
         break;
       case FURNITURE.shelter:
         for (const s of [-0.75, 0.05, 0.85]) add(SPOT.seat, -0.33, s, 1, 0.485);
-        add(SPOT.stop, 0.6, 0, 1, 0);
+        add(SPOT.stop, 0.6, 0, 1, 0, 1);
         break;
       case FURNITURE.stopSign:
         add(SPOT.stop, 0, 0, 1, 0);
