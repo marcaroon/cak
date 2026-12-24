@@ -6,6 +6,8 @@ Ringkasan ini juga tampil di game pada halaman `/kredit`.
 
 Data peta © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License 1.0. Rinciannya di [MAP-DATA.md](MAP-DATA.md).
 
+Tinggi gedung dari [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/), keadaan 30 Juni 2023, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Diubah: dipotong ke wilayah peta, dibulatkan ke 0,5 m, lalu diringkas per gedung.
+
 Cuaca dari [BMKG](https://www.bmkg.go.id/data/prakiraan-cuaca), prakiraan untuk Kelurahan Genteng (`35.78.07.1002`). BMKG mewajibkan namanya dicantumkan sebagai sumber dan membatasi 60 permintaan per menit per IP. Cadangannya [Open-Meteo](https://open-meteo.com/), CC BY 4.0, gratis untuk pemakaian nonkomersial. Nama sumber yang sedang dipakai tampil bersama atribusi peta dan di menu jeda.
 
 ## Aset buatan sendiri
@@ -17,6 +19,7 @@ Cuaca dari [BMKG](https://www.bmkg.go.id/data/prakiraan-cuaca), prakiraan untuk 
 | Tiang, kabel, gerobak, halte, reklame, bangku, lampu lalu lintas | Dibentuk saat chunk dimuat, `src/game/world/furniture.ts` dan `src/game/view/SignalView.ts` |
 | Siola dan Majapahit (`siola.glb`, `majapahit.glb`) | Blender, `tools/models/landmarks.py`, di atas denah OSM |
 | Delapan fasad khas Tunjungan (`tunjungan.glb`) | Blender, `tools/models/facades.py` dan `facade_kit.py`, di atas denah OSM. Teksturnya dibuat dengan rumus, bukan dari foto |
+| Tempat khas kota dan menara Tunjungan Plaza (`khas.glb`) | Blender, `tools/models/icons.py`, di atas denah OSM |
 | Tekstur jalan, fasad, isi toko, papan toko, spanduk, langit, pohon | Digambar saat game dimuat, `src/game/world` |
 | Pagar, tenda, pot, gapura, jemuran, bendera, unit AC, balkon | Dibentuk saat chunk dimuat, `src/game/world/yardProps.ts` dan `facadeDetail.ts` |
 | Suara mesin mobil, ban, klakson, jangkrik, penjual keliling, dan cadangan untuk semua rekaman | Disintesis dengan Web Audio, `src/game/audio` |
@@ -37,6 +40,22 @@ Foto-foto ini hanya dilihat untuk menaksir bentuk, tinggi, dan warna. Tidak ada 
 | No. 60 | [Rabobank Tunjungan (historical)](https://commons.wikimedia.org/wiki/File:Rabobank_Tunjungan_(historical)_-_panoramio.jpg) | Panoramio, CC BY-SA 3.0 |
 | Monumen Pers Perjuangan | [Gedung Seiko](https://commons.wikimedia.org/wiki/File:Gedung_Seiko_Tunjungan_Surabaya.jpg), [2025 (01)](https://commons.wikimedia.org/wiki/File:Monumen_Pers_Perjuangan_Surabaya,_2025_(01).jpg), [(2)](https://commons.wikimedia.org/wiki/File:Monumen_Pers_Perjuangan_Surabaya_(2).jpg) | Rony Sugiharto, CC BY-SA 4.0; Bahnfrend, CC BY-SA 4.0; pembuat ketiga di halaman berkasnya |
 | Seluruh koridor, termasuk no. 43 dan jembatan | [Mapillary](https://www.mapillary.com/), 23 Oktober 2024 | danbjoseph untuk Palang Merah Indonesia, CC BY-SA 4.0 |
+
+### Foto rujukan tempat khas kota
+
+Dipakai dengan cara yang sama untuk `khas.glb` (`tools/models/icons.py`): hanya dilihat, tidak disalin.
+
+| Tempat | Foto di Wikimedia Commons | Pembuat dan lisensi |
+| --- | --- | --- |
+| Tunjungan Plaza | [Gedung Tunjungan Plaza](https://commons.wikimedia.org/wiki/File:Gedung_Tunjungan_Plaza_(Jalan_Tunjungan).jpg), [dari JW Marriott](https://commons.wikimedia.org/wiki/File:Central_Surabaya_view_taken_from_JW_Marriott_Surabaya.jpg), [TP 6 saat dibangun](https://commons.wikimedia.org/wiki/File:TP_6_building_when_under_construction.jpg), [Surabaya Pusat](https://commons.wikimedia.org/wiki/File:Surabaya_Pusat.jpg), [Downtown](https://commons.wikimedia.org/wiki/File:Downtown_of_Central_Surabaya.jpg) | Di halaman berkas masing-masing |
+| Gedung Negara Grahadi | [2025 (01)](https://commons.wikimedia.org/wiki/File:Gedung_Negara_Grahadi,_2025_(01).jpg), [2025 (04)](https://commons.wikimedia.org/wiki/File:Gedung_Negara_Grahadi,_2025_(04).jpg), [Gedung Grahadi](https://commons.wikimedia.org/wiki/File:Gedung_Grahadi_(29405310283).jpg) | Bahnfrend, CC BY-SA 4.0; BxHxTxCx, CC BY-SA 2.0 |
+| Balai Kota | [Balai Kota Surabaya](https://commons.wikimedia.org/wiki/File:Balai_Kota_Surabaya.JPG), [Surabaya City Hall](https://commons.wikimedia.org/wiki/File:Surabaya_City_Hall_by_Yamin_Nathaniel.jpg) | Di halaman berkas masing-masing |
+| Balai Pemuda dan Alun-Alun | [Alun-alun Surabaya](https://commons.wikimedia.org/wiki/File:Alun_alun_Surabaya.jpg), [Gedung Merah Putih](https://commons.wikimedia.org/wiki/File:Gedung_Merah_Putih,_Alun-alun_Surabaya.jpg), [Balai Pemuda](https://commons.wikimedia.org/wiki/File:Balai_Pemuda_Surabaya_-_panoramio.jpg) | Ivuvisual, CC BY-SA 4.0; CC0; Vebra, CC BY 3.0 |
+| Monumen Bambu Runcing | [2007](https://commons.wikimedia.org/wiki/File:Monumen_Bambu_Runcing,_2007.jpg), [Monumen Bambu Runcing](https://commons.wikimedia.org/wiki/File:Monumen_Bambu_Runcing_Surabaya.jpg) | Di halaman berkas masing-masing |
+
+Pasar Genteng belum punya foto masa kini berlisensi terbuka. Denah, letak, dan tingginya dari data; mukanya rekaan.
+
+Tinggi menara juga diperiksa dengan [daftar gedung Surabaya di Skyscraper Center](https://www.skyscrapercenter.com/city/surabaya/buildings).
 
 **Google Street View tidak dipakai.** [Pedomannya](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) melarang membuat data dari citra Street View, termasuk menjiplaknya.
 

@@ -8,7 +8,7 @@
 | Snapshot | 2026-12-23T03:33:21Z |
 | Berkas | `tools/map/raw/tunjungan.osm.json` (20,5 MB, tidak dikirim ke browser) |
 | Kueri | `tools/map/query.overpassql` |
-| Versi peta | `2026.12.23-4` |
+| Versi peta | `2026.12.23-4-k12` |
 | Lisensi | ODbL 1.0, © OpenStreetMap contributors |
 
 SHA-256 snapshot tersimpan di `manifest.json` bersama batas wilayah, origin, dan statistik. Game hanya membaca hasil di `public/maps`; tidak ada kueri ke layanan peta saat bermain.
@@ -63,7 +63,21 @@ UTM memiliki faktor skala. Di wilayah ini, 100 m di permukaan bumi menjadi 100 u
 
 Aturan per lajur dibuat karena banyak jalan di Surabaya ditandai begitu. Jalan Tunjungan, misalnya, tercatat `lanes=4 width=4`, padahal lebar total 4 m tidak mungkin untuk empat lajur. Ini tafsiran, bukan hasil ukur.
 
-**Tinggi gedung:** 14 dari tag `height`, 256 dari `building:levels` (3,4 m per lantai), 11 ditetapkan untuk gedung khas, dan 10.826 diperkirakan. Perkiraan memakai luas denah dan kedekatan dengan jalan utama: di bawah 45 m² satu lantai, ruko tepi jalan 2 sampai 4 lantai, rumah 1 sampai 2 lantai. Artinya siluet kota secara umum bukan data asli.
+**Tinggi gedung** (11.219 gedung dan bagian gedung):
+
+| Asal | Jumlah | Aturan |
+| --- | --- | --- |
+| Citra satelit | 10.789 | Google Open Buildings 2.5D Temporal, keadaan 30 Juni 2023, petak 0,5 m. Gedung rendah memakai median di dalam denah, menara memakai persentil 75 |
+| Tag `height` | 27 | Dipakai bila tidak bertentangan jauh dengan satelit |
+| Tag `building:levels` | 12 | 4,02 m per lantai untuk lima lantai ke atas |
+| Ditetapkan | 26 | Gedung khas dan menara di atasnya |
+| Taksiran | 365 (3,25%) | Satelit tidak membaca gedung di denahnya, biasanya bangunan sangat kecil |
+
+Data satelit itu sendiri adalah perkiraan model, bukan hasil ukur. Yang diketahui: tepinya kabur beberapa meter dan tingginya jenuh di sekitar 95 m. Karena itu menara yang lebih tinggi memakai tag OSM. Dibanding tinggi yang diketahui, selisihnya: Sheraton 0 m, Plaza Sinarmas 1,5 m, Four Points 3,5 m, Menara Mandiri 2,9 m, dan Swiss-Belinn 4,2 m. Gedung yang bertingkat dipecah menjadi menara dan kakinya. Asal tiap angka ada di `stats.buildingHeightSource`; taksiran ditandai `e` di chunk.
+
+**Tempat khas kota** (`icons` di `config.json`) dimodelkan di `tools/models/icons.py`. Tinggi menara Tunjungan Plaza dari `building:part` OSM. Halamannya di `icons.*.grounds`: letak gerbang mengikuti jalan masuk di OSM, sedangkan rumput, plaza, pagar, dan palem ditaksir dari foto.
+
+**Kegunaan gedung umum** (`u` di chunk) dari tag OSM di `raw/places.osm.json`, diambil dengan `query-places.overpassql` pada snapshot yang sama. Kubah, menara, gavel, tiang bendera, dan papan namanya bentuk umum, bukan salinan gedungnya.
 
 **Siola dan Majapahit** dimodelkan di Blender di atas denah OSM. Tingginya (17,5 m dan 10,5 m) serta detail fasadnya dibuat dari foto referensi, bukan pengukuran.
 

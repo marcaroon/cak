@@ -91,3 +91,21 @@ def letters(text, path, centre, z, size, m, d=0.0, spacing=1.1, depth=0.12, hair
             apply_transform(ob)
         s += w / 2 + gap
     return [o for o in out if o]
+
+
+def load_towers(name):
+    """Menara di atas gedung khas (id `...^n` di chunk): daftar (cincin CCW, tinggi), dari titik berat gedungnya."""
+    base = ROOT / "public/maps/surabaya-pusat"
+    base = base / json.loads((base / "latest.json").read_text())["version"]
+    manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
+    cx, cz = manifest["icons"][name]
+    chunks = [json.loads((base / "chunks" / f"{cid}.json").read_text(encoding="utf-8")) for cid in manifest["chunks"]]
+    own = next(b["id"] for c in chunks for b in c["buildings"] if b.get("lm") == name)
+    out = []
+    for c in chunks:
+        ox, oz = c["origin"]
+        for b in c["buildings"]:
+            if b["id"].startswith(own + "^"):
+                ring = [Vector((ox + b["v"][i] / 100 - cx, -(oz + b["v"][i + 1] / 100 - cz))) for i in range(0, b["r"][0] * 2, 2)]
+                out.append((ring if area(ring) > 0 else ring[::-1], b["h"] / 100))
+    return out

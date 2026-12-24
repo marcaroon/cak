@@ -32,7 +32,12 @@ export default function CreditsPage() {
         Peta siap main di folder <code>/maps</code> adalah basis data turunan dan dibagikan dengan lisensi yang sama.
       </p>
       <p className="mt-3 text-white/85">
-        Tinggi sebagian besar gedung, lebar sebagian jalan, marka, pohon, lampu, dan papan toko adalah perkiraan. Nama usaha di papan toko bersifat umum dan tidak merujuk ke usaha tertentu.
+        Tinggi gedung berasal dari{" "}
+        <a className="underline" href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noreferrer">Google Open Buildings 2.5D Temporal</a>{" "}
+        (<a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>), dipotong dan diringkas per gedung.
+      </p>
+      <p className="mt-3 text-white/85">
+        Tinggi sebagian gedung, lebar sebagian jalan, marka, pohon, lampu, dan papan toko adalah perkiraan. Nama usaha di papan toko bersifat umum dan tidak merujuk ke usaha tertentu.
       </p>
       <h2 className="mt-8 text-base font-semibold">Cuaca</h2>
       <p className="mt-2 text-white/85">
@@ -41,7 +46,7 @@ export default function CreditsPage() {
         <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a> (CC BY 4.0). Sumber yang sedang dipakai tampil di menu jeda.
       </p>
       <h2 className="mt-8 text-base font-semibold">Aset game</h2>
-      <p className="mt-2 text-white/85">Semua kendaraan, Gedung Siola, Hotel Majapahit, fasad khas Jalan Tunjungan, perabot jalan, dan tekstur bangunan dibuat khusus untuk Surabaya Drive. Merek di reklame, gerobak, dan kendaraan adalah rekaan. Nama gedung seperti Varna Hotel dan Graha Tunjungan adalah penanda tempat; game ini tidak berafiliasi dengan pemiliknya.</p>
+      <p className="mt-2 text-white/85">Semua kendaraan, Gedung Siola, Hotel Majapahit, fasad khas Jalan Tunjungan, tempat khas kota, perabot jalan, dan tekstur bangunan dibuat khusus untuk Surabaya Drive. Merek di reklame, gerobak, dan kendaraan adalah rekaan. Nama gedung seperti Varna Hotel, Graha Tunjungan, dan Tunjungan Plaza adalah penanda tempat; game ini tidak berafiliasi dengan pemiliknya.</p>
       <p className="mt-3 text-white/85">
         Karakter dan animasi orang berasal dari{" "}
         <a className="underline" href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noreferrer">Microsoft Rocketbox</a>, © 2020 Microsoft, disederhanakan untuk web dan dipakai dengan{" "}
