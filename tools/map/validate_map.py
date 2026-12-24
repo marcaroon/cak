@@ -178,6 +178,8 @@ def main() -> int:
     counts["pagar"] = len(fences)
     crossing = [f for f in fences if len(road_tiles.query(f, predicate="intersects")) or any(footprints[i][1].buffer(-0.05).intersects(f) for i in building_tree.query(f, predicate="intersects"))]
     check("Pagar yang melintang di jalan atau menembus gedung", not crossing, len(crossing), "0")
+    lanes = manifest["stats"]["kampung"]
+    check("Rumah, tembok, motor, atau perabot di jalur jalan gang", lanes["laneObstacles"] == 0, lanes["laneObstacleSamples"] or 0, "0, dengan 1,2 m di tengah gang selalu bebas")
     parked = [Point(x / 100, z / 100) for _, x, z, _ in graph["parked"]]
     on_road = sum(1 for p in parked if len(inner_tiles.query(p, predicate="intersects")))
     counts["parkir"] = len(parked)

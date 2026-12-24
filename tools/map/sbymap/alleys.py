@@ -620,7 +620,8 @@ class Builder:
                     count = max(1, math.ceil(length / 24))
                     for q in range(count):
                         c0, c1 = ((a[0] + (b[0] - a[0]) * w / count, a[1] + (b[1] - a[1]) * w / count) for w in (q, q + 1))
-                        if not self._touches(self.asphalt, LineString([c0, c1]).buffer(lane.half)):
+                        middle = LineString([c0, c1])
+                        if not self._touches(self.asphalt, middle.buffer(lane.half)) and not self._touches(self.solid_tree, middle):
                             self._fence(PAINT, tone, c0, c1, round(lane.half * 100) - 2, round(math.degrees(skew[k])) if q == 0 else 0, round(math.degrees(skew[k + 1])) if q == count - 1 else 0, round((along + length * q / count) % 100 * 100))
                     along += length
 
@@ -851,6 +852,27 @@ def _stem(name: str) -> str:
     return re.sub(r"\s+([IVXL]+(-?[A-Z])?|\d+[A-Za-z]?)$", "", name)
 
 
+def obstacles(lanes: list[Lane], out: Alleys) -> list[tuple[str, int]]:
+    """Isi kampung yang berdiri di jalur jalan gang: 1,2 m di tengah harus selalu bebas untuk motor dan orang."""
+    # Kanopi dan kabel ada di atas kepala; selokan dan cat rata dengan jalan; gapura dan polisi tidur memang melintang.
+    solid = [("houses", k, h.ring) for k, h in enumerate(out.houses)]
+    solid += [("fences", k, LineString([(f[2], f[3]), (f[4], f[5])])) for k, f in enumerate(out.fences) if f[0] not in (DRAIN, CANOPY, CABLE, PAINT)]
+    solid += [("furniture", k, Point(i[0], i[1]).buffer(0.15)) for k, i in enumerate(out.furniture) if i[3] not in (GATEWAY, HUMP)]
+    solid += [("parked", k, Point(m[1], m[2]).buffer(0.32)) for k, m in enumerate(out.parked)]
+    tree = STRtree([g for *_, g in solid])
+    hits = {int(k) for l in lanes for k in tree.query(l.line.buffer(min(0.6, l.half * 0.7)), predicate="intersects")}
+    return [solid[k][:2] for k in sorted(hits)]
+
+
+def clear_lanes(lanes: list[Lane], out: Alleys) -> int:
+    """Buang barang di tepi satu gang yang ternyata menghalangi gang lain di persimpangan."""
+    gone = [h for h in obstacles(lanes, out) if h[0] != "houses"]
+    for kind in ("fences", "furniture", "parked"):
+        drop = {k for name, k in gone if name == kind}
+        setattr(out, kind, [v for k, v in enumerate(getattr(out, kind)) if k not in drop])
+    return len(gone)
+
+
 def build_alleys(data: OsmData, roads: list[Road], surf: Surfaces, built: list[Building], boundary: Polygon, forecourt: BaseGeometry, yards, occupied: list, cfg: dict) -> tuple[Alleys, BaseGeometry]:
     """Isi kampung. Rumah pengisi ditambahkan ke `built`, dan pelataran yang baru dikembalikan."""
     b = Builder(data, roads, surf, built, boundary, forecourt, yards, occupied, cfg)
@@ -863,7 +885,9 @@ def build_alleys(data: OsmData, roads: list[Road], surf: Surfaces, built: list[B
     b.bury()
     built += b.out.houses
     out = b.out
-    out.stats = {"lanes": len(b.lanes), "laneKm": round(sum(l.line.length for l in b.lanes) / 1000, 2),
+    cleared = clear_lanes(b.lanes, out)
+    blocked = obstacles(b.lanes, out)
+    out.stats = {"laneObstacles": len(blocked), "laneObstacleSamples": blocked[:6], "laneCleared": cleared, "lanes": len(b.lanes), "laneKm": round(sum(l.line.length for l in b.lanes) / 1000, 2),
                  "characters": {n: sum(1 for l in b.lanes if l.character == k) for n, k in (("old", OLD), ("dense", DENSE), ("estate", ESTATE))},
                  "infillHouses": len(out.houses), "motorcycles": len(out.parked), "items": len(out.furniture), "strips": len(out.fences), **out.stats}
     return out, b.pave(forecourt)

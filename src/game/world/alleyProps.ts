@@ -19,7 +19,7 @@ const CREAM: Rgb = [232, 226, 208];
 const WOOD: Rgb = [128, 84, 50];
 const BAMBOO: Rgb = [180, 150, 96];
 const RUST: Rgb = [142, 86, 58];
-const GREENS: Rgb[] = [[142, 172, 92], [112, 152, 80], [170, 186, 98], [98, 140, 88], [158, 120, 96]];
+const GREENS: Rgb[] = [[142, 172, 92], [112, 152, 80], [170, 186, 98], [98, 140, 88], [176, 168, 84]];
 const POTS: Rgb[] = [[168, 88, 56], [54, 54, 56], [224, 220, 208], [58, 114, 158], [196, 172, 58], [196, 62, 50], [96, 148, 96], [150, 146, 138]];
 const PLASTICS: Rgb[] = [[204, 44, 40], [36, 92, 180], [36, 140, 84], [232, 228, 218], [222, 120, 40]];
 const PAINTS: Rgb[] = [[44, 120, 82], [36, 104, 164], [150, 46, 40], [226, 222, 212], [92, 60, 40], [214, 150, 52]];
@@ -106,11 +106,11 @@ function bush(p: Stand, f: number, y: number, s: number, r: number, color: Rgb, 
       const w = r * k * (0.8 + 0.4 * pick(seed + (i % sides) * 1.3, 60 + j));
       const [x, py, z] = p.at(f + Math.cos(a) * w, y + h * r, s + Math.sin(a) * w);
       const [cf, cs] = [Math.cos(a) * k, Math.sin(a) * k];
-      mesh.vertex(x, py, z, p.fx * cf - p.fz * cs, h, p.fz * cf + p.fx * cs, (i / sides) * 1.4, j * 0.4, color, FACADE.leaf, 0.66 + j * 0.17);
+      mesh.vertex(x, py, z, p.fx * cf - p.fz * cs, h, p.fz * cf + p.fx * cs, (i / sides) * 3, j * 0.8, color, FACADE.leaf, 0.66 + j * 0.17);
     }
   });
   const [x, top, z] = p.at(f, y + r * 1.05, s);
-  const tip = mesh.vertex(x, top, z, 0, 1, 0, 0.7, 1.2, color, FACADE.leaf);
+  const tip = mesh.vertex(x, top, z, 0, 1, 0, 1.5, 2.2, color, FACADE.leaf);
   for (let j = 0; j < 2; j++) for (let i = 0; i < sides; i++) {
     const k = base + j * (sides + 1) + i;
     mesh.triangle(k, k + sides + 1, k + 1);
@@ -124,8 +124,8 @@ function potted(p: Stand, f: number, s: number, seed: number, big = 1): void {
   const h = (0.18 + pick(seed, 24) * 0.2) * big;
   const color = choose(POTS, seed, 28);
   if (pick(seed, 29) < 0.24) p.box(f, h / 2, s, r, h / 2, r, color, FACADE.blank);
-  else p.post(f, s, 0, h, r, color, 7);
-  plant(p, f, s, h - 0.02, (0.26 + pick(seed, 34) ** 2 * 0.62) * big, seed * 1.7);
+  else p.post(f, s, 0, h, r, color, 6);
+  plant(p, f, s, h - 0.02, (0.24 + pick(seed, 34) ** 2 * 0.4) * big, seed * 1.7);
 }
 
 /** Lembar seng miring dari tembok ke luar, dilihat dari atas dan bawah. */
@@ -134,7 +134,7 @@ function awning(p: Stand, s0: number, s1: number, f0: number, y0: number, f1: nu
   const deep = Math.hypot(f1 - f0, y1 - y0) / 2;
   p.sheet([[f1, y1, s0], [f1, y1, s1], [f0, y0, s1], [f0, y0, s0]], color, layer, [0, 0, wide, deep], false);
   p.sheet([[f1, y1 - 0.03, s1], [f1, y1 - 0.03, s0], [f0, y0 - 0.03, s0], [f0, y0 - 0.03, s1]], [color[0] * 0.55, color[1] * 0.55, color[2] * 0.55], layer, [0, 0, wide, deep], false);
-  p.sheet([[f1 + 0.004, y1 - 0.035, s0], [f1 + 0.004, y1 - 0.035, s1], [f1 + 0.004, y1 + 0.01, s1], [f1 + 0.004, y1 + 0.01, s0]], [color[0] * 0.7, color[1] * 0.7, color[2] * 0.7], FACADE.metal, undefined, false);
+  p.sheet([[f1 + 0.004, y1 - 0.07, s0], [f1 + 0.004, y1 - 0.07, s1], [f1 + 0.004, y1 + 0.01, s1], [f1 + 0.004, y1 + 0.01, s0]], [color[0] * 0.7, color[1] * 0.7, color[2] * 0.7], FACADE.metal, undefined, false);
 }
 
 /** Pagar besi tegak; `gap` ruas pintu yang dibiarkan terbuka sedikit. */
@@ -220,7 +220,7 @@ function porch(p: Stand, len: number, deep: number, door: number, character: num
       p.box(front, sill / 2, c, 0.06, sill / 2, (a - b) / 2, style < 0.4 ? tile : CREAM, style < 0.4 ? FACADE.tiles : FACADE.blank);
       p.box(front, sill + 0.02, c, 0.085, 0.022, (a - b) / 2 + 0.02, tile, FACADE.blank);
     }
-    railing(p, front, a - 0.03, b + 0.03, sill + 0.03, top, steel, character === CHARACTER.old ? 0.17 : 0.13);
+    railing(p, front, a - 0.03, b + 0.03, sill + 0.03, top, steel, character === CHARACTER.old ? 0.18 : 0.15);
     block(front, a, b, top);
   }
   // Daun pintu pagar terlipat ke samping.
@@ -246,12 +246,13 @@ function porch(p: Stand, len: number, deep: number, door: number, character: num
 function canopy(p: Stand, len: number, out: number, seed: number): void {
   const color = choose(SHEETS, seed, 21);
   const cloth = pick(seed, 22) < 0.24;
-  const [y0, y1] = [2.78, 2.78 - 0.18 - out * 0.22];
+  // Landai: lembar yang curam terlihat tepat dari sisinya di mata pejalan kaki, lalu hilang.
+  const [y0, y1] = [2.78, 2.7 - out * 0.1];
   awning(p, len / 2, -len / 2, 0.01, y0, out, y1, cloth ? choose(TARPS, seed, 23) : color, cloth ? FACADE.metal : FACADE.corrugated);
   const count = Math.max(2, Math.round(len / 2.2));
   for (let i = 0; i < count; i++) {
     const s = len / 2 - 0.12 - (i / (count - 1)) * (len - 0.24);
-    p.sheet([[0.01, 2.3, s], [out - 0.05, y1 - 0.06, s], [out - 0.05, y1 - 0.03, s], [0.01, 2.36, s]], IRON);
+    p.sheet([[0.01, 2.25, s], [out - 0.05, y1 - 0.06, s], [out - 0.05, y1 - 0.03, s], [0.01, 2.29, s]], IRON);
   }
 }
 
@@ -341,8 +342,8 @@ export function addAlleyStrip(mesh: MeshBuilder, kind: number, tone: number, ax:
     screen(p, len, seed);
     wall(ax, az, bx, bz, 2.2);
   } else if (kind === FENCE.plants) {
-    const count = Math.max(2, Math.round(len / 0.4));
-    for (let i = 0; i < count; i++) potted(p, (pick(seed, 40 + i) - 0.5) * 0.14, len / 2 - ((i + 0.5) / count) * len, seed + i * 2.3, pick(seed, 55 + i) < 0.16 ? 1.5 : 1);
+    const count = Math.max(2, Math.round(len / 0.5));
+    for (let i = 0; i < count; i++) potted(p, (pick(seed, 40 + i) - 0.5) * 0.14, len / 2 - ((i + 0.5) / count) * len, seed + i * 2.3, pick(seed, 55 + i) < 0.16 ? 1.35 : 1);
     block(0, len / 2, -len / 2, 0.5);
   }
   return true;
@@ -446,6 +447,17 @@ function prayer(p: Stand, half: number, seed: number): void {
   p.box(0.12, 3.6, s, 0.14, 0.09, 0.12, [206, 208, 206]);
 }
 
+/** Balok yang berdiri di atas sesuatu: empat sisi dan atasnya saja, karena alasnya tidak pernah terlihat. */
+function stand(p: Stand, f: number, y: number, s: number, hf: number, hy: number, hs: number, color: Rgb, layer: number = FACADE.metal): void {
+  const [y0, y1] = [y - hy, y + hy];
+  const uv: Uv = [0, 0, Math.max(hf, hs) / 2, hy / 2];
+  for (const k of [1, -1]) {
+    p.sheet([[f + hf * k, y0, s + hs * k], [f + hf * k, y0, s - hs * k], [f + hf * k, y1, s - hs * k], [f + hf * k, y1, s + hs * k]], color, layer, uv, false);
+    p.sheet([[f - hf * k, y0, s + hs * k], [f + hf * k, y0, s + hs * k], [f + hf * k, y1, s + hs * k], [f - hf * k, y1, s + hs * k]], color, layer, uv, false);
+  }
+  p.sheet([[f + hf, y1, s + hs], [f + hf, y1, s - hs], [f - hf, y1, s - hs], [f - hf, y1, s + hs]], color, layer, [0, 0, hs / 2, hf / 2], false);
+}
+
 /** Petak nisan. `colonial` memakai makam plester bergaya Belanda seperti di Peneleh. */
 function graves(p: Stand, seed: number, colonial: boolean): void {
   const STONES: Rgb[] = [[204, 200, 186], [178, 174, 162], [150, 148, 138], [216, 212, 200]];
@@ -456,41 +468,38 @@ function graves(p: Stand, seed: number, colonial: boolean): void {
     const type = pick(seed, 40 + i);
     if (!colonial) {
       const tiled = type < 0.4;
-      p.box(f, 0.14, s, 0.42, 0.14, 0.92, tiled ? choose(TILE_PAINTS, seed, 50 + i) : stone, tiled ? FACADE.tiles : FACADE.blank);
-      p.box(f, 0.285, s, 0.28, 0.01, 0.76, type < 0.7 ? [120, 134, 84] : [150, 130, 104], type < 0.7 ? FACADE.leaf : FACADE.blank);
-      for (const e of [-1, 1]) {
-        p.box(f, 0.52, s + 0.8 * e, 0.15, 0.26, 0.04, tiled ? [232, 230, 224] : stone, FACADE.blank);
-        p.box(f, 0.82, s + 0.8 * e, 0.08, 0.05, 0.035, tiled ? [232, 230, 224] : stone, FACADE.blank);
-      }
+      stand(p, f, 0.14, s, 0.42, 0.14, 0.92, tiled ? choose(TILE_PAINTS, seed, 50 + i) : stone, tiled ? FACADE.tiles : FACADE.blank);
+      p.sheet([[f + 0.28, 0.29, s + 0.76], [f + 0.28, 0.29, s - 0.76], [f - 0.28, 0.29, s - 0.76], [f - 0.28, 0.29, s + 0.76]], type < 0.7 ? [120, 134, 84] : [150, 130, 104], type < 0.7 ? FACADE.leaf : FACADE.blank, [0, 0, 0.5, 1.4], false);
+      for (const e of [-1, 1]) stand(p, f, 0.52, s + 0.8 * e, 0.15, 0.26, 0.04, tiled ? [232, 230, 224] : stone, FACADE.blank);
       continue;
     }
-    p.box(f, 0.12, s, 0.78, 0.12, 1.08, stone, FACADE.blank);
+    stand(p, f, 0.12, s, 0.78, 0.12, 1.08, stone, FACADE.blank);
     if (type < 0.34) {
       // Peti plester dengan tutup miring.
-      p.box(f, 0.52, s, 0.52, 0.3, 0.86, stone, FACADE.blank);
+      stand(p, f, 0.52, s, 0.52, 0.3, 0.86, stone, FACADE.blank);
       for (const k of [1, -1]) p.sheet([[f + 0.6 * k, 0.82, s + 0.96 * k], [f + 0.6 * k, 0.82, s - 0.96 * k], [f, 1.12, s - 0.96 * k], [f, 1.12, s + 0.96 * k]], stone, FACADE.blank, [0, 0, 0.5, 0.2], false);
       for (const k of [1, -1]) p.sheet([[f - 0.6 * k, 0.82, s + 0.96 * k], [f + 0.6 * k, 0.82, s + 0.96 * k], [f, 1.12, s + 0.96 * k], [f, 1.12, s + 0.96 * k]], stone, FACADE.blank, [0, 0, 0.3, 0.1], false);
     } else if (type < 0.52) {
       // Tugu bertingkat.
-      p.box(f, 0.5, s - 0.5, 0.36, 0.28, 0.36, stone, FACADE.blank);
-      p.box(f, 1.3, s - 0.5, 0.2, 0.56, 0.2, stone, FACADE.blank);
-      p.box(f, 1.9, s - 0.5, 0.26, 0.05, 0.26, stone, FACADE.blank);
+      stand(p, f, 0.5, s - 0.5, 0.36, 0.28, 0.36, stone, FACADE.blank);
+      stand(p, f, 1.3, s - 0.5, 0.2, 0.56, 0.2, stone, FACADE.blank);
+      stand(p, f, 1.9, s - 0.5, 0.26, 0.05, 0.26, stone, FACADE.blank);
       p.post(f, s - 0.5, 1.94, 2.3, 0.12, stone, 7);
     } else if (type < 0.66) {
       // Salib batu di atas lempeng.
-      p.box(f, 0.3, s, 0.56, 0.06, 0.9, stone, FACADE.blank);
-      p.box(f, 0.95, s - 0.72, 0.07, 0.62, 0.07, stone, FACADE.blank);
-      p.box(f, 1.2, s - 0.72, 0.28, 0.07, 0.065, stone, FACADE.blank);
+      stand(p, f, 0.3, s, 0.56, 0.06, 0.9, stone, FACADE.blank);
+      stand(p, f, 0.95, s - 0.72, 0.07, 0.62, 0.07, stone, FACADE.blank);
+      stand(p, f, 1.2, s - 0.72, 0.28, 0.07, 0.065, stone, FACADE.blank);
     } else if (type < 0.76) {
       // Cungkup besi berkarat.
-      for (const [df, ds] of [[-0.62, -0.92], [0.62, -0.92], [0.62, 0.92], [-0.62, 0.92]]) p.box(f + df, 1.2, s + ds, 0.03, 0.98, 0.03, RUST);
-      p.box(f, 0.42, s, 0.46, 0.18, 0.8, stone, FACADE.blank);
+      for (const [df, ds] of [[-0.62, -0.92], [0.62, -0.92], [0.62, 0.92], [-0.62, 0.92]]) stand(p, f + df, 1.2, s + ds, 0.03, 0.98, 0.03, RUST);
+      stand(p, f, 0.42, s, 0.46, 0.18, 0.8, stone, FACADE.blank);
       awning(p, s + 1.05, s - 1.05, f, 2.62, f + 0.78, 2.2, [170, 112, 84], FACADE.corrugated);
       p.sheet([[f - 0.78, 2.2, s - 1.05], [f - 0.78, 2.2, s + 1.05], [f, 2.62, s + 1.05], [f, 2.62, s - 1.05]], [170, 112, 84], FACADE.corrugated, [0, 0, 1, 0.4]);
     } else {
-      p.box(f, 0.32, s, 0.56, 0.08, 0.92, stone, FACADE.blank);
-      p.box(f, 0.8, s - 0.84, 0.44, 0.48, 0.07, stone, FACADE.blank);
-      p.box(f, 1.32, s - 0.84, 0.26, 0.08, 0.06, stone, FACADE.blank);
+      stand(p, f, 0.32, s, 0.56, 0.08, 0.92, stone, FACADE.blank);
+      stand(p, f, 0.8, s - 0.84, 0.44, 0.48, 0.07, stone, FACADE.blank);
+      stand(p, f, 1.32, s - 0.84, 0.26, 0.08, 0.06, stone, FACADE.blank);
     }
   }
   if (pick(seed, 60) < 0.4) for (let i = 0; i < 3; i++) bush(p, (pick(seed, 61 + i) - 0.5) * 5, 0.16, (pick(seed, 64 + i) - 0.5) * 3.6, 0.3, choose(GREENS, seed, 67 + i), seed + i);

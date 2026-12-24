@@ -8,7 +8,7 @@
 | Snapshot | 2026-12-23T03:33:21Z |
 | Berkas | `tools/map/raw/tunjungan.osm.json` (20,5 MB, tidak dikirim ke browser) |
 | Kueri | `tools/map/query.overpassql` |
-| Versi peta | `2026.12.23-4` |
+| Versi peta | `2026.12.23-4-k13` |
 | Lisensi | ODbL 1.0, © OpenStreetMap contributors |
 
 SHA-256 snapshot tersimpan di `manifest.json` bersama batas wilayah, origin, dan statistik. Game hanya membaca hasil di `public/maps`; tidak ada kueri ke layanan peta saat bermain.
@@ -85,6 +85,14 @@ Periode tiap foto berbeda (2010-an sampai 2026), jadi tampilannya bukan keadaan 
 - `fences`: pagar di tepi persil rumah dan gedung publik dengan celah gerbang, serta pagar seng di sebagian tanah kosong
 - `tactile`: ubin pemandu kuning di trotoar jalan utama, putus di simpang dan di sekitar tiang
 - `furniture`: pot, dagangan, tenda kaki lima, jemuran, tiang bendera, spanduk, gapura di mulut gang, rumpun pisang, dan ilalang
+
+**Kampung dan gang** dibuat oleh `tools/map/sbymap/alleys.py` dengan aturan umum, bukan daftar gang satu per satu. Jadi wilayah baru ikut terisi saat peta diperluas:
+
+- Gang diambil dari jalan permukiman dan jalan setapak OSM yang diapit rumah. Nama di gapura berasal dari nama gang di OSM; gang tanpa nama mendapat gapura tanpa nama kampung
+- Watak gang ditaksir: `old` di dekat sungai (sampai 350 m), `estate` bila rumahnya besar (di atas 135 m²), selain itu `dense`. `alleys.characters` di `config.json` disediakan untuk menggantinya
+- Rumah pengisi berdiri di celah kosong di tepi gang dan **bukan denah OSM**. Celah yang terlalu sempit ditutup tembok, seng, pagar, atau tanaman
+- `a` pada gedung menyimpan watak dan sisi yang menghadap gang; `fences` jenis 4 sampai 10 dan `furniture` jenis 19 sampai 27 berisi selokan, teras, kanopi, tanaman, kabel, paving bercat, pos kamling, warung, musala, dan nisan
+- Letak pos kamling, warung, musala, dan nisan di dalam makam adalah karangan yang wajar, bukan hasil survei
 
 **Sepenuhnya perkiraan:** trotoar, marka, kerb, gang yang melandai, pohon, lampu jalan, tiang dan kabel, gerobak, halte, reklame, rambu, kendaraan parkir, papan nama toko, warna gedung, dan lebar sungai yang tidak memiliki poligon (26 m).
 

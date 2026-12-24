@@ -20,6 +20,7 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Tampilan jalan, fasad, langit | `src/game/world/materials.ts`, `sky.ts` |
 | Gambar tekstur kota di Web Worker | `src/game/world/cityTextures.ts`, `paint.worker.ts`, `facadeTextures.ts`, `surfaceTextures.ts`, `signArt.ts` |
 | Pagar, tenda, pot, spanduk, gapura, AC, balkon, talang | `src/game/world/yardProps.ts`, `facadeDetail.ts`, `tools/map/sbymap/yards.py` |
+| Rumah kampung, isi gang, dan gapura bernama (K13) | `tools/map/sbymap/alleys.py`, `src/game/world/homes.ts`, `alleyProps.ts`, `kampungTextures.ts` |
 | Kejar Waktu, checkpoint, GPS | `src/game/modes/TimeTrial.ts`, `gates.ts`, `RouteTracker.ts` |
 | Rekor dan ghost lokal | `src/game/modes/records.ts`, `ghost.ts` |
 | Halaman awal, HUD, peta, sentuh | `src/components`, gayanya di `src/app/globals.css` |
