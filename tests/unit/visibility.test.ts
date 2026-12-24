@@ -79,11 +79,10 @@ describe("petak kota", () => {
     const near = manifest.chunks.filter((id) => id.split("_").every((n) => Math.abs(Number(n)) <= 2));
     const built = near.map((id) => buildChunkGeometry(chunk(id), manifest.waterLevel));
     const patches = built.flatMap((g) => [...readCells(g.buildingCells)].map((c) => ({ x0: c.x0 + g.origin[0], z0: c.z0 + g.origin[1], x1: c.x1 + g.origin[0], z1: c.z1 + g.origin[1], top: c.y1 })));
-    const walls = built.flatMap((g) => {
-      const out: [number, number, number, number, number][] = [];
-      for (let i = 0; i < g.occluders.length; i += 5) out.push([g.occluders[i] + g.origin[0], g.occluders[i + 1] + g.origin[1], g.occluders[i + 2] + g.origin[0], g.occluders[i + 3] + g.origin[1], g.occluders[i + 4]]);
-      return out;
-    });
+    // Satu array datar, lima angka per tembok: dilewati seluruhnya oleh tiap sinar.
+    const walls = new Float64Array(built.reduce((n, g) => n + g.occluders.length, 0));
+    let at = 0;
+    for (const { occluders: o, origin } of built) for (let i = 0; i < o.length; i++) walls[at++] = o[i] + (i % 5 === 4 ? 0 : origin[(i % 5) % 2]);
     const graph = new RoadGraph(graphFile);
     const view = new Visibility();
     let checked = 0;
@@ -107,14 +106,17 @@ describe("petak kota", () => {
         const u = ((c + 0.5) / 32 - 1) * Math.tan((31 * Math.PI) / 180) * (16 / 9);
         const [rx, rz] = [dx + dz * u, dz - dx * u];
         const hits: { t: number; x: number; z: number; top: number }[] = [];
-        for (const [ax, az, bx, bz, top] of walls) {
-          const [ex, ez] = [bx - ax, bz - az];
+        for (let i = 0; i < walls.length; i += 5) {
+          const ax = walls[i];
+          const az = walls[i + 1];
+          const ex = walls[i + 2] - ax;
+          const ez = walls[i + 3] - az;
           const det = rx * ez - rz * ex;
           // Hanya sisi depan tembok yang digambar.
           if (det >= -1e-9) continue;
           const t = ((ax - x) * ez - (az - z) * ex) / det;
           const s = ((ax - x) * rz - (az - z) * rx) / det;
-          if (t > 0.3 && s >= 0 && s <= 1) hits.push({ t, x: x + rx * t, z: z + rz * t, top });
+          if (t > 0.3 && s >= 0 && s <= 1) hits.push({ t, x: x + rx * t, z: z + rz * t, top: walls[i + 4] });
         }
         hits.sort((a, b) => a.t - b.t);
         let sky = -Infinity;
