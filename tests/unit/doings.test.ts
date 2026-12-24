@@ -103,15 +103,20 @@ describe("kegiatan menurut tempat dan cuaca", () => {
   }, 60_000);
 
   it("pekerja datang dari data peta dan hanya pada jam kerjanya", async () => {
-    const at = { ...spawn, x: 201, z: 492 };
-    const { crowd, run } = await gather(3, 0, at);
-    crowd.staff = 4;
-    crowd.moment = { hour: 12, rain: 0 };
-    run(3);
-    const roles = crowd.list.map((c) => c.post?.role);
-    expect(roles.length).toBeGreaterThan(0);
-    for (const role of roles) expect(["parking", "guard", "ojek"]).toContain(role);
-    expect(crowd.list.length).toBeLessThanOrEqual(4);
+    // Di Siola ada juru parkir, satpam, dan pangkalan ojek yang berdekatan.
+    const at = { ...spawn, x: 95, z: 95 };
+    const working = async (hour: number, rain = 0) => {
+      const { crowd, run } = await gather(3, 0, at);
+      crowd.staff = 4;
+      crowd.moment = { hour, rain };
+      run(3);
+      expect(crowd.list.length).toBeLessThanOrEqual(4);
+      return crowd.list.map((c) => c.post?.role);
+    };
+    const noon = await working(12);
+    for (const role of ["parking", "guard", "ojek"]) expect(noon).toContain(role);
+    expect(new Set(await working(3))).toEqual(new Set(["guard"]));
+    expect(await working(12, 0.8)).not.toContain("ojek");
   }, 30_000);
 
   it("peran di tempat jualan dibaca dari letaknya terhadap gerobak", () => {
