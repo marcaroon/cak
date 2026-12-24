@@ -20,6 +20,9 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Tampilan jalan, fasad, langit | `src/game/world/materials.ts`, `sky.ts` |
 | Gambar tekstur kota di Web Worker | `src/game/world/cityTextures.ts`, `paint.worker.ts`, `facadeTextures.ts`, `surfaceTextures.ts`, `signArt.ts` |
 | Pagar, tenda, pot, spanduk, gapura, AC, balkon, talang | `src/game/world/yardProps.ts`, `facadeDetail.ts`, `tools/map/sbymap/yards.py` |
+| Ukuran jalan, kerb, rambu, tiang, dan perabot (K17) | `src/game/world/streetSizes.json`, `streetSizes.ts`, `tools/map/sbymap/sizes.py`, penjelasannya `docs/UKURAN-JALAN.md` |
+| Taman, median, halaman depan, dan pos polisi (K17) | `tools/map/sbymap/parks.py`, `furniture.ts` |
+| Asap, debu, daun gugur, dan merpati (K17) | `src/game/view/Ambience.ts`; genangan di `materials.ts` dan `Environment.ts` |
 | Kejar Waktu, checkpoint, GPS | `src/game/modes/TimeTrial.ts`, `gates.ts`, `RouteTracker.ts` |
 | Rekor dan ghost lokal | `src/game/modes/records.ts`, `ghost.ts` |
 | Halaman awal, HUD, peta, sentuh | `src/components`, gayanya di `src/app/globals.css` |
@@ -74,6 +77,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 ## Peta
 
 - Snapshot OSM 2026-12-23T03:33:21Z, versi peta `2026.12.23-4`, origin 691787 E 9197584 N (EPSG:32749).
+- Cabang K17 memakai peta sementara `2026.12.23-4-k17` dengan lebar trotoar per jalan di `streets` pada `config.json`. Saat digabung, naikkan nomornya dan bangun ulang.
 - Diimpor 4,02 km², dapat dimainkan 2,83 km² dengan 24,2 km jalan inti.
 - Akurasi absolut belum terverifikasi.
 - Perkiraan: tinggi 10.826 dari 11.107 gedung, lebar sebagian jalan, waktu lampu merah, dan semua trotoar, marka, pohon, perabot jalan, serta lampu jalan. Medan datar. Aturannya di `docs/MAP-DATA.md`.
@@ -152,6 +156,9 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Model yang baru muncul.** Benda dengan shader baru harus lewat `rehearse` di `GameWorld.tsx`. Tanpa itu permainan tersendat lebih dari 100 ms.
 - **Benda baru di kota.** Harus ikut disaring lewat `Visibility`, dan bayangannya tetap dihitung walaupun bendanya di luar layar.
 - **Fasad baru.** Tambahkan kuncinya di `facades` pada `tools/map/config.json`, bangun ulang peta, lalu buat fungsi bernama sama di `tools/models/facades.py`. `tests/unit/facades.test.ts` memeriksa letaknya terhadap denah dan jalan.
+- **Ukuran jalan.** Ubah hanya di `streetSizes.json`, lalu bangun ulang peta. Angka yang ditulis langsung di kode akan ditolak `sizes.test.ts` atau `test_sizes.py`.
+- **Taman di dalam gedung.** Halaman dalam Hotel Majapahit tercatat sebagai taman di OSM. `parks.py` melewatinya, karena isinya milik model gedung.
+- **Garis henti di simpang serong.** `Signals.crossed` hanya menghitung garis yang searah laju; tanpa itu, kendaraan dari Jalan Baliwerti dianggap melanggar lampu Jalan Praban.
 - **Versi peta.** Menaikkannya mengosongkan rekor Kejar Waktu, karena rekor dikunci pada versi itu.
 
 Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di konsol. Isinya antara lain `session`, `streamer`, `view`, `useGame`, `useSettings`, dan `autopilot()`.

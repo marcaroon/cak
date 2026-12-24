@@ -69,6 +69,8 @@ export class Signals {
       const before = (ax - h.x) * h.dx + (az - h.z) * h.dz;
       const after = (bx - h.x) * h.dx + (bz - h.z) * h.dz;
       if (before >= 0 || after < 0 || after - before > 5) continue;
+      // Garis henti jalan sebelah di simpang serong bukan garis untuk arah ini.
+      if (after - before < 0.6 * Math.hypot(bx - ax, bz - az)) continue;
       if (Math.abs((bx - h.x) * h.dz - (bz - h.z) * h.dx) < halfWidth(h.edge)) return h;
     }
     return null;

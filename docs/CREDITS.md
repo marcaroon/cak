@@ -81,6 +81,10 @@ Semuanya CC0 menurut halaman sumbernya, jadi pencantuman nama tidak wajib. Diund
 | `shots.wav` | Pintu mobil | looneybits, [Car_door_SFX](https://opengameart.org/content/cardoorsfx) |
 | `shots.wav` | Langkah kaki | GboxMikeFozzy, [Footsteps](https://opengameart.org/content/footsteps-0) |
 
+## Rujukan ukuran jalan (K17)
+
+Hanya angkanya yang dipakai; tidak ada gambar atau berkas yang disalin. Daftar lengkap dengan pasalnya ada di `docs/UKURAN-JALAN.md`: PM 34/2014, PM 13/2014, PM 49/2014, Permen PUPR 5/2023, SNI 7391:2008, Pedoman 07/P/BM/2023 (lewat skripsi), dan [detik.com, 5 Agustus 2016](https://news.detik.com/berita/d-3269096/surabaya-punya-45-kilometer-trotoar-yang-nyaman-untuk-pejalan-kaki) untuk trotoar Embong Malang.
+
 ## Rujukan keterangan gedung
 
 - Siola: [Good News From Indonesia](https://www.goodnewsfromindonesia.id/2024/08/13/kenalan-sama-gedung-siola-gedung-apa-sih) dan [Indonesia Travel](https://www.indonesia.travel/gb-en/destination/java/east-java/museum-surabaya/). Tahun berdirinya berbeda antar sumber, jadi tidak disebut di game.
