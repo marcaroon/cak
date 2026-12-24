@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { FLEET, FLEET_KINDS } from "@/game/traffic/fleet";
 
 interface Gltf {
   nodes: { name: string; mesh?: number }[];
@@ -26,7 +27,9 @@ function readGlb(path: string) {
   return { json, read };
 }
 
-const { json, read } = readGlb("public/models/vehicles/traffic.glb");
+const FILES = ["traffic", "traffic-rare"].map((name) => readGlb(`public/models/vehicles/${name}.glb`));
+/** Kendaraan beroda empat yang badannya digambar sendiri; taksi dan ambulans meminjam badan jenis lain. */
+const CARS = FLEET_KINDS.filter((k) => FLEET[k].lamps === "pair" && FLEET[k].model === k);
 /** Kelas permukaan di UV.x; sama dengan CLASS di tools/models/carkit.py. */
 const LAMPS = [
   { name: "lampu depan", part: 3, outward: -1 },
@@ -34,9 +37,14 @@ const LAMPS = [
 ];
 
 describe("lampu mobil di lalu lintas", () => {
+  it("memeriksa semua mobil, truk, dan bus", () => {
+    for (const kind of ["hatchback", "mpv", "angkot", "pickup", "bus", "citycar", "sedan", "suv", "minibus", "boxtruck", "truck"]) expect(CARS).toContain(kind);
+  });
+
   // Depan model adalah -Z. Segitiga yang menghadap ke dalam bodi tidak tergambar, jadi lampunya tampak mati.
-  it.each(["hatchback", "mpv", "angkot", "pickup", "bus"])("%s menghadap ke luar di kedua sisi", (kind) => {
+  it.each(CARS)("%s menghadap ke luar di kedua sisi", (kind) => {
     for (const name of [kind, `${kind}_far`]) {
+      const { json, read } = FILES.find((f) => f.json.nodes.some((n) => n.name === name))!;
       const node = json.nodes.find((n) => n.name === name)!;
       const { attributes, indices } = json.meshes[node.mesh!].primitives[0];
       const place = read(attributes.POSITION, 3);

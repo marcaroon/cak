@@ -6,6 +6,7 @@ import { LaneNet } from "@/game/traffic/LaneNet";
 import { bend, Path } from "@/game/traffic/Path";
 import { ALL_RED, Signals, YELLOW } from "@/game/traffic/Signals";
 import { Traffic, type TrafficFocus } from "@/game/traffic/Traffic";
+import { FLEET } from "@/game/traffic/fleet";
 import { FIXED_DT, SPECS } from "@/game/vehicle/config";
 import { graphFile, manifest } from "./realMap";
 
@@ -139,7 +140,7 @@ describe("arus kendaraan di peta asli", () => {
     run(150, () => {
       for (const m of traffic.movers) {
         travelled.set(m.id, (travelled.get(m.id) ?? 0) + m.speed * FIXED_DT);
-        const { size } = SPECS[m.kind];
+        const { size } = FLEET[m.kind];
         const f = size.l / 2;
         const [sx, cx] = [Math.sin(m.yaw) * f, Math.cos(m.yaw) * f];
         const h = traffic.signals.crossed(m.previous.x + sx, m.previous.z + cx, m.current.x + sx, m.current.z + cx, width);
@@ -153,7 +154,7 @@ describe("arus kendaraan di peta asli", () => {
         if (Math.hypot(list[i].current.x - focus.x, list[i].current.z - focus.z) < 120) close++;
         for (let j = 0; j < i; j++) {
           const d = Math.hypot(list[i].current.x - list[j].current.x, list[i].current.z - list[j].current.z);
-          if (d < (SPECS[list[i].kind].size.w + SPECS[list[j].kind].size.w) / 2 - 0.25) overlaps++;
+          if (d < (FLEET[list[i].kind].size.w + FLEET[list[j].kind].size.w) / 2 - 0.25) overlaps++;
         }
       }
     });
@@ -190,7 +191,7 @@ describe("arus kendaraan di peta asli", () => {
     });
     expect(edge.width).toBeLessThan(15);
     expect(m.speed).toBeLessThan(0.05);
-    const gap = Math.hypot(m.current.x - p.x, m.current.z - p.z) - SPECS[m.kind].size.l / 2 - SPECS.hatchback.size.l / 2;
+    const gap = Math.hypot(m.current.x - p.x, m.current.z - p.z) - FLEET[m.kind].size.l / 2 - SPECS.hatchback.size.l / 2;
     expect(gap).toBeGreaterThan(0.3);
     expect(gap).toBeLessThan(8);
     expect(honks).toBeGreaterThan(0);

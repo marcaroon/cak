@@ -1,13 +1,12 @@
-"""Skuter matik orisinal beserta pengendaranya. Tidak meniru merek yang ada.
+"""Skuter matik orisinal, dan alat pembuat roda dua lain di bikes.py. Tidak meniru merek yang ada.
 
     node tools/models/run-blender.mjs motor detail [--preview folder]
-    node tools/models/run-blender.mjs motor traffic [--preview folder]
 
-`detail` menulis motor.glb (Body, Helm, Wheel, Helmet) untuk dikendarai pemain.
-`traffic` menulis riders.glb: motor versi ringan dan dua pengendara Rocketbox
-berpose memegang stang, semuanya mesh diam berwarna per vertex.
+Menulis motor.glb (Body, Helm, Wheel, Helmet) untuk dikendarai pemain. Versi
+lalu lintas semua roda dua berikut orang-orangnya dibuat oleh bikes.py.
 """
 import math
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bmesh
 import bpy
 import numpy as np
-from carkit import M, encode, far_copy, lathe, use
+from carkit import M, lathe, picture, use
 from common import MODELS, ROOT, activate, apply_modifiers, apply_transform, box, cylinder, export_glb, join, material, mesh_object, preview_dir, render_views, reset, smooth_by_angle
 from mathutils import Matrix, Vector
 
@@ -28,7 +27,8 @@ RAKE = math.radians(24)
 GRIP = Vector((0.31, 0.27, 1.02))
 FOOT = Vector((0.125, 0.16, 0.335))
 SEAT = Vector((0, -0.26, 0.80))
-SOURCE = ROOT / "tools" / "models" / "source" / "rocketbox"
+# Avatar Rocketbox tidak ikut di repositori; MODEL_SOURCE menunjuk ke salinannya di tempat lain.
+SOURCE = Path(os.environ.get("MODEL_SOURCE") or ROOT / "tools" / "models" / "source") / "rocketbox"
 
 
 def paint_set():
@@ -94,12 +94,12 @@ def shield(name, rows, mat, thick, levels):
     return ob
 
 
-def fender(name, axle, a0, a1, radius, half, mat, n):
+def fender(name, axle, a0, a1, radius, half, mat, n, hub=WHEEL):
     verts, faces = [], []
     for i in range(n + 1):
         a = math.radians(a0 + (a1 - a0) * i / n)
         for x, r in ((-half, radius - 0.03), (-half * 0.8, radius), (half * 0.8, radius), (half, radius - 0.03)):
-            verts.append((x, axle + math.cos(a) * r, WHEEL + math.sin(a) * r))
+            verts.append((x, axle + math.cos(a) * r, hub + math.sin(a) * r))
     for i in range(n):
         for k in range(3):
             q = i * 4 + k
@@ -119,7 +119,7 @@ def rod(name, a, b, r, mat, seg=10):
 
 
 def body(full):
-    n, lv = (16, 1) if full else (10, 0)
+    n, lv = (16, 1) if full else (14, 0)
     paint, trim, gloss = M["paint"], M["trim"], M["gloss"]
     seg = 14 if full else 6
     parts = [
@@ -151,14 +151,32 @@ def body(full):
         parts.append(box("seinf", (s * 0.125, 0.468, 0.80), (0.05, 0.025, 0.028), M["amber"], 0.008, 1))
         parts.append(rod("rail", (s * 0.115, -0.60, 0.80), (s * 0.075, -0.90, 0.855), 0.011, M["rim"], 6))
     parts.append(rod("railend", (0.075, -0.90, 0.855), (-0.075, -0.90, 0.855), 0.011, M["rim"], 6))
+    parts.append(rod("stand", (-0.12, -0.02, 0.27), (-0.20, 0.10, 0.10), 0.010, trim, 8 if full else 4))
+    parts.append(rod("shock", (-0.115, -0.60, 0.33), (-0.11, -0.52, 0.62), 0.020, M["rim"], 10 if full else 6))
     if full:
-        parts.append(rod("stand", (-0.12, -0.02, 0.27), (-0.20, 0.10, 0.10), 0.010, trim, 8))
-        parts.append(rod("shock", (-0.115, -0.60, 0.33), (-0.11, -0.52, 0.62), 0.020, M["rim"], 10))
         text_plate(parts)
+    else:
+        plate_art(parts, (0, -0.9665, 0.566), -18, 1)
+        plate_art(parts, (0, 0.5495, 0.5215), 12, -1)
+        for s in (1, -1):
+            stripe_art(parts, s, (-0.16, 0.160, 0.60), (-0.66, 0.128, 0.695), 0.042)
     out = join(parts, "Body")
     apply_transform(out)
     smooth_by_angle(out, 42)
     return out
+
+
+def plate_art(parts, at, tilt, way, w=0.112, h=0.039):
+    """Bidang nomor polisi; nomornya digambar game. `way` 1 menghadap belakang, -1 menghadap depan."""
+    t = math.radians(tilt)
+    parts.append(picture("tag", at, (w * way, 0, 0), (0, -math.sin(t) * h, math.cos(t) * h), M["tag"]))
+
+
+def stripe_art(parts, s, a, b, h):
+    """Stiker di bodi samping dari titik (y, x, z) depan ke belakang."""
+    a, b = Vector((s * (a[1] + 0.006), a[0], a[2])), Vector((s * (b[1] + 0.006), b[0], b[2]))
+    half = (a - b) / 2 * s
+    parts.append(picture("stripe", (a + b) / 2, half, (0, 0, h), M["decal"], 0))
 
 
 def text_plate(parts):
@@ -180,7 +198,7 @@ def helm(full):
     """Garpu, spatbor depan, dan stang; origin di komstir supaya bisa dibelokkan."""
     paint, trim = M["paint"], M["trim"]
     seg = 12 if full else 6
-    n, lv = (16, 1) if full else (10, 0)
+    n, lv = (16, 1) if full else (14, 0)
     parts = [
         rod("neck", (0, AXLE_F - 0.17, 0.62), (0, 0.36, 0.96), 0.026, trim, seg),
         rod("bar", (-GRIP.x - 0.07, GRIP.y, GRIP.z), (GRIP.x + 0.07, GRIP.y, GRIP.z), 0.013, trim, seg),
@@ -195,9 +213,8 @@ def helm(full):
         parts.append(rod("grip", (s * (GRIP.x - 0.055), GRIP.y, GRIP.z), (s * (GRIP.x + 0.075), GRIP.y, GRIP.z), 0.018, M["tyre"], seg))
         parts.append(rod("mirrorarm", (s * 0.22, 0.29, 1.03), (s * 0.29, 0.27, 1.17), 0.006, trim, 6))
         parts.append(box("mirror", (s * 0.305, 0.265, 1.19), (0.115, 0.022, 0.07), trim, 0.02, 2 if full else 1))
-        if full:
-            parts.append(box("mirrorglass", (s * 0.305, 0.253, 1.19), (0.095, 0.003, 0.052), M["chrome"]))
-            parts.append(rod("lever", (s * 0.20, 0.31, 1.005), (s * 0.34, 0.335, 1.0), 0.006, M["rim"], 6))
+        parts.append(box("mirrorglass", (s * 0.305, 0.253, 1.19), (0.095, 0.003, 0.052), M["chrome"]))
+        parts.append(rod("lever", (s * 0.20, 0.31, 1.005), (s * 0.34, 0.335, 1.0), 0.006, M["rim"], 6 if full else 4))
     parts.append(rod("crown", (-0.072, AXLE_F - 0.17, 0.62), (0.072, AXLE_F - 0.17, 0.62), 0.02, trim, 8))
     out = join(parts, "Helm")
     apply_transform(out)
@@ -279,7 +296,8 @@ def texture(folder, kind):
     w, h = image.size
     data = np.empty(w * h * 4, dtype=np.float32)
     image.pixels.foreach_get(data)
-    return data.reshape(h, w, 4)[::16, ::16, :3]
+    # Rata-rata per petak, bukan satu titik, supaya lipatan kain tidak menjadi bercak warna.
+    return data.reshape(h, w, 4)[: h // 8 * 8, : w // 8 * 8, :3].reshape(h // 8, 8, w // 8, 8, 3).mean(axis=(1, 3))
 
 
 def swing(rig, bone, a, b, goal):
@@ -310,8 +328,13 @@ def limb(rig, upper, lower, end, target, hint):
     swing(rig, lower, at(lower), at(end), goal)
 
 
-def rider(source, name, target_tris, forward=0.0):
-    """Avatar berpose duduk di skuter, dibekukan menjadi mesh diam."""
+def rider(source, name, target_tris, pose):
+    """Avatar berpose duduk, dibekukan menjadi mesh diam.
+
+    `pose`: hip letak panggul; grip dan foot untuk tangan dan pergelangan kaki kanan (sisi kiri dicerminkan,
+    atau `foot_l` bila berbeda); knee dan elbow arah tekukan; bend bungkuk punggung dalam derajat;
+    helmet memakai helm; legs False membuang kaki yang tidak pernah terlihat.
+    """
     before = set(bpy.data.objects)
     folder = SOURCE / "avatars" / source
     bpy.ops.import_scene.fbx(filepath=str(folder / f"{source}.fbx"))
@@ -325,13 +348,13 @@ def rider(source, name, target_tris, forward=0.0):
     bpy.context.view_layer.update()
     bones = rig.pose.bones
     at = lambda b: rig.matrix_world @ bones[b].head  # noqa: E731
-    pelvis = at("Bip01 Pelvis")
-    rig.matrix_world = Matrix.Translation(SEAT + Vector((0, forward, 0.10)) - pelvis) @ rig.matrix_world
+    rig.matrix_world = Matrix.Translation(Vector(pose["hip"]) - at("Bip01 Pelvis")) @ rig.matrix_world
     bpy.context.view_layer.update()
     activate(rig)
     bpy.ops.object.mode_set(mode="POSE")
-    # Punggung sedikit membungkuk ke depan.
-    for b, deg in (("Bip01 Spine1", 7), ("Bip01 Spine2", 6), ("Bip01 Neck", -8)):
+    # Punggung membungkuk ke depan (nilai negatif bersandar), leher menahan supaya tetap memandang jalan.
+    bend = pose.get("bend", 13)
+    for b, deg in (("Bip01 Spine", bend * 0.2), ("Bip01 Spine1", bend * 0.42), ("Bip01 Spine2", bend * 0.38), ("Bip01 Neck", -bend * 0.62)):
         if b not in bones:
             continue
         pb = bones[b]
@@ -340,15 +363,18 @@ def rider(source, name, target_tris, forward=0.0):
         pb.matrix = rig.matrix_world.inverted() @ turn @ world
         bpy.context.view_layer.update()
     side = {s: (1 if at(f"Bip01 {s} Thigh").x > 0 else -1) for s in "LR"}
+    grip, knee, elbow = pose["grip"], pose.get("knee", (0.42, 1.2, 0.95)), pose.get("elbow", (0.75, -0.45, 0.55))
     for s in "LR":
         k = side[s]
-        limb(rig, f"Bip01 {s} Thigh", f"Bip01 {s} Calf", f"Bip01 {s} Foot", Vector((FOOT.x * k, FOOT.y - 0.06, FOOT.z + 0.085)), Vector((0.42 * k, 1.2, 0.95)))
-        limb(rig, f"Bip01 {s} UpperArm", f"Bip01 {s} Forearm", f"Bip01 {s} Hand", Vector((GRIP.x * k, GRIP.y - 0.085, GRIP.z + 0.035)), Vector((0.75 * k, -0.45, 0.55)))
+        foot = pose["foot"] if k > 0 else pose.get("foot_l", pose["foot"])
+        limb(rig, f"Bip01 {s} Thigh", f"Bip01 {s} Calf", f"Bip01 {s} Foot", Vector((foot[0] * k, foot[1], foot[2])), Vector((knee[0] * k, knee[1], knee[2])))
+        limb(rig, f"Bip01 {s} UpperArm", f"Bip01 {s} Forearm", f"Bip01 {s} Hand", Vector((grip[0] * k, grip[1], grip[2])), Vector((elbow[0] * k, elbow[1], elbow[2])))
     # Telapak kaki dan tangan disejajarkan.
     for s in "LR":
-        flat_hand(rig, s, side[s])
+        flat_hand(rig, s, side[s], pose.get("fist", True))
     bpy.context.view_layer.update()
     head = rig.matrix_world @ bones["Bip01 Head"].head
+    knees = at("Bip01 L Calf").z
     bpy.ops.object.mode_set(mode="OBJECT")
     group = {g.index: g.name for g in mesh.vertex_groups}
     kinds = [next(c for c in ("body", "head", "opacity") if m.name.lower().split(".")[0].endswith(c)) for m in mesh.data.materials]
@@ -371,8 +397,8 @@ def rider(source, name, target_tris, forward=0.0):
         c = sheet[min(sheet.shape[0] - 1, int(w * sheet.shape[0])), min(sheet.shape[1] - 1, int(u * sheet.shape[1]))]
         colors.append(tuple(float(x) ** 2.2 for x in c))
         cloth.append(kind == "body" and all(jacket[i] for i in p.vertices))
-        # Rambut dan ubun-ubun tertutup helm.
-        drop.append(kind == "opacity" or (kind == "head" and p.center.z > head.z + 0.14))
+        # Rambut dan ubun-ubun tertutup helm; betis sopir tertutup bodi mobil.
+        drop.append(kind == "opacity" or (pose.get("helmet", True) and kind == "head" and p.center.z > head.z + 0.14) or (not pose.get("legs", True) and p.center.z < knees - 0.12))
     ob = bpy.data.objects.new(name, baked)
     bpy.context.scene.collection.objects.link(ob)
     for o in fresh:
@@ -381,12 +407,12 @@ def rider(source, name, target_tris, forward=0.0):
     # Material per kelompok warna supaya `encode` bisa menuliskannya ke vertex.
     palette, index = [], {}
     for p, c, j in zip(baked.polygons, colors, cloth):
-        key = "jacket" if j else tuple(round(x * 7) for x in c)
+        key = "jacket" if j else tuple(round(x ** (1 / 2.2) * 18) for x in c)
         if key not in index:
             index[key] = len(palette)
             m = material("jacket" if j else "skin", "#ffffff", 0.8)
             if not j:
-                next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*[min(1, (k + 0.2) / 7) for k in key], 1)
+                next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*[(k / 18) ** 2.2 for k in key], 1)
             palette.append(m)
             baked.materials.append(m)
         p.material_index = index[key]
@@ -404,22 +430,24 @@ def rider(source, name, target_tris, forward=0.0):
     apply_modifiers(ob)
     for p in ob.data.polygons:
         p.use_smooth = True
-    lid = helmet((0, 0, 0), 1.0, False)
-    lid.location = head + Vector((0, 0.018, 0.085))
-    apply_transform(lid)
-    out = join([ob, lid], name)
+    out = ob
+    if pose.get("helmet", True):
+        lid = helmet((0, 0, 0), 1.0, False)
+        lid.location = head + Vector((0, 0.018, 0.085))
+        apply_transform(lid)
+        out = join([ob, lid], name)
     print(f"{name}: kepala {[round(v, 2) for v in head]}, {sum(len(p.vertices) - 2 for p in out.data.polygons)} segitiga", flush=True)
     return out
 
 
-def flat_hand(rig, s, k):
+def flat_hand(rig, s, k, fist=True):
     """Telapak kaki rata di pijakan dan jari menggenggam ke depan bawah."""
     at = lambda n: (rig.matrix_world @ rig.pose.bones[n].head).copy()  # noqa: E731
     for bone, tip, way in ((f"Bip01 {s} Foot", f"Bip01 {s} Toe0", Vector((0.02 * k, 0.12, -0.055))), (f"Bip01 {s} Hand", f"Bip01 {s} Finger2", Vector((0.0, 0.09, -0.02)))):
         if tip in rig.pose.bones:
             swing(rig, bone, at(bone), at(tip), at(bone) + way)
     # Ruas jari ditekuk agar melingkari grip.
-    for i in range(1, 5):
+    for i in range(1, 5) if fist else ():
         for part, deg in (("", 45), ("1", 70)):
             name = f"Bip01 {s} Finger{i}{part}"
             if name in rig.pose.bones:
@@ -451,36 +479,8 @@ def detail():
         bpy.context.scene.collection.objects.link(back)
         made[3].location = (0, -0.3, 1.45)
         ground()
-        render_views(folder, "motor", (0, 0, 0.62), VIEWS, size=(760, 520), lens=48)
+        render_views(folder, "motor", (0, 0, 0.62), VIEWS, size=(760, 520), lens=48, samples=10)
 
 
-def traffic():
-    reset()
-    paint_set()
-    M["helmet"] = material("helmet", "#e9e7e0", 0.25)
-    folder = preview_dir()
-    lite = join([body(False), helm(False)], "motor")
-    apply_transform(lite)
-    made = [lite, wheel(1.0, 12, 5), rider("Male_Adult_08", "rider_m", 1500), rider("Female_Adult_03", "rider_f", 1500, 0.09)]
-    made[1].name = "motorwheel"
-    if folder:
-        ground()
-        for o in made:
-            o.hide_render = o.name == "motorwheel"
-        made[3].location.x = 1.3
-        copy = lite.copy()
-        copy.location.x = 1.3
-        bpy.context.scene.collection.objects.link(copy)
-        render_views(folder, "rider", (0.6, 0, 0.8), {k: (x + 0.6, y * 1.25, z + 0.3) for k, (x, y, z) in VIEWS.items()}, size=(760, 520), lens=48)
-        bpy.data.objects.remove(copy)
-        made[3].location.x = 0
-    names = ["motor", "motorwheel", "rider_m", "rider_f"]
-    done = [encode(o, n) for o, n in zip(made, names)]
-    done += [far_copy(done[0], 420), far_copy(done[2], 460), far_copy(done[3], 460)]
-    export_glb(MODELS / "vehicles" / "riders.glb", done)
-    for o in done:
-        print(f"  {o.name}: {sum(len(p.vertices) - 2 for p in o.data.polygons)} segitiga")
-
-
-args = sys.argv[sys.argv.index("--") + 1 :]
-detail() if args[0] == "detail" else traffic()
+if __name__ == "__main__":
+    detail()

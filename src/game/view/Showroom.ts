@@ -6,7 +6,8 @@ import type { GameSession } from "../core/GameSession";
 import type { PersonModel } from "../people/models";
 import { PersonRig } from "../people/PersonRig";
 import { headingOf } from "../vehicle/ChaseCamera";
-import { SPECS, type VehicleKind, type VehicleSpec } from "../vehicle/config";
+import { FLEET } from "../traffic/fleet";
+import type { VehicleKind, VehicleSpec } from "../vehicle/config";
 import type { CityLight } from "../world/CityLight";
 
 const FOV = 38;
@@ -178,7 +179,7 @@ export class Showroom {
     const near = (o: Obstacle) => Math.hypot(o.x - viewer.x, o.z - viewer.z) < CAR_RANGE + 12;
     return [
       ...garage.rides.map(({ sim }) => ({ x: sim.current.x, z: sim.current.z, yaw: headingOf(sim.current), size: sim.spec.size })),
-      ...[...(traffic?.movers ?? []), ...(traffic?.parked ?? [])].map((a) => ({ x: a.current.x, z: a.current.z, yaw: a.yaw, size: SPECS[a.kind].size })),
+      ...[...(traffic?.movers ?? []), ...(traffic?.parked ?? [])].map((a) => ({ x: a.current.x, z: a.current.z, yaw: a.yaw, size: FLEET[a.kind].size })),
     ].filter(near);
   }
 

@@ -4,10 +4,11 @@ import { reach } from "../people/limbIk";
 import { riderLook } from "../people/models";
 import type { PersonRig } from "../people/PersonRig";
 import type { Citizen } from "../people/Pedestrians";
+import { FLEET } from "../traffic/fleet";
 import type { Actor, Traffic } from "../traffic/Traffic";
-import { SPECS } from "../vehicle/config";
 import type { Pose } from "../vehicle/VehicleSim";
 import type { CrowdView } from "./CrowdView";
+import { ownGeometry } from "./FleetView";
 import { helmetOf } from "./paints";
 
 /** Pengendara terdekat memakai tubuh warga yang rinci; sisanya cukup model ringan dari FleetView. */
@@ -34,6 +35,7 @@ export class RiderView {
   private readonly base = new THREE.Matrix4();
   private readonly seat = new THREE.Matrix4();
   private readonly turn = new THREE.Quaternion();
+  private readonly bow = new THREE.Quaternion();
   private readonly at = new THREE.Vector3();
   private readonly one = new THREE.Vector3(1, 1, 1);
   private readonly goal = new THREE.Vector3();
@@ -51,7 +53,7 @@ export class RiderView {
     helmet?.updateMatrixWorld(true);
     helmet?.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      const geometry = (o.geometry as THREE.BufferGeometry).clone();
+      const geometry = ownGeometry(o.geometry as THREE.BufferGeometry);
       const material = (o.material as THREE.Material).clone();
       this.prepare(material);
       this.shell.push(geometry);
@@ -143,6 +145,7 @@ export class RiderView {
       s = { rig, look, helmet: this.shape(), used: true };
     }
     this.paint(s.helmet, a.seed);
+    s.helmet.visible = FLEET[a.kind].posture?.helmet ?? false;
     this.group.add(s.rig.root, s.helmet);
     this.seats.set(a.id, s);
     return s;
@@ -163,20 +166,27 @@ export class RiderView {
     const { pose, base, goal, pole } = this;
     interpolate(a.previous, a.current, alpha, pose);
     base.compose(this.at.set(pose.x, pose.y, pose.z), this.turn.set(pose.qx, pose.qy, pose.qz, pose.qw), this.one);
-    const { seat, helm } = SPECS.motor;
+    const { hip, grip, foot: rest, lean, crank } = FLEET[a.kind].posture!;
+    const pedal = crank ? a.spin * crank.ratio : 0;
     rig.shadow = this.shadows;
     rig.update(0.016, 0);
-    this.seat.makeTranslation(seat.x, seat.y - CHAIR_HIP, seat.z).premultiply(base);
+    this.seat.makeTranslation(hip[0], hip[1] - CHAIR_HIP, hip[2]).premultiply(base);
     this.seat.decompose(rig.root.position, rig.root.quaternion, this.at);
+    if (lean) this.stoop(rig, lean);
     rig.root.updateMatrixWorld(true);
     const at = (x: number, y: number, z: number) => goal.set(x, y, z).applyMatrix4(base);
     const toward = (x: number, y: number, z: number) => pole.set(x, y, z).transformDirection(base);
     for (const [side, s] of [["L", 1], ["R", -1]] as const) {
       // Saat berhenti di lampu merah satu kaki turun menahan motor.
-      const down = s === 1 && a.speed < 0.4;
-      const foot = down ? at(0.34, 0.09, 0.02) : at(s * 0.125, 0.42, 0.1);
+      const down = s === 1 && a.speed < 0.4 && !FLEET[a.kind].wheel.trackFront;
+      // Kaki kanan mengikuti pedal kanan, kaki kiri setengah putaran di belakangnya.
+      const foot = down
+        ? at(0.34, 0.09, 0.02)
+        : crank
+          ? at(s * rest[0], crank.y + 0.085 + s * crank.arm * Math.sin(pedal), crank.z - 0.045 - s * crank.arm * Math.cos(pedal))
+          : at(s * rest[0], rest[1], rest[2]);
       reach(rig.bone(`${side}Thigh`), rig.bone(`${side}Calf`), rig.bone(`${side}Foot`), foot, toward(s * (down ? 0.6 : 0.35), 0.5, 1), 1);
-      reach(rig.bone(`${side}UpperArm`), rig.bone(`${side}Forearm`), rig.bone(`${side}Hand`), at(s * helm.radius, helm.y + 0.035, helm.z - 0.085), toward(s * 0.7, -1, -0.1), 1);
+      reach(rig.bone(`${side}UpperArm`), rig.bone(`${side}Forearm`), rig.bone(`${side}Hand`), at(s * grip[0], grip[1], grip[2]), toward(s * 0.7, -1, -0.1), 1);
     }
     const head = rig.bone("Head");
     head.updateWorldMatrix(true, false);
@@ -185,6 +195,18 @@ export class RiderView {
     helmet.position.setFromMatrixPosition(head.matrixWorld);
     helmet.position.add(goal.set(0, 0.085, -0.02).applyQuaternion(helmet.quaternion));
     if (!this.grip.has(look)) this.grip.set(look, new THREE.Quaternion().setFromRotationMatrix(this.seat.extractRotation(head.matrixWorld)).invert().multiply(helmet.quaternion));
+  }
+
+  /** Bungkukkan badan dari pinggang; kepala diangkat kembali supaya tetap memandang jalan. */
+  private stoop(rig: PersonRig, lean: number): void {
+    const across = this.pole.set(1, 0, 0).applyQuaternion(rig.root.quaternion);
+    for (const [name, share] of [["Spine", 0.3], ["Spine1", 0.4], ["Spine2", 0.3], ["Head", -0.72]] as const) {
+      const bone = rig.bone(name) as THREE.Object3D | undefined;
+      if (!bone?.parent) continue;
+      bone.parent.updateWorldMatrix(true, false);
+      const frame = this.turn.setFromRotationMatrix(this.seat.extractRotation(bone.parent.matrixWorld)).invert();
+      bone.quaternion.premultiply(this.bow.setFromAxisAngle(this.at.copy(across).applyQuaternion(frame), lean * share));
+    }
   }
 
   dispose(): void {

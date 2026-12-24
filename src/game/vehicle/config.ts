@@ -8,7 +8,8 @@ export const VEHICLE_CONFIG_ID = "hatch-3";
 
 export const FIXED_DT = 1 / 60;
 
-export type VehicleKind = "hatchback" | "mpv" | "angkot" | "pickup" | "bus" | "motor";
+/** Kendaraan yang bisa dikendarai pemain. Jenis yang hanya lewat ada di traffic/fleet.ts. */
+export type VehicleKind = "hatchback" | "citycar" | "sedan" | "suv" | "mpv" | "angkot" | "pickup" | "boxtruck" | "bus" | "motor" | "bebek";
 
 interface Box {
   x: number;
@@ -64,6 +65,8 @@ export interface VehicleSpec {
   door: boolean;
   /** Pusat setir atau stang, tinggi dari permukaan jalan. */
   helm: { x: number; y: number; z: number; radius: number; lean: number };
+  /** Pijakan kaki motor: jarak ke samping, tinggi, dan letak ke depan. */
+  peg?: { x: number; y: number; z: number };
   /** Pengali jarak dan tinggi kamera. */
   camera: { distance: number; height: number };
 }
@@ -190,9 +193,9 @@ export const VEHICLE: VehicleSpec = {
 
 type Change = { [K in keyof VehicleSpec]?: VehicleSpec[K] extends object ? Partial<VehicleSpec[K]> : VehicleSpec[K] };
 
-/** Turunan dari mobil utama; hanya angka yang berbeda yang ditulis. */
-function variant(change: Change): VehicleSpec {
-  const out = { ...VEHICLE } as Record<string, unknown>;
+/** Turunan dari mobil utama atau `from`; hanya angka yang berbeda yang ditulis. */
+function variant(change: Change, from: VehicleSpec = VEHICLE): VehicleSpec {
+  const out = { ...from } as Record<string, unknown>;
   for (const [key, value] of Object.entries(change)) {
     const base = out[key];
     out[key] = value && typeof value === "object" && !Array.isArray(value) ? { ...(base as object), ...value } : value;
@@ -202,9 +205,115 @@ function variant(change: Change): VehicleSpec {
 
 const DIESEL = [[0, 0.7], [700, 0.8], [1200, 0.98], [1600, 1], [2000, 0.94], [2400, 0.75], [2700, 0]] as const;
 const CVT = [[0, 0.75], [2500, 0.9], [5000, 1], [7500, 0.92], [8800, 0.6], [9300, 0]] as const;
+/** Mesin bebek bergigi: bertenaga di putaran bawah lalu cepat habis. */
+const CUB = [[0, 0.8], [2000, 1], [4500, 1], [6500, 0.86], [8000, 0.6], [8600, 0]] as const;
+
+const MOTOR = variant({
+  kind: "motor",
+  label: "motor",
+  size: { w: 0.72, h: 1.2, l: 1.9, z: 0 },
+  /** Sudah termasuk pengendara. */
+  mass: 185,
+  centerOfMass: { y: -0.05, z: 0 },
+  inertia: { x: 40, y: 50, z: 20 },
+  chassis: { body: { x: 0.26, y: 0.3, z: 0.86, offsetY: 0.02, offsetZ: 0 }, cabin: { x: 0.2, y: 0.3, z: 0.3, offsetY: 0.55, offsetZ: -0.2 } },
+  wheel: { radius: 0.285, width: 0.09, trackFront: 0, trackRear: 0, frontZ: 0.64, rearZ: -0.62 },
+  suspension: { stiffness: 46, compression: 4.6, relaxation: 5.4, maxForce: 6000, rollInfluence: 0 },
+  tire: { gripFront: 1.06, gripRear: 1.12, handbrakeGrip: 0.62, cornering: 1.55 },
+  // Jarak rodanya pendek: sudut kecil saja sudah melewati batas ban di 50 km/jam ke atas.
+  steering: { maxAngle: 0.62, lateralTarget: 14, minAngle: 0.006, turnRate: 3.6, tapRate: 0.2, returnRate: 6, counterSteer: 0.25, easeOff: 0.75, scrub: 0.4 },
+  engine: { idleRpm: 1600, redlineRpm: 9000, peakTorque: 10.6, torqueCurve: CVT, gears: [2.5, 1.9, 1.45, 1.12, 0.86], reverseGear: 1.2, finalDrive: 10.6, shiftTime: 0.05, coastBrake: 95, maxReverseSpeed: 1.6 },
+  brakes: { maxDeceleration: 0.92, frontBias: 0.6 },
+  aero: { drag: 0.34, downforce: 0 },
+  drive: "rear",
+  bike: true,
+  seat: { x: 0, y: 0.9, z: -0.24 },
+  stand: { x: 0.82, z: -0.2 },
+  standOther: { x: -0.82, z: -0.2 },
+  door: false,
+  helm: { x: 0, y: 1.02, z: 0.27, radius: 0.31, lean: 0 },
+  peg: { x: 0.125, y: 0.42, z: 0.1 },
+  camera: { distance: 0.82, height: 0.92 },
+});
+
+/** Bebek berbagi rangka fisika dengan motor matik; roda besar, gigi, dan stangnya yang membedakan. */
+const BEBEK = variant({
+  kind: "bebek",
+  label: "motor bebek",
+  size: { w: 0.74, h: 1.18, l: 1.92 },
+  mass: 168,
+  inertia: { x: 38, y: 45, z: 18 },
+  wheel: { radius: 0.3, width: 0.075, frontZ: 0.62, rearZ: -0.6 },
+  tire: { gripFront: 1.03, gripRear: 1.1 },
+  steering: { turnRate: 4, returnRate: 6.4, easeOff: 0.7 },
+  engine: { idleRpm: 1400, redlineRpm: 8400, peakTorque: 9.6, torqueCurve: CUB, gears: [2.9, 1.95, 1.4, 1.1], finalDrive: 10.2, shiftTime: 0.14, coastBrake: 125 },
+  brakes: { maxDeceleration: 0.84 },
+  seat: { y: 0.885 },
+  helm: { y: 1, z: 0.25, radius: 0.32 },
+  peg: { x: 0.215, y: 0.375, z: -0.03 },
+}, MOTOR);
 
 export const SPECS: Record<VehicleKind, VehicleSpec> = {
   hatchback: VEHICLE,
+  // Kecil dan ringan: paling lincah di gang, tetapi cepat habis napas di jalan besar.
+  citycar: variant({
+    kind: "citycar",
+    label: "mobil kota",
+    size: { w: 1.66, h: 1.56, l: 3.53, z: 0 },
+    mass: 860,
+    centerOfMass: { y: -0.22, z: 0.12 },
+    inertia: { x: 980, y: 1040, z: 400 },
+    chassis: { body: { x: 0.76, y: 0.3, z: 1.72, offsetY: -0.02, offsetZ: 0 }, cabin: { x: 0.6, y: 0.31, z: 1.1, offsetY: 0.58, offsetZ: -0.2 } },
+    wheel: { radius: 0.285, width: 0.175, trackFront: 0.7, trackRear: 0.7, frontZ: 1.12, rearZ: -1.14 },
+    tire: { gripFront: 1.02, gripRear: 1.12, cornering: 1.62 },
+    steering: { maxAngle: 0.64, lateralTarget: 20, turnRate: 5, returnRate: 5.6 },
+    engine: { peakTorque: 122, finalDrive: 4.7, gears: [3.6, 1.95, 1.3, 0.96, 0.78], coastBrake: 480 },
+    aero: { drag: 0.44 },
+    seat: { x: -0.34 },
+    stand: { x: -1.28, z: -0.36 },
+    standOther: { x: 1.28, z: -0.1 },
+    helm: { x: -0.34 },
+    camera: { distance: 0.96, height: 1.02 },
+  }),
+  // Panjang, rendah, dan tenang: paling stabil di laju tinggi.
+  sedan: variant({
+    kind: "sedan",
+    label: "sedan",
+    size: { w: 1.75, h: 1.47, l: 4.38, z: -0.045 },
+    mass: 1190,
+    centerOfMass: { y: -0.27, z: 0.08 },
+    inertia: { x: 1950, y: 2060, z: 560 },
+    chassis: { body: { x: 0.8, y: 0.29, z: 2.15, offsetY: -0.03, offsetZ: -0.045 }, cabin: { x: 0.6, y: 0.27, z: 1.1, offsetY: 0.52, offsetZ: -0.25 } },
+    wheel: { radius: 0.31, frontZ: 1.41, rearZ: -1.32 },
+    tire: { gripFront: 1.08, gripRear: 1.17, cornering: 1.68 },
+    steering: { lateralTarget: 21.5, turnRate: 4.4 },
+    engine: { peakTorque: 226, finalDrive: 4, gears: [3.5, 2, 1.36, 1, 0.76] },
+    aero: { drag: 0.37, downforce: 0.45 },
+    stand: { x: -1.32, z: -0.36 },
+    camera: { distance: 1.05, height: 0.98 },
+  }),
+  // Tinggi dan berat: tarikannya kuat, bodinya lebih mengayun.
+  suv: variant({
+    kind: "suv",
+    label: "SUV",
+    size: { w: 1.78, h: 1.76, l: 4.3, z: -0.02 },
+    mass: 1520,
+    centerOfMass: { y: -0.2, z: 0.08 },
+    inertia: { x: 2480, y: 2640, z: 790 },
+    chassis: { body: { x: 0.82, y: 0.33, z: 2.1, offsetY: 0.02, offsetZ: -0.02 }, cabin: { x: 0.64, y: 0.33, z: 1.3, offsetY: 0.68, offsetZ: -0.35 } },
+    wheel: { radius: 0.35, width: 0.225, trackFront: 0.745, trackRear: 0.745, frontZ: 1.38, rearZ: -1.38 },
+    suspension: { stiffness: 30, compression: 3.2, relaxation: 4, maxForce: 18_000, rollInfluence: 0.4 },
+    tire: { gripFront: 1.03, gripRear: 1.12 },
+    steering: { lateralTarget: 18.5, turnRate: 4.2 },
+    engine: { peakTorque: 300, finalDrive: 4.4 },
+    aero: { drag: 0.56 },
+    drive: "rear",
+    seat: { x: -0.37, y: 0.65, z: -0.08 },
+    stand: { x: -1.36, z: -0.4 },
+    standOther: { x: 1.36, z: -0.1 },
+    helm: { x: -0.37, y: 1.04 },
+    camera: { distance: 1.08, height: 1.12 },
+  }),
   mpv: variant({
     kind: "mpv",
     label: "MPV",
@@ -259,6 +368,29 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     helm: { x: -0.36, y: 1.02, z: 1.3, radius: 0.184, lean: 1 },
     camera: { distance: 1.1, height: 1.15 },
   }),
+  // Mesin diesel yang bertenaga dari bawah, boks tinggi, dan rem yang butuh jarak.
+  boxtruck: variant({
+    kind: "boxtruck",
+    label: "truk boks",
+    size: { w: 1.96, h: 2.95, l: 5.98, z: -0.07 },
+    mass: 3400,
+    centerOfMass: { y: -0.12, z: 0.15 },
+    inertia: { x: 11_800, y: 12_300, z: 2900 },
+    chassis: { body: { x: 0.92, y: 0.34, z: 2.92, offsetY: 0.08, offsetZ: -0.07 }, cabin: { x: 0.92, y: 0.85, z: 2.55, offsetY: 1.3, offsetZ: -0.3 } },
+    wheel: { radius: 0.38, width: 0.24, trackFront: 0.79, trackRear: 0.79, frontZ: 2.05, rearZ: -1.35 },
+    suspension: { restLength: 0.34, maxForce: 46_000, rollInfluence: 0.2 },
+    tire: { gripFront: 0.95, gripRear: 1.04 },
+    steering: { maxAngle: 0.72, lateralTarget: 14.5, turnRate: 3.4, returnRate: 4, scrub: 3.2 },
+    engine: { idleRpm: 650, redlineRpm: 2500, peakTorque: 470, torqueCurve: DIESEL, gears: [4.7, 2.7, 1.7, 1.16, 0.84], reverseGear: 4.4, finalDrive: 4.4, shiftTime: 0.26, coastBrake: 1900, maxReverseSpeed: 5.5 },
+    brakes: { maxDeceleration: 0.86 },
+    aero: { drag: 1.75, downforce: 0 },
+    drive: "rear",
+    seat: { x: -0.42, y: 1.13, z: 1.66 },
+    stand: { x: -1.46, z: 1.72 },
+    standOther: { x: 1.46, z: 1.72 },
+    helm: { x: -0.42, y: 1.5, z: 2.3, radius: 0.2, lean: 1.15 },
+    camera: { distance: 1.42, height: 1.5 },
+  }),
   bus: variant({
     kind: "bus",
     label: "bus kota",
@@ -281,32 +413,8 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     helm: { x: -0.62, y: 1.42, z: 4.02, radius: 0.224, lean: 1.5 },
     camera: { distance: 2.05, height: 2.1 },
   }),
-  motor: variant({
-    kind: "motor",
-    label: "motor",
-    size: { w: 0.72, h: 1.2, l: 1.9, z: 0 },
-    /** Sudah termasuk pengendara. */
-    mass: 185,
-    centerOfMass: { y: -0.05, z: 0 },
-    inertia: { x: 40, y: 50, z: 20 },
-    chassis: { body: { x: 0.26, y: 0.3, z: 0.86, offsetY: 0.02, offsetZ: 0 }, cabin: { x: 0.2, y: 0.3, z: 0.3, offsetY: 0.55, offsetZ: -0.2 } },
-    wheel: { radius: 0.285, width: 0.09, trackFront: 0, trackRear: 0, frontZ: 0.64, rearZ: -0.62 },
-    suspension: { stiffness: 46, compression: 4.6, relaxation: 5.4, maxForce: 6000, rollInfluence: 0 },
-    tire: { gripFront: 1.06, gripRear: 1.12, handbrakeGrip: 0.62, cornering: 1.55 },
-    // Jarak rodanya pendek: sudut kecil saja sudah melewati batas ban di 50 km/jam ke atas.
-    steering: { maxAngle: 0.62, lateralTarget: 14, minAngle: 0.006, turnRate: 3.6, tapRate: 0.2, returnRate: 6, counterSteer: 0.25, easeOff: 0.75, scrub: 0.4 },
-    engine: { idleRpm: 1600, redlineRpm: 9000, peakTorque: 10.6, torqueCurve: CVT, gears: [2.5, 1.9, 1.45, 1.12, 0.86], reverseGear: 1.2, finalDrive: 10.6, shiftTime: 0.05, coastBrake: 95, maxReverseSpeed: 1.6 },
-    brakes: { maxDeceleration: 0.92, frontBias: 0.6 },
-    aero: { drag: 0.34, downforce: 0 },
-    drive: "rear",
-    bike: true,
-    seat: { x: 0, y: 0.9, z: -0.24 },
-    stand: { x: 0.82, z: -0.2 },
-    standOther: { x: -0.82, z: -0.2 },
-    door: false,
-    helm: { x: 0, y: 1.02, z: 0.27, radius: 0.31, lean: 0 },
-    camera: { distance: 0.82, height: 0.92 },
-  }),
+  motor: MOTOR,
+  bebek: BEBEK,
 };
 
 /** Tinggi pusat sasis di atas permukaan datar saat diam. */

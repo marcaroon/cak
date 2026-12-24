@@ -2,10 +2,10 @@ import type RAPIER from "@dimforge/rapier3d-compat";
 import { FEET_RAY_GROUPS } from "../core/collisionGroups";
 import type { GraphFile } from "../geo/mapTypes";
 import type { RoadGraph } from "../geo/roadGraph";
-import { SPECS, type VehicleKind } from "../vehicle/config";
 import type { Dent } from "../vehicle/Damage";
 import type { Pose } from "../vehicle/VehicleSim";
 import { ActorBodies } from "./ActorBodies";
+import { FLEET, parkedKind, pickKind, type FleetKind } from "./fleet";
 import { LaneNet, type Connector, type Lane, type Link } from "./LaneNet";
 import type { Path, PathPoint } from "./Path";
 import { Signals } from "./Signals";
@@ -15,7 +15,7 @@ export type ActorState = "drive" | "loose" | "rising" | "parked";
 /** Kendaraan yang tidak sedang dikendarai pemain. Titik asal pose berada di permukaan jalan. */
 export interface Actor {
   id: number;
-  kind: VehicleKind;
+  kind: FleetKind;
   state: ActorState;
   readonly previous: Pose;
   readonly current: Pose;
@@ -118,7 +118,7 @@ export interface TrafficFocus {
 export interface Honk {
   x: number;
   z: number;
-  kind: VehicleKind;
+  kind: FleetKind;
 }
 
 export interface TrafficOptions {
@@ -134,18 +134,6 @@ export interface TrafficOptions {
 }
 
 const RANGE = { near: 44, open: 140, far: 185, forget: 215 };
-const MIX: [VehicleKind, number][] = [["motor", 0.57], ["mpv", 0.15], ["hatchback", 0.13], ["angkot", 0.07], ["pickup", 0.05], ["bus", 0.03]];
-/** Percepatan, rem nyaman, jarak waktu, dan jarak saat berhenti. */
-const DRIVER: Record<VehicleKind, { accel: number; brake: number; headway: number; gap: number }> = {
-  motor: { accel: 2.6, brake: 2.6, headway: 0.75, gap: 1.0 },
-  hatchback: { accel: 1.9, brake: 2.3, headway: 1.1, gap: 1.7 },
-  mpv: { accel: 1.8, brake: 2.2, headway: 1.15, gap: 1.8 },
-  angkot: { accel: 1.5, brake: 2.2, headway: 1.0, gap: 1.6 },
-  pickup: { accel: 1.4, brake: 2.1, headway: 1.2, gap: 1.8 },
-  bus: { accel: 1.0, brake: 1.8, headway: 1.4, gap: 2.4 },
-};
-/** Kendaraan besar dan angkot hanya lewat jalan utama. */
-const MIN_RANK: Partial<Record<VehicleKind, number>> = { bus: 3, angkot: 2, pickup: 1 };
 const PLAN = 75;
 const SAMPLE = 1.4;
 const THINK = 0.1;
@@ -155,6 +143,8 @@ const FOOT_OWNER = -100;
 const CROWD_OWNER = -50;
 /** Lama menunggu pengemudi yang turun sebelum jalan tanpanya. */
 const VACANCY = 60;
+/** Lebih pelan dari ini dianggap sepeda atau becak yang boleh didahului lewat kanan. */
+const CRAWL = 4.6;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -188,13 +178,15 @@ export class Traffic {
   target = 24;
   /** Jarak dan jumlah kendaraan parkir yang ditampilkan. */
   parking = { range: 80, count: 60 };
+  /** Jenis yang modelnya belum diunduh tidak dimunculkan. */
+  has: (kind: FleetKind) => boolean = () => true;
 
   private readonly bodies: ActorBodies;
   private readonly random: () => number;
   private readonly claims = new Map<number, Map<number, Connector>>();
   private readonly circles: Circle[] = [];
   private readonly near: Circle[] = [];
-  private readonly rest: { kind: VehicleKind; x: number; z: number; yaw: number }[];
+  private readonly rest: { kind: FleetKind; x: number; z: number; yaw: number }[];
   private readonly shown = new Map<number, Actor>();
   /** Kendaraan parkir yang sudah dipinjam pemain. */
   private readonly taken = new Set<number>();
@@ -211,7 +203,7 @@ export class Traffic {
     this.signals = options.signals ?? new Signals(options.file.signals);
     this.bodies = new ActorBodies(options.rapier, options.world);
     this.random = options.random ?? Math.random;
-    this.rest = options.file.parked.map(([kind, x, z, angle]) => ({ kind, x: x / 100, z: z / 100, yaw: Math.PI / 2 - angle }));
+    this.rest = options.file.parked.map(([kind, x, z, angle], i) => ({ kind: parkedKind(kind, parkedSeed(i)), x: x / 100, z: z / 100, yaw: Math.PI / 2 - angle }));
   }
 
   dispose(): void {
@@ -352,28 +344,25 @@ export class Traffic {
       else hi = mid;
     }
     const link = this.around[lo];
-    const lane = link.lanes[Math.floor(this.random() * link.lanes.length)];
-    let kind: VehicleKind = "motor";
-    let roll = this.random();
-    for (const [k, share] of MIX) {
-      kind = k;
-      if ((roll -= share) <= 0) break;
-    }
-    if (link.rank < (MIN_RANK[kind] ?? 0) || (kind === "bus" && this.movers.filter((m) => m.kind === "bus").length >= 2)) kind = "motor";
-    const { size } = SPECS[kind];
+    let kind = pickKind(this.random(), link.rank, this.has);
+    if (kind === "bus" && this.movers.filter((m) => m.kind === "bus").length >= 2) kind = "motor";
+    const spec = FLEET[kind];
+    // Sepeda dan becak selalu di lajur paling kiri.
+    const lane = link.lanes[spec.slow ? 0 : Math.floor(this.random() * link.lanes.length)];
+    const { size, posture } = spec;
     if (lane.path.length < size.l + 2) return false;
     const s = size.l / 2 + this.random() * (lane.path.length - size.l);
     const p = lane.path.at(s, this.p);
     const d = Math.hypot(p.x - focus.x, p.z - focus.z);
     if (d > RANGE.far || !this.options.ready(p.x, p.z)) return false;
     if (d < (anywhere || (this.visible(p.x, p.z, focus) ? RANGE.open : RANGE.near))) return false;
-    for (const o of this.movers) if (Math.hypot(o.current.x - p.x, o.current.z - p.z) < (size.l + SPECS[o.kind].size.l) / 2 + 5) return false;
+    for (const o of this.movers) if (Math.hypot(o.current.x - p.x, o.current.z - p.z) < (size.l + FLEET[o.kind].size.l) / 2 + 5) return false;
     for (const c of focus.cars) if (Math.hypot(c.x - p.x, c.z - p.z) < 12) return false;
     const seed = this.random();
     const m: Mover = {
-      id: this.nextId++, kind, state: "drive", previous: newPose(), current: newPose(), yaw: Math.atan2(p.dx, p.dz), speed: link.speed * 0.6, steer: 0, spin: 0, braking: false, blink: 0, seed,
-      rider: kind === "motor" ? (this.random() < 0.68 ? 1 : 2) : 0, pieces: [{ path: lane.path, base: 0, lane, connector: null }], s, shift: 0, want: 0,
-      habit: kind === "motor" ? this.random() * 0.9 : 0, cruise: (kind === "bus" ? 0.82 : kind === "motor" ? 1.02 : 0.92) + this.random() * 0.22, lean: 0, think: this.random() * THINK,
+      id: this.nextId++, kind, state: "drive", previous: newPose(), current: newPose(), yaw: Math.atan2(p.dx, p.dz), speed: Math.min(link.speed * 0.6, spec.slow || Infinity), steer: 0, spin: 0, braking: false, blink: 0, seed,
+      rider: !posture ? 0 : posture.body === "pedal" || posture.body === "sport" || this.random() < 0.68 ? 1 : 2, pieces: [{ path: lane.path, base: 0, lane, connector: null }], s, shift: 0, want: 0,
+      habit: spec.weaves ? this.random() * 0.9 : 0, cruise: spec.cruise + this.random() * 0.22, lean: 0, think: this.random() * THINK,
       gap: NONE, gapSpeed: 0, gapPlayer: false, stop: NONE, limit: 20, waited: 0, slowed: 0, patience: 2.5 + this.random() * 2, cross: 0, rest: 0, vacant: false, dent: null, rise: 0, from: newPose(), ended: false,
     };
     this.plan(m);
@@ -391,7 +380,7 @@ export class Traffic {
       const last = m.pieces[m.pieces.length - 1];
       const end = last.base + last.path.length;
       if (end > m.s + PLAN) return;
-      const options = this.net.choices(last.lane!).filter((t) => t.to.rank >= (MIN_RANK[m.kind] ?? 0) - 1);
+      const options = this.net.choices(last.lane!).filter((t) => t.to.rank >= FLEET[m.kind].minRank - 1);
       const turns = options.length ? options : last.lane!.link.out;
       const weight = (t: (typeof turns)[number]) => (t.to.dead ? 0.001 : (t.to.rank + 0.8) * t.to.lanes.length * (Math.abs(t.angle) < 0.6 ? 2.2 : 1));
       let pick = this.random() * turns.reduce((sum, t) => sum + weight(t), 0);
@@ -410,7 +399,7 @@ export class Traffic {
 
   /** Hitung pose dari dua sumbu roda di lintasan, sehingga buntut memotong tikungan seperti aslinya. */
   private place(m: Mover, dt: number): void {
-    const { wheel, bike } = SPECS[m.kind];
+    const { wheel } = FLEET[m.kind];
     const half = (wheel.frontZ - wheel.rearZ) / 2;
     const f = this.pieceAt(m, m.s + half);
     f.path.at(m.s + half - f.base, this.p);
@@ -432,7 +421,8 @@ export class Traffic {
     m.current.z = (fz + rz) / 2 - Math.cos(m.yaw) * centre;
     m.current.y = 0;
     let roll = 0;
-    if (bike) {
+    // Roda dua rebah di tikungan; becak beroda tiga tetap tegak.
+    if (!wheel.trackFront) {
       const rate = dt > 0 ? turn / dt : 0;
       m.lean += (clamp(Math.atan((m.speed * rate) / 9.81), -0.5, 0.5) - m.lean) * (1 - Math.exp(-5 * dt));
       roll = -m.lean;
@@ -442,8 +432,7 @@ export class Traffic {
 
   // ------------------------------------------------------------ mengemudi
   private drive(m: Mover, dt: number): void {
-    const { size, wheel } = SPECS[m.kind];
-    const style = DRIVER[m.kind];
+    const { size, wheel, drive: style, weaves } = FLEET[m.kind];
     m.think -= dt;
     m.cross -= dt;
     if (m.think <= 0) {
@@ -468,7 +457,7 @@ export class Traffic {
     m.stop -= m.speed * dt;
     m.spin += (m.speed / wheel.radius) * dt;
     m.waited = m.speed < 0.3 ? m.waited + dt : 0;
-    const rate = Math.min(m.kind === "motor" ? 1.5 : 1.1, m.speed * 0.32) * dt;
+    const rate = Math.min(weaves ? 1.5 : 1.1, m.speed * 0.32) * dt;
     m.shift += clamp(m.want - m.shift, -rate, rate);
     const last = m.pieces[m.pieces.length - 1];
     if (m.s + size.l / 2 > last.base + last.path.length - 0.3) {
@@ -479,7 +468,7 @@ export class Traffic {
   }
 
   private decide(m: Mover): void {
-    const { size } = SPECS[m.kind];
+    const { size, weaves, slow } = FLEET[m.kind];
     this.plan(m);
     const front = m.s + size.l / 2 + size.z;
     const reach = clamp(m.speed * 2.2 + (m.speed * m.speed) / 4 + 9, 12, 60);
@@ -490,7 +479,8 @@ export class Traffic {
     m.gapSpeed = here.speed;
     m.gapPlayer = here.owner <= FOOT_OWNER;
     m.slowed = m.gap < 22 && m.gapSpeed < m.limit * 0.6 && m.stop > m.gap ? m.slowed + THINK : 0;
-    if (m.kind === "motor") this.weave(m, front, reach);
+    if (weaves) this.weave(m, front, reach);
+    else if (slow) this.keepLeft(m);
     else this.changeLane(m, front, reach);
     // Klakson bila pemain menghalangi terlalu lama.
     if (m.gapPlayer && m.speed < 0.4 && m.gap < 7) {
@@ -504,10 +494,10 @@ export class Traffic {
 
   /** Batas laju tikungan, garis henti lampu merah, dan izin masuk simpang. */
   private lights(m: Mover, front: number, reach: number): void {
-    const style = DRIVER[m.kind];
-    const { size } = SPECS[m.kind];
+    const { size, drive: style, slow } = FLEET[m.kind];
     let limit = this.pieceAt(m, m.s).lane?.link.speed ?? this.pieceAt(m, m.s).connector!.to.link.speed;
     limit *= m.cruise;
+    if (slow) limit = Math.min(limit, slow * m.cruise);
     m.stop = NONE;
     m.blink = m.want - m.shift > 1 ? 1 : m.want - m.shift < -1 ? -1 : 0;
     for (const piece of m.pieces) {
@@ -572,8 +562,8 @@ export class Traffic {
         circles.push({ owner, x: x + Math.sin(yaw) * t, z: z + Math.cos(yaw) * t, r, vx, vz, ghost: false });
       }
     };
-    for (const m of this.movers) add(m.id, m.current.x, m.current.z, m.yaw, SPECS[m.kind].size, Math.sin(m.yaw) * m.speed, Math.cos(m.yaw) * m.speed);
-    for (const a of this.parked) if (a.state === "loose") add(a.id, a.current.x, a.current.z, a.yaw, SPECS[a.kind].size, 0, 0);
+    for (const m of this.movers) add(m.id, m.current.x, m.current.z, m.yaw, FLEET[m.kind].size, Math.sin(m.yaw) * m.speed, Math.cos(m.yaw) * m.speed);
+    for (const a of this.parked) if (a.state === "loose") add(a.id, a.current.x, a.current.z, a.yaw, FLEET[a.kind].size, 0, 0);
     focus.cars.forEach((c, i) => {
       const owner = FOOT_OWNER - 1 - i;
       add(owner, c.x, c.z, c.yaw, c.size, c.vx, c.vz);
@@ -599,7 +589,7 @@ export class Traffic {
   private scan(m: Mover, pieces: Piece[], front: number, from: number, to: number, reach: number): { gap: number; speed: number; owner: number } {
     const best = { gap: NONE, speed: 0, owner: 0 };
     if (!this.near.length) return best;
-    const half = SPECS[m.kind].size.w / 2 + (m.kind === "motor" ? 0.12 : 0.2);
+    const half = FLEET[m.kind].size.w / 2 + (FLEET[m.kind].weaves ? 0.12 : 0.2);
     const { p } = this;
     let k = 0;
     while (k < pieces.length - 1 && pieces[k + 1].base <= front) k++;
@@ -632,7 +622,7 @@ export class Traffic {
 
   /** Ruang di samping cukup untuk bergeser ke `to`. */
   private sideClear(m: Mover, to: number): boolean {
-    const { size } = SPECS[m.kind];
+    const { size } = FLEET[m.kind];
     const move = to - m.shift;
     if (Math.abs(move) < 0.05) return true;
     const sin = Math.sin(m.yaw);
@@ -651,7 +641,7 @@ export class Traffic {
 
   /** Batas geseran agar tetap di aspal dan tidak masuk jalur lawan. */
   private room(m: Mover, lane: Lane): [number, number] {
-    const half = SPECS[m.kind].size.w / 2 + 0.25;
+    const half = FLEET[m.kind].size.w / 2 + 0.25;
     const { edge } = lane.link;
     return [(edge.oneway ? -edge.width / 2 : 0) + half - lane.offset, edge.width / 2 - half - lane.offset];
   }
@@ -678,6 +668,26 @@ export class Traffic {
     m.want = best;
   }
 
+  /** Sepeda dan becak menepi ke kiri supaya bisa didahului. */
+  private keepLeft(m: Mover): void {
+    const { lane } = this.pieceAt(m, m.s);
+    if (!lane) return;
+    const [lo, hi] = this.room(m, lane);
+    const to = clamp(hi, Math.min(lo, 0), 1.8);
+    if (this.sideClear(m, to)) m.want = to;
+  }
+
+  /** Ruang lewat kanan untuk mendahului kendaraan pelan: cukup lebar dan kosong sampai jauh di depan. */
+  private overtake(m: Mover, lane: Lane, front: number): boolean {
+    const half = lane.link.edge.width / 2 - FLEET[m.kind].size.w / 2 - 0.2;
+    const to = Math.max(-1.9, -half - lane.offset);
+    if (to > -0.5 || !this.sideClear(m, to)) return false;
+    const { gap, speed } = this.scan(m, m.pieces, front, to, to, 46);
+    if (gap < 34 && speed < 5) return false;
+    m.want = to;
+    return true;
+  }
+
   /** Mobil pindah lajur bila tertahan, atau melipir melewati penghalang diam. */
   private changeLane(m: Mover, front: number, reach: number): void {
     const piece = this.pieceAt(m, m.s);
@@ -702,9 +712,11 @@ export class Traffic {
         return;
       }
     }
+    // Sepeda atau becak di depan: dahului lewat kanan bila arah lawan kosong.
+    if (m.want === 0 && m.slowed > 1.2 && m.gap < 14 && m.gapSpeed > 0.5 && m.gapSpeed < CRAWL && remain > 24 && this.overtake(m, lane, front)) return;
     // Tidak ada lajur lain: lewati penghalang diam sambil memeriksa arah lawan.
     if (m.want === 0 && m.gapSpeed < 0.5 && m.gap < 9 && m.slowed > 2.5 && m.gapPlayer) {
-      const half = lane.link.edge.width / 2 - SPECS[m.kind].size.w / 2 - 0.2;
+      const half = lane.link.edge.width / 2 - FLEET[m.kind].size.w / 2 - 0.2;
       for (const to of [-2.3, 2.3]) {
         const at = clamp(to, -half - lane.offset, half - lane.offset);
         if (Math.abs(at) < 1.2 || !this.sideClear(m, at)) continue;
@@ -714,7 +726,7 @@ export class Traffic {
         m.gap = 6;
         return;
       }
-    } else if (m.want !== 0 && this.sideClear(m, 0) && this.scan(m, m.pieces, front - SPECS[m.kind].size.l, 0, 0, 16).gap > 14) m.want = 0;
+    } else if (m.want !== 0 && this.sideClear(m, 0) && this.scan(m, m.pieces, front - FLEET[m.kind].size.l, 0, 0, 16).gap > 14) m.want = 0;
   }
 
   // ------------------------------------------------------------ tabrakan
@@ -723,7 +735,7 @@ export class Traffic {
     for (const list of [this.movers, this.parked]) {
       for (const a of list) {
         if (a.state !== "drive" && a.state !== "parked") continue;
-        const { size } = SPECS[a.kind];
+        const { size } = FLEET[a.kind];
         const dx = a.current.x - car.x;
         const dz = a.current.z - car.z;
         if (dx * dx + dz * dz > ((size.l + car.size.l) / 2 + 2) ** 2) continue;
@@ -819,12 +831,13 @@ export class Traffic {
     for (const i of keep) {
       const r = this.rest[i];
       if (this.shown.has(i) || !this.options.ready(r.x, r.z)) continue;
-      const seed = ((i * 2654435761) >>> 0) / 2 ** 32;
+      const seed = parkedSeed(i);
       const a: Actor = { id: -1000 - i, kind: r.kind, state: "parked", previous: newPose(), current: newPose(), yaw: r.yaw, speed: 0, steer: 0, spin: 0, braking: false, blink: 0, seed, rider: 0, rest: 0, vacant: false, dent: null };
       Object.assign(a.current, { x: r.x, y: this.ground(r.x, r.z), z: r.z });
       // Motor bertumpu pada standar samping di kiri, setang ikut menoleh.
-      setTurn(a.current, r.yaw, r.kind === "motor" ? -0.15 : 0);
-      if (r.kind === "motor") a.steer = 0.45;
+      const bike = !FLEET[r.kind].wheel.trackFront;
+      setTurn(a.current, r.yaw, bike ? -0.15 : 0);
+      if (bike) a.steer = 0.45;
       Object.assign(a.previous, a.current);
       this.shown.set(i, a);
     }
@@ -844,7 +857,7 @@ export class Traffic {
     let least = range;
     for (const a of this.parked) {
       if (a.state !== "parked" || 1 - 2 * (a.current.qx ** 2 + a.current.qz ** 2) < 0.8) continue;
-      const { size } = SPECS[a.kind];
+      const { size } = FLEET[a.kind];
       const dx = x - a.current.x;
       const dz = z - a.current.z;
       const along = Math.abs(dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw)) - size.l / 2;
@@ -869,9 +882,12 @@ export class Traffic {
   }
 }
 
+/** Benih tetap kendaraan parkir ke-`i` di peta. */
+const parkedSeed = (i: number) => ((i * 2654435761) >>> 0) / 2 ** 32;
+
 /** Uji tumpang tindih dua kotak berarah di bidang datar, dengan kelonggaran `slack`. */
 export function overlap(car: PlayerCar, a: Actor, slack: number): boolean {
-  const { size } = SPECS[a.kind];
+  const { size } = FLEET[a.kind];
   const boxes = [
     { x: car.x + Math.sin(car.yaw) * car.size.z, z: car.z + Math.cos(car.yaw) * car.size.z, yaw: car.yaw, l: car.size.l / 2 + slack, w: car.size.w / 2 + slack },
     { x: a.current.x + Math.sin(a.yaw) * size.z, z: a.current.z + Math.cos(a.yaw) * size.z, yaw: a.yaw, l: size.l / 2, w: size.w / 2 },

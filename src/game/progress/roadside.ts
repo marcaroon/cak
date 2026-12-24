@@ -2,6 +2,7 @@ import type { GameSession, SessionOptions } from "../core/GameSession";
 import { distanceToBoundary } from "../core/boundary";
 import { BLOCK_RAY_GROUPS } from "../core/collisionGroups";
 import type { RoadPose } from "../geo/roadGraph";
+import { FLEET, type FleetKind } from "../traffic/fleet";
 import { SPECS, type VehicleKind } from "../vehicle/config";
 import { yawQuaternion } from "../vehicle/VehicleSim";
 
@@ -42,8 +43,8 @@ export function roadside(session: GameSession, options: SessionOptions, kind: Ve
 
   // Sebagian kendaraan warga belum punya collider dan warga berjalan tanpa collider.
   const obstacles: (Point & { radius: number })[] = [];
-  const add = (at: Point, kind: VehicleKind) => {
-    const size = SPECS[kind].size;
+  const add = (at: Point, kind: FleetKind) => {
+    const { size } = FLEET[kind];
     obstacles.push({ x: at.x, z: at.z, radius: Math.hypot(size.w, size.l) / 2 + Math.abs(size.z) });
   };
   for (const ride of garage.rides) {

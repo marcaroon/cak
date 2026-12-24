@@ -2,14 +2,14 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { ChaseCamera, headingOf } from "@/game/vehicle/ChaseCamera";
-import { SPECS } from "@/game/vehicle/config";
+import { SPECS, type VehicleKind } from "@/game/vehicle/config";
 import { createTestTrack, kmh } from "./physicsHarness";
 
 const DEG = 180 / Math.PI;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Setir kendaraan menurut rencana `[detik, setir, gas]`, lalu ukur putaran kamera dan mobilnya. */
-async function film(kind: "hatchback" | "motor", from: number, plan: readonly (readonly [number, number, number])[], fps = 60) {
+async function film(kind: VehicleKind, from: number, plan: readonly (readonly [number, number, number])[], fps = 60) {
   const t = await createTestTrack(SPECS[kind]);
   const { car } = t;
   const chase = new ChaseCamera(RAPIER, t.world);
@@ -49,7 +49,7 @@ async function film(kind: "hatchback" | "motor", from: number, plan: readonly (r
 
 const WEAVE = [1, -1, 1, -1, 1, -1].flatMap((s) => [[0.45, s, 0.6], [0.15, 0, 0.6]] as const);
 
-describe.each(["hatchback", "motor"] as const)("kamera %s tidak memusingkan", (kind) => {
+describe.each(["hatchback", "motor", "citycar", "sedan", "suv", "boxtruck", "bebek"] as const)("kamera %s tidak memusingkan", (kind) => {
   it("setir kiri-kanan tidak mengayun layar", async () => {
     const f = await film(kind, 50, WEAVE);
     expect(f.carPeak).toBeGreaterThan(60);

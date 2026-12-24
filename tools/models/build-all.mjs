@@ -1,14 +1,15 @@
 // Bangun ulang semua model kendaraan dan landmark, tiga Blender sekaligus.
 //   npm run models:build
 import { spawn } from "node:child_process";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const runner = path.join(path.dirname(fileURLToPath(import.meta.url)), "run-blender.mjs");
 const jobs = [
-  ...["hatchback", "mpv", "angkot", "pickup", "bus", "traffic"].map((name) => ["cars", name]),
+  ...["hatchback", "citycar", "sedan", "suv", "mpv", "angkot", "pickup", "boxtruck", "bus", "traffic"].map((name) => ["cars", name]),
   ["motor", "detail"],
-  ["motor", "traffic"],
+  ...["bebek", "traffic", "people"].map((name) => ["bikes", name]),
   ["landmarks"],
   ["facades"],
 ];
@@ -29,4 +30,9 @@ const next = async () => {
   }
 };
 await Promise.all([next(), next(), next()]);
+// Kecilkan semua GLB kendaraan; aman diulang pada berkas yang sudah kecil.
+const models = path.join(path.dirname(runner), "../../public/models");
+const files = [path.join(models, "hatchback.glb"), ...readdirSync(path.join(models, "vehicles")).filter((f) => f.endsWith(".glb")).map((f) => path.join(models, "vehicles", f))];
+const packed = spawn(process.execPath, [path.join(path.dirname(runner), "pack-glb.mjs"), ...files], { stdio: "inherit" });
+if ((await new Promise((done) => packed.on("close", done))) !== 0) failed++;
 process.exit(failed ? 1 : 0);

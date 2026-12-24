@@ -12,9 +12,14 @@ export const PAINTS = {
   black: { name: "Hitam", color: "#202227" },
 };
 export const VEHICLES = {
+  bebek: { name: "Bebek", price: 120_000 },
   motor: { name: "Motor", price: 150_000 },
+  citycar: { name: "Mobil kota", price: 220_000 },
   pickup: { name: "Pikap", price: 300_000 },
   mpv: { name: "MPV", price: 400_000 },
+  sedan: { name: "Sedan", price: 450_000 },
+  suv: { name: "SUV", price: 550_000 },
+  boxtruck: { name: "Truk boks", price: 600_000 },
 };
 export type Paint = keyof typeof PAINTS;
 export type PurchaseKind = keyof typeof VEHICLES;
