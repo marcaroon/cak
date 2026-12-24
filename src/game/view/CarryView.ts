@@ -54,6 +54,31 @@ function backpack(): THREE.BufferGeometry {
 }
 
 /**
+ * Segitiga badan tanpa kepala. Telinga dan rambut berada tepat di atas bahu,
+ * jadi tanpa ini tali ransel ikut menempel sampai ke samping kepala.
+ */
+function belowHead(mesh: THREE.SkinnedMesh): number[] {
+  const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  const head = mesh.skeleton.bones.map((bone) => {
+    for (let b: THREE.Object3D | null = bone; b; b = b.parent) if (/Head$/.test(b.name)) return true;
+    return false;
+  });
+  const onHead = (v: number) => {
+    let sum = 0;
+    for (let k = 0; k < 4; k++) if (head[skinIndex.getComponent(v, k)]) sum += skinWeight.getComponent(v, k);
+    return sum > 0.3;
+  };
+  const index = mesh.geometry.index;
+  const count = index ? index.count : position.count;
+  const kept: number[] = [];
+  for (let i = 0; i < count; i += 3) {
+    const face = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+    if (!face.some(onHead)) kept.push(...face);
+  }
+  return kept;
+}
+
+/**
  * Tali ransel yang menempel di badan model ini: dari punggung, melewati bahu,
  * lalu turun di dada ke ketiak. Titik nolnya sama dengan ranselnya.
  */
@@ -70,7 +95,7 @@ function straps(model: PersonModel): THREE.BufferGeometry {
     const points = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i++) o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).sub(origin).toArray(points, i * 3);
     const body = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(points, 3));
-    body.setIndex(o.geometry.index);
+    body.setIndex(belowHead(o));
     skin.add(new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
   });
   rig.dispose();

@@ -86,6 +86,27 @@ Build `master` dan K11 diukur bergantian dengan `tools/measure-performance.mjs` 
 
 Belum diuji: suara benturan dengan telinga, ponsel fisik, dan browser selain Chrome.
 
+## Kegiatan warga (K15)
+
+Dicoba di browser dengan build produksi pada kualitas sedang, dengan skrip yang mengatur jam, cuaca, dan kamera foto.
+
+| Kejadian | Hasil |
+| --- | --- |
+| Empat tempat (Tunjungan, Genteng, Kaliasin, Siola) pada pagi, siang, dan malam | Kegiatannya berbeda: pelajar dan pekerja pagi hari, pembeli dan antrean siang hari, lebih sepi malam hari |
+| Hujan | Berpayung atau berteduh di emperan |
+| Menyeberang, enam tempat pada tiga jam, 3 menit masing-masing | Terjadi di lima tempat. **Di titik Tunjungan tidak ada yang menyeberang selama diukur** |
+| Tempat kerja di seluruh peta | 83: 51 juru parkir, 18 pangkalan ojek, 14 satpam |
+| Peralihan gerak dari dekat | Sepuluh urutan foto yang tidak terhalang: tidak ada lengan atau badan yang meloncat |
+
+- **Lima menit di tiap tempat dijalankan dengan waktu dipercepat**, bukan ditunggu lima menit sungguhan.
+- Ongkos prosesor 13 sampai 17 orang: perilaku 0,1 sampai 0,2 ms per frame (P95 0,4 ms), gerak dan tampilan 0,1 sampai 0,8 ms (P95 1,2 ms). Ongkos di kartu grafis tidak diukur tersendiri.
+- Yang ditemukan dari foto dan diperbaiki: payung menutupi wajah, tali ransel menembus dada lalu menempel ke kepala, orang dewasa bercelana merah SD, dan orang berhenti di aspal sudut jalan.
+- `tests/unit/doings.test.ts` (6 tes) memeriksa urusan, pekerja menurut jam dan hujan, rombongan, dan penyeberangan.
+
+@@HASIL@@
+
+Belum diuji: penilaian pemilik atas kegiatan dan geraknya, ponsel fisik, dan reaksi K11 yang dilihat ulang di browser sesudah pemecahan `Pedestrians.ts` (hanya lewat tes unit dan tes browser yang sudah ada).
+
 ## Rekaman suara (K7)
 
 Suara lama dan baru dijalankan bersamaan dengan 17 adegan yang sama, lalu keluarannya direkam dan diukur. **Belum ada yang menilai dengan telinga.**
