@@ -100,14 +100,13 @@ body {
     padding-top: 8px;
     font-size: 0.8125rem;
   }
-  /* Garasi di layar pendek: sepuluh baris dibagi dua kolom supaya muat tanpa digulir. */
+  /*
+   * Garasi di layar pendek: dua kolom dengan harga di bawah nama, supaya sepuluh
+   * baris muat tanpa digulir dan kolomnya tidak menutupi kendaraan.
+   */
   @media (max-height: 620px) and (min-width: 560px) {
-    .menu:has(.garage) {
-      background: linear-gradient(90deg, rgb(10 16 13 / 0.9), rgb(10 16 13 / 0.78) 400px, transparent 560px);
-    }
     .garage {
-      width: 400px;
-      max-width: 100%;
+      width: 274px;
     }
     .garage-list {
       display: grid;
@@ -115,21 +114,27 @@ body {
       column-gap: 24px;
     }
     .garage-list .row {
-      gap: 8px;
+      display: grid;
+      align-content: center;
+      gap: 0;
       font-size: 0.8125rem;
+      line-height: 1.2;
       white-space: nowrap;
     }
     .garage-list .value {
+      margin: 0;
       font-size: 0.6875rem;
     }
     .garage-foot {
       display: flex;
       flex-direction: row-reverse;
       align-items: center;
-      gap: 32px;
+      gap: 28px;
     }
     .garage-foot p {
+      display: grid;
       flex: 1;
+      align-content: center;
       padding: 0;
       font-size: 0.6875rem;
     }
