@@ -24,7 +24,7 @@ export function rage(rig: PersonRig, use: ArmUse, target: { x: number; y: number
     goal.y += 0.03 - jab * 0.03;
   } else if (use === "fist") {
     const shake = Math.sin(clock * 17);
-    goal.set(shoulder.x + fx * (0.24 + shake * 0.05) - fz * 0.07, shoulder.y + 0.26 + shake * 0.035, shoulder.z + fz * (0.24 + shake * 0.05) + fx * 0.07);
+    goal.set(shoulder.x + fx * (0.23 + shake * 0.06) - fz * 0.17, shoulder.y + 0.16 + shake * 0.03, shoulder.z + fz * (0.23 + shake * 0.06) + fx * 0.17);
     clench = 1;
   } else {
     // Diangkat, lalu dijatuhkan ke kap pada detik ke-0,32.

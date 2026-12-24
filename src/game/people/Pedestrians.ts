@@ -202,6 +202,8 @@ export class Pedestrians {
   private readonly outbursts: Outbursts;
   /** Posisi pemain di langkah sebelumnya, untuk mengetahui ia berlari. */
   private lastPlayer: { x: number; z: number } | null = null;
+  /** Mobil pemain dan kendaraan yang terlempar pada frame ini. */
+  private cars: CarThreat[] = [];
   private nextId = 0;
   private spawnWait = 0;
   private readonly ray: RAPIER.Ray;
@@ -386,6 +388,7 @@ export class Pedestrians {
     const { player } = focus;
     const pace = player && this.lastPlayer && dt > 0 ? Math.hypot(player.x - this.lastPlayer.x, player.z - this.lastPlayer.z) / dt : 0;
     this.lastPlayer = player && { x: player.x, z: player.z };
+    this.cars = [focus.car, ...(focus.loose ?? [])];
     for (const c of this.list) this.step(c, dt, focus, pace);
   }
 
@@ -513,7 +516,7 @@ export class Pedestrians {
         break;
       case "watch": {
         const off = Math.hypot(c.target.x - c.x, c.target.z - c.z);
-        face = Math.atan2(c.target.x - c.x, c.target.z - c.z);
+        face = this.toward(c, c.target);
         if (off > CROWD.near + (c.id % 4) * 0.8 && !this.obstacle(c.x, c.z, Math.sin(face), Math.cos(face), 0.9)) want = 1.5;
         else if (!c.phone && c.id % 5 < 3) c.phone = "photo";
         if (c.timer <= 0) this.resume(c, 20 + this.random() * 30);
@@ -528,7 +531,7 @@ export class Pedestrians {
           this.resume(c, 20 + this.random() * 30);
           break;
         }
-        face = Math.atan2(errand.x - c.x, errand.z - c.z);
+        face = this.toward(c, errand);
         want = 1.7;
       }
     }
@@ -787,8 +790,34 @@ export class Pedestrians {
     }
     c.chase -= dt;
     const near = own ? 1.5 : player ? 1.5 : 1.1;
-    if (c.chase <= 0 || d < near || d > 26 || this.obstacle(c.x, c.z, Math.sin(face), Math.cos(face), 0.8)) return [face, 0];
-    return [face, 2.7];
+    if (c.chase <= 0 || d < near || d > 26) return [face, 0];
+    const way = player ? this.toward(c, at) : face;
+    return this.obstacle(c.x, c.z, Math.sin(way), Math.cos(way), 0.8) ? [face, 0] : [way, 2.7];
+  }
+
+  /** Arah menuju satu titik dengan memutari kendaraan yang menghalangi. */
+  private toward(c: Mind, goal: { x: number; z: number }): number {
+    for (const car of this.cars) {
+      const half = car.half ?? HALF_CAR;
+      const [sin, cos] = [Math.sin(car.yaw), Math.cos(car.yaw)];
+      const local = (x: number, z: number): [number, number] => [cos * (x - car.x) - sin * (z - car.z), sin * (x - car.x) + cos * (z - car.z)];
+      const from = local(c.x, c.z);
+      const to = local(goal.x, goal.z);
+      const [hx, hz] = [half.x + 0.3, half.z + 0.3];
+      if (!crosses(from, to, hx, hz)) continue;
+      let best: [number, number] | null = null;
+      let least = Infinity;
+      for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const corner: [number, number] = [sx * (hx + 0.3), sz * (hz + 0.3)];
+        const near = Math.hypot(corner[0] - from[0], corner[1] - from[1]);
+        // Sudut yang sudah dicapai, atau yang berada di balik mobil, dilewati.
+        if (near < 0.25 || crosses(from, corner, hx, hz)) continue;
+        const total = near + Math.hypot(corner[0] - to[0], corner[1] - to[1]);
+        if (total < least) [least, best] = [total, corner];
+      }
+      if (best) return Math.atan2(cos * (best[0] - from[0]) + sin * (best[1] - from[1]), -sin * (best[0] - from[0]) + cos * (best[1] - from[1]));
+    }
+    return Math.atan2(goal.x - c.x, goal.z - c.z);
   }
 
   /** Lempar orang ini. `nx`, `nz` arah menjauh dari yang menabrak. */
@@ -995,4 +1024,20 @@ export class Pedestrians {
     c.face = c.seated ? c.yaw : Math.atan2(from.x - c.x, from.z - c.z);
     if (!c.seated) c.gesture = this.random() < 0.65 ? "wave" : "listen";
   }
+}
+
+/** Benar bila garis dari `a` ke `b` memotong bagian dalam kotak berpusat di nol. */
+function crosses(a: readonly [number, number], b: readonly [number, number], hx: number, hz: number): boolean {
+  let [enter, leave] = [0, 1];
+  for (const [from, to, half] of [[a[0], b[0], hx - 0.02], [a[1], b[1], hz - 0.02]]) {
+    const d = to - from;
+    if (Math.abs(d) < 1e-6) {
+      if (Math.abs(from) >= half) return false;
+      continue;
+    }
+    const [s, t] = [(-half - from) / d, (half - from) / d];
+    enter = Math.max(enter, Math.min(s, t));
+    leave = Math.min(leave, Math.max(s, t));
+  }
+  return enter < leave;
 }

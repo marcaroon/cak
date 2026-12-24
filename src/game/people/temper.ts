@@ -34,7 +34,7 @@ const LINES: Record<Grievance | "witness" | "sorry", readonly Line[]> = {
   ],
   rider: [
     { text: "Motorku ajur, rek!", meaning: "Motorku hancur!" },
-    { text: "Untung helman aku!", meaning: "Untung aku pakai helm!" },
+    { text: "Untung gak nemen-nemen!", meaning: "Untung tidak parah!" },
     { text: "Koen iki iso nyetir ta gak?!", meaning: "Kamu ini bisa menyetir tidak?!" },
   ],
   witness: [
