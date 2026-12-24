@@ -12,7 +12,7 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | Tes pipeline (pytest) | 10 dari 10 lulus, diulang saat meninjau C2 dan C3; pipeline tidak berubah |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker, pada build akhir K11 |
+| Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker pada K11. Setelah kamera diubah: 33 lulus, 3 melewati batas waktu memuat karena berjalan bersamaan dengan tes unit, lalu ketiganya lulus saat diulang di build yang sama |
 
 ## Kamera saat berbelok
 
