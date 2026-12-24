@@ -108,6 +108,12 @@ export class SidewalkNet {
     return ok;
   }
 
+  /** Benar bila titik ini di aspal jalan lain, misalnya saat memotong sudut persimpangan. */
+  astride(x: number, z: number, own: RoadEdge): boolean {
+    const other = this.graph.nearest(x, z, 14, (e) => e !== own && e.roadClass in WIDTH);
+    return !!other && other.distance < other.edge.width / 2 + 0.3;
+  }
+
   private heading({ edge, dir }: HalfEdge, end: boolean): number {
     const p = edge.points;
     const n = p.length / 2;
@@ -154,6 +160,14 @@ export class SidewalkNet {
       start = Math.min(this.length(on.spot.edge) * 0.45, Math.max(0, (d1 + d2 * Math.cos(between)) / Math.sin(between)));
     }
     return { cut, next: { ...on.spot, s: start } };
+  }
+
+  /** Jarak dari simpul ini ke tempat orang memotong mulut jalan `edge`, tepat di belakang sudut trotoarnya; null bila bukan persimpangan. */
+  mouth(edge: RoadEdge, start: boolean): number | null {
+    const others = (this.nodes.get(start ? edge.from : edge.to) ?? []).filter((h) => h.edge !== edge);
+    if (others.length < 2) return null;
+    const reach = Math.max(...others.map((h) => h.edge.width / 2 + this.lateral(h.edge)[1])) + 0.8;
+    return reach < this.length(edge) * 0.45 ? reach : null;
   }
 
   /** Geser `spot` ke titik trotoar yang paling dekat dengan (x, z). */

@@ -23,6 +23,7 @@ import { FootCamera } from "../people/FootCamera";
 import { OnFoot, REACH } from "../people/OnFoot";
 import { Pedestrians, TALK_RANGE, type CarThreat, type Citizen } from "../people/Pedestrians";
 import type { WalkInput } from "../people/Walker";
+import { STAFF } from "../people/workplaces";
 import { roadside } from "../progress/roadside";
 import { isVehicle, PAINTS, payRepair, purchase, readWallet, rememberDelivery, VEHICLES, type Item, type PurchaseKind } from "../progress/wallet";
 import { saveBodywork } from "../progress/bodywork";
@@ -205,6 +206,7 @@ export class GameSession {
     this.player = new OnFoot(rapier, world, this.car);
     this.people = new Pedestrians(rapier, world, this.graph, (x, z) => options.streamer.solid(x, z), options.random);
     this.people.sights = [...Object.values(map.manifest.landmarks), ...Object.values(map.manifest.facades)].map(([x, z]) => ({ x, z }));
+    this.people.settle(map.graph);
     this.aftermath = new Aftermath(this);
     this.route = map.routes[0];
     this.tracker = new RouteTracker(this.route);
@@ -298,9 +300,11 @@ export class GameSession {
     const rush = (hour >= 6 && hour < 8.5) || (hour >= 16 && hour < 19);
     if (this.traffic) this.traffic.target = Math.round(this.density * (late ? 0.4 : rush ? 1.12 : 0.92) * (1 - sky.rain * 0.18));
     const citizens = this.citizens * (late ? 0.4 : 1);
+    this.people.moment = { hour, rain: sky.rain };
+    this.people.staff = Math.round(this.keepers * STAFF);
     this.people.posts = this.options.streamer.postsNear(this.viewer.x, this.viewer.z, 64, { trade: Math.round(this.keepers * (late ? 0.5 : 1)), idle: Math.round(citizens * 0.4) }, sky.rain > 0.25);
     // Yang duduk dan menunggu termasuk jatah warga, jadi beban gambarnya tetap.
-    this.people.target = Math.max(0, Math.round(citizens * (1 - Math.min(0.7, sky.rain * 1.1))) - this.people.posts.filter((p) => p.idle).length);
+    this.people.target = Math.max(0, Math.round(citizens * (1 - Math.min(0.5, sky.rain * 0.8))) - this.people.posts.filter((p) => p.idle).length);
   }
 
   /** Dipanggil saat dunia di sekitar titik awal sudah siap. */
@@ -896,8 +900,16 @@ export class GameSession {
       player: player.walking ? viewer : null,
       car: { ...this.threat(pose), vx, vz },
       loose: this.thrown(),
+      vehicles: this.passing,
     });
   }
+
+  /** Lalu lintas yang dilihat orang sebelum menyeberang. */
+  private readonly passing = (): CarThreat[] =>
+    (this.traffic?.movers ?? []).filter((m) => m.state !== "loose").map(({ current, yaw, speed, kind }) => {
+      const { size } = SPECS[kind];
+      return { x: current.x, z: current.z, yaw, vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, half: { x: size.w / 2, z: size.l / 2 } };
+    });
 
   private threat(at: Pose): Omit<Required<CarThreat>, "vx" | "vz"> {
     const { size } = this.car.spec;

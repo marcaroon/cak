@@ -77,6 +77,23 @@ export class PhoneView {
     this.screen.setMatrixAt(this.count++, this.matrix);
   }
 
+  /** Ponsel di telinga; lengannya sudah diangkat oleh gerak menelepon. */
+  ear(rig: PersonRig, yaw: number): void {
+    if (this.count >= this.most) return;
+    const { at, head, up, right } = this;
+    at.setFromMatrixPosition(rig.bone("RFinger2").matrixWorld);
+    head.setFromMatrixPosition(rig.bone("Head").matrixWorld);
+    right.set(-Math.cos(yaw), 0, Math.sin(yaw));
+    // Di antara telapak dan telinga, bagian bawahnya ke arah mulut.
+    up.copy(head).addScaledVector(right, 0.085);
+    up.y += 0.06;
+    at.lerp(up, 0.5);
+    this.turn.setFromEuler(this.euler.set(-0.45, yaw + Math.PI / 2, 0));
+    this.matrix.compose(at, this.turn, this.size.setScalar(1));
+    this.body.setMatrixAt(this.count, this.matrix);
+    this.screen.setMatrixAt(this.count++, this.matrix);
+  }
+
   end(): void {
     for (const mesh of [this.body, this.screen]) {
       mesh.count = this.count;

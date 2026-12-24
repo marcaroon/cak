@@ -2,6 +2,7 @@
 
     node tools/models/run-blender.mjs people avatar <Nama> <keluaran> [--ratio 0.5] [--cell 1024] [--normal 512] [--quality 84] [--tan 0.8]
     node tools/models/run-blender.mjs people clips
+    node tools/models/run-blender.mjs people warga
     node tools/models/build-people.mjs      # semuanya, berjalan paralel
 
 Sumber di tools/models/source/rocketbox tidak ikut repo; lihat docs/CREDITS.md.
@@ -17,6 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bmesh
 import bpy
 import numpy as np
 from common import MODELS, ROOT, activate, reset
@@ -47,6 +49,57 @@ MALE_ONLY = {
     "standUp": ("sit_stand_up_chair_left", 20, False, None),
     "door": ("try_door_outwards", 20, False, 2.4),
 }
+
+# Kegiatan warga; disimpan terpisah di clips-warga.bin dan dimuat setelah permainan berjalan.
+# Klip berulang yang dipotong disambung halus di ujungnya.
+WARGA = {
+    "sip": ("drink_drinking", 15, False, 9.0),
+    "cup": ("drink_idle", 8, True, 6.0),
+    "laugh": ("gestic_laugh_low", 15, False, None),
+    "guffaw": ("gestic_laugh_loud", 15, False, None),
+    "tell": ("gestic_talk_neutral_01", 12, True, 11.0),
+    "chatter": ("gestic_talk_relaxed_01", 12, True, 11.0),
+    "argue": ("gestic_talk_excited_01", 12, True, 11.0),
+    "hear": ("gestic_listen_neutral_01", 8, True, 9.0),
+    "nodding": ("gestic_listen_relaxed_01", 8, True, 9.0),
+    "ponder": ("gestic_thoughtful_01", 12, False, None),
+    "umbrella": ("umbrella_idle_01", 6, True, 6.0),
+    "wait": ("idle_waiting_01", 8, True, 14.0),
+    "shift": ("idle_neutral_02", 8, True, 9.0),
+    "scratch": ("idle_scratch_head_01", 15, False, None),
+    "yawn": ("idle_yawn_01", 12, False, None),
+    "stretch": ("idle_stretch_arms_01", 12, False, None),
+    "dust": ("idle_dust_01", 15, False, None),
+    "snap": ("take_picture", 12, False, None),
+    "present": ("gestic_presentation_right_01", 12, False, 8.0),
+    "serve": ("work_mid", 12, True, 9.0),
+    "give": ("documents_out", 15, False, None),
+    "take": ("documents_take", 15, False, None),
+    "invite": ("invite_sit", 15, False, None),
+    "sitLook": ("sit_chair_idle_look_around", 10, False, None),
+    "table": ("sit_table_breathe_01", 6, True, 6.0),
+    "tableThink": ("sit_table_gestic_thoughtful", 12, False, None),
+    "tableEasy": ("sit_table_idle_relaxed_01", 8, True, 10.0),
+    "walk2": ("walk_neutral_02", 24, True, None),
+    "walk3": ("walk_neutral_03", 24, True, None),
+    "walkSlow": ("walk_slow_01", 24, True, None),
+    "call": ("cell_phone_talk_01", 10, True, 10.0),
+}
+# Hanya ada, atau hanya diperlukan, untuk satu rangka.
+WARGA_ONLY = {
+    "m": {
+        "callHear": ("cell_phone_listen_01", 8, True, 8.0),
+        "bag": ("hold_bag_idle", 6, True, 5.0),
+        "crouch": ("crouch_idle", 8, True, 6.0),
+        "crouchTalk": ("crouch_gestic", 12, False, None),
+    },
+    "f": {
+        "bag": ("hold_bag_idle_01", 6, True, 5.0),
+        "sit": ("sit_chair_breathe_01", 8, True, 5.0),
+    },
+}
+# Lama sambungan klip berulang yang dipotong, detik.
+SEAM = 0.8
 
 
 def short(name):
@@ -168,8 +221,19 @@ def avatar(source, target, ratio, cell, normal, quality, skin):
             rig.data.edit_bones.remove(b)
     bpy.ops.object.mode_set(mode="OBJECT")
 
+    # Perlengkapan seperti sabuk dan sarung senjata satpam dibuang; tidak ada senjata di permainan ini.
+    cell_of = lambda m: next((c for c in CELLS if m.name.lower().split(".")[0].endswith(c)), None)  # noqa: E731
+    extra = {i for i, m in enumerate(body.data.materials) if cell_of(m) is None}
+    if extra:
+        bm = bmesh.new()
+        bm.from_mesh(body.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in extra], context="FACES")
+        bm.to_mesh(body.data)
+        bm.free()
+        print(f"{target}: {len(extra)} bahan perlengkapan dibuang")
+
     # Satu UV atlas: badan | kepala | rambut.
-    names = [next(c for c in CELLS if m.name.lower().split(".")[0].endswith(c)) for m in body.data.materials]
+    names = [cell_of(m) or CELLS[0] for m in body.data.materials]
     present = [c for c in CELLS if c in names]
     uv = body.data.uv_layers[0].data
     inset = 1.5 / cell
@@ -238,13 +302,18 @@ def clip(path, fps, loop, limit):
     scene = bpy.context.scene
     base = scene.render.fps / scene.render.fps_base
     f0, f1 = (int(round(f)) for f in rig.animation_data.action.frame_range)
+    seam = 0
+    if limit and f1 - f0 > (limit + SEAM) * base and loop:
+        # Contoh sebelum awal klip dipakai untuk menutup sambungannya.
+        seam = int(round(SEAM * fps))
+        f0 += int(round(SEAM * base))
     if limit:
         f1 = min(f1, f0 + int(limit * base))
     count = max(2, int(round((f1 - f0) / base * fps)) + 1)
     bones = [b for b in rig.pose.bones if not is_face(b.name) and not b.name.endswith("Nub")]
     # Transformasi rig mengandung skala 0,01; hanya rotasi dan posisi meter yang diambil.
     turns, places = [], []
-    for i in range(count):
+    for i in range(-seam, count):
         at = f0 + (f1 - f0) * i / (count - 1)
         scene.frame_set(int(at), subframe=at - int(at))
         frame = {}
@@ -261,6 +330,17 @@ def clip(path, fps, loop, limit):
         places.append(tuple(frame["Bip01 Pelvis"][1]))
     turns = np.array(turns)
     places = np.array(places)
+    if seam:
+        early, turns = turns[: seam + 1], turns[seam:].copy()
+        early_at, places = places[: seam + 1], places[seam:].copy()
+        for k in range(seam + 1):
+            w = k / seam
+            w = w * w * (3 - 2 * w)
+            i = count - 1 - seam + k
+            sign = np.where((turns[i] * early[k]).sum(axis=1, keepdims=True) < 0, -1, 1)
+            mixed = turns[i] * (1 - w) + early[k] * sign * w
+            turns[i] = mixed / np.linalg.norm(mixed, axis=1, keepdims=True)
+            places[i] = places[i] * (1 - w) + early_at[k] * w
     seconds = (f1 - f0) / base
     travel = places[-1] - places[0]
     if loop:
@@ -283,11 +363,11 @@ def clip(path, fps, loop, limit):
     return [short(b.name) for b in bones], turns, places, seconds, speed, legs
 
 
-def clips():
+def pack(target, tables):
+    """Tulis klip dalam `tables` (kelamin, nama, sumber) menjadi satu berkas biner."""
     header = {"bones": None, "clips": []}
     blob = b""
-    for sex in ("m", "f"):
-        table = {**CLIPS, **(MALE_ONLY if sex == "m" else {})}
+    for sex, table in tables:
         for name, (stem, fps, loop, limit) in table.items():
             bones, turns, places, seconds, speed, legs = clip(SOURCE / "animations" / f"{sex}_{stem}.max.fbx", fps, loop, limit)
             if header["bones"] is None:
@@ -298,15 +378,17 @@ def clips():
             blob += packed
     text = json.dumps(header, separators=(",", ":")).encode()
     text += b" " * (-(len(text) + 4) % 4)
-    path = OUT / "clips.bin"
+    path = OUT / target
     path.write_bytes(struct.pack("<I", len(text)) + text + blob)
-    print(f"clips.bin: {path.stat().st_size / 1024:.0f} KB, {len(header['bones'])} tulang, {len(header['clips'])} klip")
+    print(f"{target}: {path.stat().st_size / 1024:.0f} KB, {len(header['bones'])} tulang, {len(header['clips'])} klip")
 
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 OUT.mkdir(parents=True, exist_ok=True)
 if args[0] == "clips":
-    clips()
+    pack("clips.bin", [("m", {**CLIPS, **MALE_ONLY}), ("f", CLIPS)])
+elif args[0] == "warga":
+    pack("clips-warga.bin", [(sex, {**WARGA, **WARGA_ONLY[sex]}) for sex in ("m", "f")])
 else:
     option = lambda name, default: type(default)(args[args.index(name) + 1]) if name in args else default  # noqa: E731
     avatar(args[1], args[2], option("--ratio", 1.0), option("--cell", 1024), option("--normal", 0), option("--quality", 84), option("--tan", 0.0))

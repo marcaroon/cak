@@ -6,6 +6,7 @@
 **Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan. Sesudah itu pemilik menyetujui paket 1 "Kota Bereaksi" (K11), termasuk orang yang bisa tertabrak dan jatuh. **Tanpa darah dan tanpa kematian.** Paket 2 sampai 4 di `docs/ROADMAP.md` masih usulan.
 **Permintaan berikutnya:** K12 sampai K17 di `docs/RENCANA-PENINGKATAN.md`, disetujui pemilik, dikerjakan enam sesi di cabang masing-masing dengan tes bergantian.
 **Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, K7, dan K11 sudah digabung ke `master`. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**K15 (24 Desember 2026):** warga punya urusan, pekerjaan, dan rombongan. Ada di `claude/k15-warga-2ebf6b`, belum digabung ke `master`.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -35,6 +36,11 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Telapak terkunci, langkah berputar, kepala menoleh | `src/game/people/Footing.ts`, `gait.ts`, `swivel.ts` |
 | Penjual dan pembeli di kaki lima | `Pedestrians.keepPosts`, `src/game/view/CrowdView.ts` |
 | Warga mengobrol, memotret, membaca pesan, duduk, menunggu bus | `Pedestrians.ts`, `src/game/view/PhoneView.ts`, tempat duduknya dari `src/game/world/furniture.ts` |
+| Urusan warga menurut jam, cuaca, dan tempat, serta rutenya | `src/game/people/routine.ts`, `journey.ts`, `arrivals.ts` |
+| Pekerja, penjual, dan antrean | `src/game/people/workplaces.ts`, `workers.ts`, `stalls.ts` |
+| Rombongan, menyeberang, berteduh | `src/game/people/bands.ts`, `crossing.ts`, `shelter.ts` |
+| Gerakan warga berlapis dan peralihannya | `src/game/people/acting.ts`, `acts.ts`, `CitizenRig.ts`, `public/models/people/clips-warga.bin` |
+| Model, seragam, dan barang bawaan warga | `src/game/people/cast.ts`, `outfits.ts`, `src/game/view/CarryView.ts` |
 | Pengendara motor bertekstur di dekat kamera | `src/game/view/RiderView.ts` |
 | Lalu lintas, lampu merah, kendaraan parkir | `src/game/traffic/Traffic.ts`, `LaneNet.ts`, `Signals.ts`, `src/game/view/FleetView.ts` |
 | Motor dan kendaraan pinjaman | `src/game/vehicle/Garage.ts`, `config.ts` |
@@ -62,12 +68,12 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 230 dari 230 lulus |
+| `npm test` | 240 dari 240 lulus (K15) |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat meninjau C2 dan C3; pipeline tidak berubah sejak K8 |
 | `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 36 dari 36 lulus di port 3100 |
-| `npm run perf` | K11, sedang 1080p, Iris Xe: 59,88 FPS median, setara `master` pada kondisi yang sama. P95 33 ms di keduanya karena komputer sedang sibuk; patokan saat sepi tetap K10, 16,8 ms |
+| `npm run test:e2e` | 36 dari 36 lulus (K15, port 3115, 2 worker) |
+| `npm run perf` | K11, sedang 1080p, Iris Xe: 59,88 FPS median, setara `master` pada kondisi yang sama. P95 33 ms di keduanya karena komputer sedang sibuk; patokan saat sepi tetap K10, 16,8 ms. K15 diukur bergantian dengan `master`: sama-sama 56,5 FPS median dan P95 18,5 ms |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
 
@@ -119,6 +125,9 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Resolusi tidak diturunkan bila percuma.** Bila separuh piksel tidak membuat permainan lebih cepat, penyebabnya prosesor, jadi gambarnya dikembalikan tajam selama satu menit sebelum dicoba lagi.
 - **Setir motor dibatasi menurut kecepatan dan jalan basah.** Tanpa itu, menahan belok lebih dari satu detik di atas 50 km/jam membuat motor melintir. `tests/unit/fleet.test.ts` menjaganya.
 
+- **Kegiatan warga dipilih dari peta, bukan dari daftar koordinat (K15).** `routine.ts` membaca jam, cuaca, dan tempat di `graph.json`; pekerja dibaca dari motor parkir, gerobak, hotel, dan kantor. Wilayah baru ikut otomatis. Saat jam tidak diberikan (`moment === null`), perilaku lama berlaku supaya tes lama tetap berarti.
+- **Ibadah hanya digambarkan sebagai berjalan menuju masjid.** Begitu tiba dan tidak terlihat kamera, orangnya dilepas.
+
 ## Risiko dan kendala
 
 - Ponsel fisik belum diukur.
@@ -152,6 +161,9 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Model yang baru muncul.** Benda dengan shader baru harus lewat `rehearse` di `GameWorld.tsx`. Tanpa itu permainan tersendat lebih dari 100 ms.
 - **Benda baru di kota.** Harus ikut disaring lewat `Visibility`, dan bayangannya tetap dihitung walaupun bendanya di luar layar.
 - **Fasad baru.** Tambahkan kuncinya di `facades` pada `tools/map/config.json`, bangun ulang peta, lalu buat fungsi bernama sama di `tools/models/facades.py`. `tests/unit/facades.test.ts` memeriksa letaknya terhadap denah dan jalan.
+- **`CAST` dan `CITIZENS`.** Trotoar memakai 13 model di `CAST`. `CITIZENS` hanya tujuh model yang juga bisa dipilih pemain; menambahnya membuat pilihan karakter salah.
+- **Tali ransel dibentuk dari badan tiap model.** Sinar ke badan harus melewati kepala, karena telinga dan rambut berada tepat di atas bahu.
+- **Trotoar di sudut jalan.** Lajurnya bisa melintas di atas aspal jalan lain. Orang yang hendak berhenti harus memeriksa `SidewalkNet.astride` dahulu.
 - **Versi peta.** Menaikkannya mengosongkan rekor Kejar Waktu, karena rekor dikunci pada versi itu.
 
 Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di konsol. Isinya antara lain `session`, `streamer`, `view`, `useGame`, `useSettings`, dan `autopilot()`.

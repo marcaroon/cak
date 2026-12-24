@@ -20,7 +20,7 @@ const exe = candidates.find((c) => c && existsSync(c)) ?? "blender";
 const run = spawnSync(exe, ["--background", "--factory-startup", "--python-use-system-env", "--python-exit-code", "1", "--python", script, "--", ...rest], {
   env: { ...process.env, PYTHONPATH: path.join(here, "shim") },
   encoding: "utf8",
-  timeout: 240_000,
+  timeout: Number(process.env.BLENDER_TIMEOUT) || 240_000,
 });
 const noise = /^(Blender |TBBmalloc|\s*$|Fra:|Saved:|Time:|\d\d:\d\d\.\d+ +(render|blend|bmesh))/;
 process.stdout.write(`${run.stdout ?? ""}\n${run.stderr ?? ""}`.split(/\r?\n/).filter((l) => !noise.test(l)).join("\n") + "\n");
