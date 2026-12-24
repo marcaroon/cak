@@ -97,57 +97,8 @@
     },
     {
       "check": "Rumah, tembok, motor, atau perabot di jalur jalan gang",
-      "pass": false,
-      "value": [
-        [
-          7,
-          0.652,
-          326.68,
-          -426.42,
-          324.1,
-          -427.83
-        ],
-        [
-          7,
-          0.076,
-          -131.32,
-          958.46,
-          -132.83,
-          958.36
-        ],
-        [
-          7,
-          0.452,
-          892.27,
-          376.61,
-          894.43,
-          377.87
-        ],
-        [
-          7,
-          0.527,
-          466.86,
-          -121.13,
-          466.42,
-          -118.75
-        ],
-        [
-          7,
-          0.968,
-          458.67,
-          -88.54,
-          458.75,
-          -92.07
-        ],
-        [
-          7,
-          0.362,
-          369.99,
-          -150.36,
-          367.91,
-          -150.53
-        ]
-      ],
+      "pass": true,
+      "value": 0,
       "criterion": "0, dengan 1,2 m di tengah gang selalu bebas"
     },
     {
@@ -190,9 +141,9 @@
     "trees": 1703,
     "lamps": 1348,
     "signs": 84,
-    "furniture": 9548,
-    "pagar": 24896,
-    "parkir": 5118,
+    "furniture": 9536,
+    "pagar": 24832,
+    "parkir": 5102,
     "lampu lalu lintas": 23
   },
   "absoluteAccuracy": {
