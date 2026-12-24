@@ -20,6 +20,8 @@ Diperiksa di cabang `claude/k14-kendaraan-80a32d`, Chrome 159, Iris Xe, kualitas
 
 | Pemeriksaan | Hasil |
 | --- | --- |
+| Lint, tipe, tes unit, build | Lulus; 310 tes unit |
+| Tes browser lengkap, dua pekerja | 37 dari 37 lulus pada kode akhir |
 | Dua puluh jenis difoto dari depan, belakang, dan jauh, siang dan malam | Tampil benar; lampu kiri dan kanan menyala bersama; sepeda dan becak tanpa lampu |
 | Lima kendaraan baru pemain difoto dari dua sisi | Tampil benar |
 | Menu Garasi di 1280 × 720, 844 × 390, 640 × 360 | Muat tanpa digulir di ketiganya; di layar pendek daftarnya dua kolom dan tidak menutupi kendaraan |
@@ -35,6 +37,8 @@ Diperiksa di cabang `claude/k14-kendaraan-80a32d`, Chrome 159, Iris Xe, kualitas
 - Draw call paling banyak 345 dan segitiga 508 ribu, naik dari sekitar 321 dan 445 ribu. Kualitas sedang menurunkan resolusi sendiri sampai 1536 × 864 pada satu pengukuran.
 - Pada pengukuran malam pertama ada dua sendatan 563 dan 403 ms di dua detik awal. Dua ulangan tidak mengulangnya (terburuk 50 dan 266 ms). Penyebabnya belum dipastikan.
 - Pada pengukuran ini `master` tidak dibangun ulang; pembandingnya angka K11.
+- Tiga rangkaian tes browser sebelumnya gagal di 9, 3, dan 3 tes. Tiga cacat nyata ditemukan dan diperbaiki: Garasi harus digulir di ponsel, kolomnya sempat menutupi mobil, dan motor yang dipinjam bisa motor sebelahnya. Sisanya kehabisan waktu atau melewatkan tulisan yang tampil sebentar. Sesudah itu `master` dan K14 dijalankan bergantian tiga kali: 36/36 dan 37/37 setiap kali, jadi sisanya diduga karena beban komputer.
+- FPS dan ukuran unduhan diukur sebelum perbaikan terakhir (susunan Garasi, pilihan motor parkir, urutan muat warga) dan tidak diulang.
 - **Belum diuji:** rasa setir oleh pemilik, suara kendaraan baru dengan telinga, dan ponsel fisik.
 
 ## Kamera saat berbelok
