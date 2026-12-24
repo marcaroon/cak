@@ -198,6 +198,7 @@ export function paintFacades(size: number): Uint8Array<ArrayBuffer> {
   }
   for (let l = 0; l < PUBLIC_SIGN_LAYERS; l++) {
     layer(FACADE.publicSign + l, (p) => {
+      p.rect(0, 0, 1, 1, "#333");
       for (let k = 0; k < PUBLIC_SIGNS_PER_LAYER; k++) {
         const [title, bg, fg, sub] = PUBLIC_SIGNS[l * PUBLIC_SIGNS_PER_LAYER + k];
         drawSign(p.color, 0, (1 - (k + 1) / PUBLIC_SIGNS_PER_LAYER) * size, size, size / PUBLIC_SIGNS_PER_LAYER, title, bg, fg, sub || undefined, k % 2);

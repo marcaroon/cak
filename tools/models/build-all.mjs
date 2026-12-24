@@ -11,6 +11,7 @@ const jobs = [
   ["motor", "traffic"],
   ["landmarks"],
   ["facades"],
+  ["icons"],
 ];
 let failed = 0;
 const next = async () => {

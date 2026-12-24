@@ -79,6 +79,19 @@ describe("petak kota", () => {
     const near = manifest.chunks.filter((id) => id.split("_").every((n) => Math.abs(Number(n)) <= 2));
     const built = near.map((id) => buildChunkGeometry(chunk(id), manifest.waterLevel));
     const patches = built.flatMap((g) => [...readCells(g.buildingCells)].map((c) => ({ x0: c.x0 + g.origin[0], z0: c.z0 + g.origin[1], x1: c.x1 + g.origin[0], z1: c.z1 + g.origin[1], top: c.y1 })));
+    // Gedung khas digambar oleh modelnya, disaring dengan satu kotak yang memuat gedung dan menaranya.
+    const khas = new Map<string, (typeof patches)[number]>();
+    for (const id of near) {
+      const { origin: [ox, oz], buildings } = chunk(id);
+      for (const b of buildings) {
+        if (b.s !== 5) continue;
+        const [xs, zs] = [0, 1].map((k) => b.v.filter((_, i) => i % 2 === k).map((v) => v / 100 + (k ? oz : ox)));
+        const key = b.id.split("^")[0];
+        const box = khas.get(key) ?? { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, top: 0 };
+        khas.set(key, { x0: Math.min(box.x0, ...xs), z0: Math.min(box.z0, ...zs), x1: Math.max(box.x1, ...xs), z1: Math.max(box.z1, ...zs), top: Math.max(box.top, b.h / 100) });
+      }
+    }
+    patches.push(...khas.values());
     // Satu array datar, lima angka per tembok: dilewati seluruhnya oleh tiap sinar.
     const walls = new Float64Array(built.reduce((n, g) => n + g.occluders.length, 0));
     let at = 0;

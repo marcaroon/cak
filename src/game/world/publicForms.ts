@@ -282,7 +282,7 @@ export function addPublicForm(mesh: MeshBuilder, b: BuildingData, top: number, r
         mesh.cylinder(mx, height * 0.93, height * 0.945, mz, half * 1.05, 10, accent, FACADE.blank);
         dome(mesh, mx, height * 0.945, mz, half * 0.8, color, 10);
       }
-      publicSign(mesh, f, sign, 0, boardY, 0.2, Math.min(board, 4.4));
+      publicSign(mesh, f, sign, 0, boardY, 0.28, Math.min(board, 4.4));
       break;
     }
     case "church": {

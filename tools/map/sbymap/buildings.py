@@ -112,6 +112,8 @@ def build_buildings(osm: OsmData, roads: list[Road], main_road: BaseGeometry, ar
         landmarks[v["osm"]] = (k, v["height"], v.get("clearance", 0.0))
         # Bangunan tetangga yang ikut tergambar di model yang sama.
         landmarks.update({osm_id: ("", height, 0.0) for osm_id, height in v.get("covers", {}).items()})
+    # Menara gedung khas dari satelit, untuk gedung yang bagian-bagiannya belum digambar di OSM.
+    by_masses = {v["osm"] for v in cfg.get("icons", {}).values() if v.get("masses")}
     uses, storeys = Uses(places), osm_parts(places)
     storey_tree = STRtree([p for p, _ in storeys])
     result: list[Building] = []
@@ -143,10 +145,12 @@ def build_buildings(osm: OsmData, roads: list[Road], main_road: BaseGeometry, ar
             masses = [Part(ring, tags)] if key in landmarks else _masses(ring, tags, inside, field)
             built = [_describe(bid if n == 0 else f"{bid}~{n}", key, m, landmarks, street_tree, street_lines, street_half, cfg) for n, m in enumerate(masses)]
             if key in landmarks and landmarks[key][0]:
-                built += _landmark_towers(bid, ring, inside, landmarks[key][1])
+                split = key in by_masses
+                built += _landmark_towers(bid, ring, [(m.ring, {"height": str(m.measured)}) for m in _masses(ring, tags, inside, field) if m.measured] if split else inside, landmarks[key][1])
             elif key not in landmarks and use:
                 for b in built:
                     b.use = use
+                    b.front = [i for i in b.front if not _buried(b, i, built)]
                 # Papan nama dan kubah cukup di satu gedung: yang paling luas dan terdekat ke jalan.
                 chief = max(built, key=lambda b: (bool(b.front), b.ring.area))
                 rival = grounds.get(ground) if ground >= 0 else None
@@ -160,6 +164,15 @@ def build_buildings(osm: OsmData, roads: list[Road], main_road: BaseGeometry, ar
         report.by_source[b.height_source] = report.by_source.get(b.height_source, 0) + 1
     report.total = len(result)
     return result, report
+
+
+def _buried(b: Building, side: int, built: list[Building]) -> bool:
+    """Sisi muka yang tertutup bagian lain gedung yang sama; papan nama di sana tidak terlihat dari jalan."""
+    (ax, az), (bx, bz) = b.ring.exterior.coords[side], b.ring.exterior.coords[side + 1]
+    reach = 1.0 / (math.hypot(bx - ax, bz - az) or 1.0)
+    mx, mz, nx, nz = (ax + bx) / 2, (az + bz) / 2, (bz - az) * reach, (ax - bx) * reach
+    sides = [Point(mx + nx * s, mz + nz * s) for s in (1, -1)]
+    return any(o is not b and any(o.ring.contains(p) for p in sides) for o in built)
 
 
 def _rank(b: Building) -> float:

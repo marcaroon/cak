@@ -1,12 +1,14 @@
 """Uji pembacaan tinggi gedung dengan raster buatan; tidak memerlukan berkas asli."""
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from shapely.geometry import Polygon, box
+from shapely.geometry.polygon import orient
 
-from sbymap.buildings import Part, _height, _masses
+from sbymap.buildings import Part, _buried, _height, _masses
 from sbymap.heights import HeightField
 from sbymap.uses import Uses, use_of
 
@@ -89,3 +91,11 @@ def test_kegunaan_gedung():
     uses.ground_tree = STRtree([g for _, g in uses.grounds])
     assert uses.find(box(10, 10, 20, 20), {"building": "yes"}) == ("school", 0)
     assert uses.find(box(60, 10, 70, 20), {"building": "yes"}) == ("", -1)
+
+
+def test_muka_yang_tertutup_bagian_lain_bukan_muka():
+    tower, foot = [SimpleNamespace(ring=orient(r, -1.0)) for r in (box(0, 0, 20, 20), box(0, 20, 20, 24))]
+    middle = lambda b, i: [(b.ring.exterior.coords[i][k] + b.ring.exterior.coords[i + 1][k]) / 2 for k in (0, 1)]
+    hidden = [middle(tower, i) for i in range(4) if _buried(tower, i, [tower, foot])]
+    assert hidden == [[10, 20]]
+    assert [middle(foot, i) for i in range(4) if _buried(foot, i, [tower, foot])] == [[10, 20]]

@@ -109,3 +109,11 @@ def load_towers(name):
                 ring = [Vector((ox + b["v"][i] / 100 - cx, -(oz + b["v"][i + 1] / 100 - cz))) for i in range(0, b["r"][0] * 2, 2)]
                 out.append((ring if area(ring) > 0 else ring[::-1], b["h"] / 100))
     return out
+
+
+def centre(name):
+    """Titik berat gedung di peta (x ke timur, z ke selatan); angka model dihitung dari sini."""
+    base = ROOT / "public/maps/surabaya-pusat"
+    base = base / json.loads((base / "latest.json").read_text())["version"]
+    manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
+    return {**manifest["landmarks"], **manifest["facades"], **manifest.get("icons", {})}[name]

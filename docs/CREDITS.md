@@ -52,6 +52,11 @@ Dipakai dengan cara yang sama untuk `khas.glb` (`tools/models/icons.py`): hanya 
 | Balai Kota | [Balai Kota Surabaya](https://commons.wikimedia.org/wiki/File:Balai_Kota_Surabaya.JPG), [Surabaya City Hall](https://commons.wikimedia.org/wiki/File:Surabaya_City_Hall_by_Yamin_Nathaniel.jpg) | Di halaman berkas masing-masing |
 | Balai Pemuda dan Alun-Alun | [Alun-alun Surabaya](https://commons.wikimedia.org/wiki/File:Alun_alun_Surabaya.jpg), [Gedung Merah Putih](https://commons.wikimedia.org/wiki/File:Gedung_Merah_Putih,_Alun-alun_Surabaya.jpg), [Balai Pemuda](https://commons.wikimedia.org/wiki/File:Balai_Pemuda_Surabaya_-_panoramio.jpg) | Ivuvisual, CC BY-SA 4.0; CC0; Vebra, CC BY 3.0 |
 | Monumen Bambu Runcing | [2007](https://commons.wikimedia.org/wiki/File:Monumen_Bambu_Runcing,_2007.jpg), [Monumen Bambu Runcing](https://commons.wikimedia.org/wiki/File:Monumen_Bambu_Runcing_Surabaya.jpg) | Di halaman berkas masing-masing |
+| BG Junction | [BG Junction Surabaya](https://commons.wikimedia.org/wiki/File:BG_Junction_Surabaya.JPG) | Di halaman berkasnya |
+| JW Marriott | [Dari Empire Palace](https://commons.wikimedia.org/wiki/File:JW_Marriott_Hotel_(dh._Hotel_Westin)_Surabaya,_view_from_9th_floor_Empire_Palace_Hotel_-_panoramio.jpg) | Di halaman berkasnya |
+| Masjid Jami Peneleh | [Halaman](https://commons.wikimedia.org/wiki/File:Halaman_sekitar_masjid_Jami_peneleh.jpg), [Jendela](https://commons.wikimedia.org/wiki/File:Jendela_Masjid_Jami_Peneleh.jpg), [Menara](https://commons.wikimedia.org/wiki/File:Masjid_Jami_Peneleh_(5).jpg), hanya gambar kecilnya yang dilihat | Di halaman berkas masing-masing |
+
+Atap dan letak menara Masjid Peneleh ditaksir, karena tidak ada foto seluruh bangunannya. Foto "Pasar Blauran" di Wikimedia Commons ternyata bukan di Surabaya, jadi tidak dipakai.
 
 Pasar Genteng belum punya foto masa kini berlisensi terbuka. Denah, letak, dan tingginya dari data; mukanya rekaan.
 

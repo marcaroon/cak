@@ -78,7 +78,10 @@
       "osm": "n412341170", "height": 2.4, "at": [112.7444085, -7.2677393], "radius": 5.2, "name": "Monumen Bambu Runcing", "angle": 0,
       "grounds": { "discs": [[0, 0, 8.6]], "plaza": [[-1.6, 1.6, -40, 40]] }
     },
-    "pasar_genteng": { "osm": "w449639964", "height": 13.2 }
+    "pasar_genteng": { "osm": "w449639964", "height": 13.2 },
+    "bg_junction": { "osm": "w155883810", "height": 29.0, "masses": true },
+    "jw_marriott": { "osm": "w30411581", "height": 11.0, "masses": true },
+    "masjid_peneleh": { "osm": "w449662088", "height": 5.0, "angle": -20 }
   },
   "routes": [
     {

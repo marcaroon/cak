@@ -16,6 +16,7 @@ from common import MODELS, material, mesh_object, preview_dir, render_views, res
 from facade_kit import Facade, Wall, ccw, create_materials, export, inset, show_vertex_colors
 from footprint import load, load_towers
 from mathutils import Vector
+from slim_glb import slim
 
 WHITE, TRIM, EAVE = "#efece2", "#f7f4ec", "#e4dfd2"
 ROOF, RIDGE = "#a8452c", "#8c3823"
@@ -78,7 +79,7 @@ def windows(f, w, z0, z1, rows, pitch, size, color, frame=WOOD, cols=2, sashes=2
             f.sweep(w, a - 0.12, b + 0.12, 0, 0.12, lo - 0.14, lo, sill)
         if shutters:
             for s0, s1 in ((a - size * 0.46, a - 0.03), (b + 0.03, b + size * 0.46)):
-                f.louvres(w, s0, s1, lo, hi, 0.03, shutters, pitch=0.34, back="#3a2418")
+                f.louvres(w, s0, s1, lo, hi, 0.03, shutters, pitch=0.55, back="#3a2418")
 
 
 def hip(f, q, r, z, rise, over=0.9, color=ROOF):
@@ -114,7 +115,7 @@ def balustrade(f, w, z, h=0.95, color=TRIM, d=-0.25):
     L = w.length
     f.sweep(w, 0, L, d, d + 0.22, z, z + 0.14, color, back=True)
     f.sweep(w, 0, L, d, d + 0.24, z + h - 0.14, z + h, color, back=True)
-    n = max(2, round(L / 0.42))
+    n = max(2, round(L / 0.5))
     for i in range(n):
         s = L * (i + 0.5) / n
         f.sweep(w, s - 0.07, s + 0.07, d + 0.05, d + 0.17, z + 0.14, z + h - 0.14, color, back=True, top=False, bottom=False)
@@ -415,7 +416,7 @@ def pasar_genteng(m):
                     for j in range(5):
                         t = a + (b - a) * (j + 0.5) / 5
                         f.sweep(w, t - 0.36, t + 0.36, -0.7, -0.15, 0, 0.75 + 0.12 * (j % 2), ("#c8923e", "#a6472f", "#d8c25a", "#7c9a48", "#c9c2b0")[(j + k) % 5])
-                f.awning(w, a - 0.2, b + 0.2, 3.75, 1.5, 0.65, cloth[(k * 3 + i) % 4])
+                f.awning(w, a - 0.2, b + 0.2, 3.75, 0.45 if i == 3 else 1.5, 0.3 if i == 3 else 0.65, cloth[(k * 3 + i) % 4])
             # Dua lantai atas: roster beton di antara tiang.
             for z0, z1 in ((5.4, 8.1), (9.5, 12.2)):
                 f.louvres(w, a + 0.1, b - 0.1, z0, z1, -0.02, "#cfc8b4", pitch=0.42, back="#2c2f2e")
@@ -510,7 +511,7 @@ def tunjungan_plaza(m):
         for k in range(int(L // 9)):
             s = 4.5 + k * 9
             if all(abs(s - c) > 3 for c in w.s):
-                f.louvres(w, s - 2.6, s + 2.6, 11.6 if k % 3 else 6.4, 14.8 if k % 3 else 9.4, 0.02, "#9da2a1", pitch=0.5, back="#4e5556")
+                f.louvres(w, s - 2.6, s + 2.6, 11.6 if k % 3 else 6.4, 14.8 if k % 3 else 9.4, 0.02, "#9da2a1", pitch=0.75, back="#4e5556")
     for w, wall, tint in ((north, white, "#4c7f9e"), (east, cream, "#4a6d7d")):
         L = w.length
         f.sweep(w, 0, L, -0.05, 0, 0, 5.2, "#2f3d43", "glass", ends=False, top=False)
@@ -524,7 +525,7 @@ def tunjungan_plaza(m):
         for k in range(round(L / 3)):
             s = (k + 0.5) * L / round(L / 3)
             f.sweep(w, s - 0.05, s + 0.05, 0, 0.12, 9.2, 22.6, "#d5d8d8", top=False, bottom=False)
-    c = east.length * 0.5
+    c = 31
     f.sweep(east, c - 15, c + 15, 0, 2.2, 5.7, top + 2.2, "#4f7f96", "glass", back=True)
     for k in range(11):
         s = c - 15 + 3 * k
@@ -600,11 +601,14 @@ VIEWS = {
 
 
 def main():
+    # Diimpor di sini karena icons_more memakai pembantu dari berkas ini.
+    from icons_more import BUILDERS as MORE, VIEWS as MORE_VIEWS
+
     reset()
     materials = create_materials()
     only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
     objects = []
-    for builder in BUILDERS:
+    for builder in BUILDERS + MORE:
         if only and builder.__name__ != only:
             continue
         ob = builder(materials).build(builder.__name__)
@@ -612,12 +616,14 @@ def main():
         print(f"  {ob.name}: {sum(len(p.vertices) - 2 for p in ob.data.polygons)} segitiga, {len(ob.data.materials)} bahan")
     if not only:
         export(MODELS / "khas.glb", objects)
+        slim(MODELS / "khas.glb")
     folder = preview_dir()
     if folder and only:
         show_vertex_colors(materials)
         mesh_object("ground", [(-900, -900, 0), (900, -900, 0), (900, 900, 0), (-900, 900, 0)], [(0, 1, 2, 3)], [material("g", "#6b7a62", 0.9)])
-        eye, target, lens = VIEWS[only]
+        eye, target, lens = {**VIEWS, **MORE_VIEWS}[only]
         render_views(folder, only, target, {"a": eye}, size=(1100, 720), lens=lens, sun=(0.8, -0.5, 0.0))
 
 
-main()
+if __name__ == "__main__":
+    main()

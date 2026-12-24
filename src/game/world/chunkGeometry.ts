@@ -418,7 +418,7 @@ function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base
   };
   const tiny = e.len < 1.4;
   // Dinding samping ruko biasanya dinding bersama yang polos.
-  const plain = tiny || (b.s === 1 && !isFront) || (b.s === 0 && pick(b.k, 20 + side) < 0.35);
+  const plain = tiny || (!b.u && ((b.s === 1 && !isFront) || (b.s === 0 && pick(b.k, 20 + side) < 0.35)));
   const groundTop = Math.min(top, base + look.groundHeight);
   const face: Face = { mx: (e.ax + e.bx) / 2, mz: (e.az + e.bz) / 2, tx: (e.ax - e.bx) / e.len, tz: (e.az - e.bz) / e.len, nx, nz, len: e.len };
   if (!tiny && base < 1 && b.s < 3 && e.len > 3) addPipe(mesh, face, b.k, side, base, top);
@@ -493,7 +493,8 @@ function addRelief(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, n:
   const face: Face = { mx, mz, tx, tz, nx: n[0], nz: n[2], len: e.len };
   if (b.s < 3) addUpperDepth(mesh, b, face, look.upper, look.wall, groundTop, rows, bays, (top - groundTop) / rows, side);
   if (b.s === 4 || look.upper === FACADE.windowAc || look.upper === FACADE.balcony) return;
-  for (let r = b.s === 1 ? 1 : 0; r < rows; r++) {
+  // Baris terbawah gedung umum dipakai papan namanya.
+  for (let r = b.s === 1 || b.u ? 1 : 0; r < rows; r++) {
     for (let i = 0; i < bays; i++) {
       if (pick(b.k, 200 + r * 13 + i * 3 + side) > 0.2) continue;
       addCompressor(mesh, face, ((i + 0.86) / bays - 0.5) * e.len, groundTop + ((top - groundTop) * (r + 0.2)) / rows);

@@ -25,15 +25,19 @@ const front = (key, u, v, y) => {
 const VIEWS = {
   grahadi: { from: front("grahadi", -8, 74, 3), to: front("grahadi", 6, 0, 5) },
   balai_kota: { from: front("balai_kota", -18, 88, 4), to: front("balai_kota", 2, 0, 7) },
-  balai_pemuda: { from: front("balai_pemuda", 4, 58, 5), to: front("balai_pemuda", -4, 0, 7) },
+  balai_pemuda: { from: [866, 4, 906], to: [896, 8, 879] },
   bambu_runcing: { from: front("bambu_runcing", 10, 27, 2.2), to: front("bambu_runcing", 0, 0, 8) },
-  pasar_genteng: { from: front("pasar_genteng", -72, 58, 5), to: front("pasar_genteng", -12, 12, 7) },
+  pasar_genteng: { from: [336, 4, 288], to: [392, 8, 300] },
+  pasar_genteng_muka: { from: [446, 5, 329], to: [396, 8, 303] },
   tunjungan_plaza: { from: [430, 4, 560], to: [230, 62, 640] },
   basuki_rahmat: { from: [452, 3, 850], to: [380, 24, 760] },
   langit_tunjungan: { from: [16.6, 2.2, 47.5], to: [60, 22, 260] },
   langit_yos_sudarso: { from: [960, 6, 700], to: [300, 70, 640] },
   langit_selatan: { from: [790, 3, 1210], to: [420, 60, 780] },
   dari_atas: { from: [980, 140, 1050], to: [330, 40, 650] },
+  bg_junction: { from: [-300, 6, 34], to: [-372, 27, -40] },
+  jw_marriott: { from: [-176, 6, 352], to: [-256, 48, 412] },
+  masjid_peneleh: { from: [178, 17, -338], to: [150, 6, -311] },
   ...JSON.parse(process.env.VIEWS ?? "{}"),
 };
 const wanted = only && only !== "semua" ? only.split(",") : Object.keys(VIEWS);
