@@ -214,8 +214,9 @@ export class Aftermath {
   }
 
   private dispatch(actor: Actor, x: number, z: number, why: "driver" | "rider", rider: Actor["rider"], shove?: { vx: number; vy: number; vz: number; y: number }): void {
-    actor.rider = 0;
+    // Saat terlalu banyak orang di jalan, pengendaranya tetap di motor; kalau tidak, ia hilang.
     if (this.crews.length >= CREWS || this.crews.some((c) => c.actor === actor)) return;
+    actor.rider = 0;
     const { size } = SPECS[actor.kind];
     const { current: c, yaw } = actor;
     const nose = size.l * 0.35;

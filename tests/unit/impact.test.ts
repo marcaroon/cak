@@ -1,11 +1,14 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { Aftermath } from "@/game/core/Aftermath";
+import type { GameSession } from "@/game/core/GameSession";
 import { RoadGraph } from "@/game/geo/roadGraph";
 import { addTrip } from "@/game/jobs/ledger";
 import { Pedestrians, type CarThreat, type Citizen, type CitizenState, type CrowdFocus, type Errand } from "@/game/people/Pedestrians";
 import { ALL_LINES } from "@/game/people/temper";
 import { readBodywork, saveBodywork } from "@/game/progress/bodywork";
 import { balance, payRepair, readWallet } from "@/game/progress/wallet";
+import type { Actor } from "@/game/traffic/Traffic";
 import { FIXED_DT, SPECS } from "@/game/vehicle/config";
 import { bruise, Damage, lampsOut, MOST_DENTS } from "@/game/vehicle/Damage";
 import { createCity, graphFile, manifest } from "./realMap";
@@ -229,4 +232,24 @@ describe("bekas tabrakan di bodi", () => {
       expect(payRepair(9_000)).toBeFalsy();
     });
   });
+});
+
+it("menjatuhkan banyak motor sekaligus tidak pernah menghilangkan pengendaranya", () => {
+  const actors = Array.from({ length: 7 }, (_, i) => ({
+    id: i + 1, kind: "motor" as const, state: "loose", seed: i / 7, rider: (i % 2 ? 2 : 1) as Actor["rider"], yaw: 0, rest: 0, vacant: false, dent: null,
+    current: { x: i * 3, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1 }, previous: { x: i * 3, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1 },
+  }));
+  const list: { id: number; helmet: number | null }[] = [];
+  const session = {
+    traffic: { movers: actors, parked: [], crashes: actors.map((actor) => ({ actor, speed: 8, vx: 0, vz: 8 })) },
+    car: { impact: 0 },
+    people: { list, events: [], alight: () => { const c = { id: list.length, helmet: null }; list.push(c); return c; }, dismiss: () => undefined },
+  };
+  const aftermath = new Aftermath(session as unknown as GameSession);
+  aftermath.step(FIXED_DT);
+  aftermath.frame(FIXED_DT);
+  expect(list.length).toBeGreaterThanOrEqual(3);
+  // Tiap motor yang kosong punya satu orang di jalan; sisanya tetap diduduki.
+  expect(actors.filter((a) => a.rider === 0).length).toBe(list.length);
+  for (const a of actors) expect(a.vacant).toBe(a.rider === 0);
 });
