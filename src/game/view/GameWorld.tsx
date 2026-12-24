@@ -463,7 +463,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     };
     if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("uji")) {
       const autopilot = (topSpeed?: number) => (session.autopilot = new Autopilot(session.tracker, session.car, topSpeed));
-      Object.assign(window, { __surabaya: { session, streamer, landmarks, daylight, city, crowd, riders, stats, gl, scene, useGame, useSettings, photo, view, autopilot } });
+      Object.assign(window, { __surabaya: { session, streamer, ambience, landmarks, daylight, city, crowd, riders, stats, gl, scene, useGame, useSettings, photo, view, autopilot } });
     }
   }, []);
 
