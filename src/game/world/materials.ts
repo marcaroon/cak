@@ -206,13 +206,14 @@ if (glass > 0.5 && upright && eyeFar < 90.0) {
   float jamb = step(0.3, textureLod(uLayers, vec3(vLayerUv - vec2(0.016, 0.0), vLayer), lod).a);
   reveal = max(lintel, jamb * 0.6) * (1.0 - smoothstep(45.0, 90.0, eyeFar));
 }
+bool homely = vLayer >= ${FACADE.homeDoor}.0 && vLayer < ${FACADE.plank}.0;
 bool airy = vLayer == ${FACADE.warung}.0 || vLayer == ${FACADE.shutterHalf}.0 || vLayer == ${FACADE.arcade}.0 || vLayer == ${FACADE.garage}.0;
 float glazed = airy ? 0.0 : glass;
 vec3 room = vec3(0.0);
 float roomDepth = 0.5;
 vec2 cellId = floor(vLayerUv) + floor(vSeed * 97.0);
 float habit = hash21(cellId + 2.7);
-if (glass > 0.02 && upright && vLayer < ${FACADE.metal}.0) {
+if (glass > 0.02 && upright && (vLayer < ${FACADE.metal}.0 || homely)) {
   bool office = vLayer == ${FACADE.lobby}.0 || vLayer == ${FACADE.strip}.0 || vLayer == ${FACADE.curtain}.0 || vLayer == ${FACADE.mallPanel}.0;
   bool shop = airy || vLayer == ${FACADE.shopGlass}.0;
   float kind = office ? 4.0
@@ -221,7 +222,7 @@ if (glass > 0.02 && upright && vLayer < ${FACADE.metal}.0) {
     : vLayer == ${FACADE.shopGlass}.0 ? (habit < 0.65 ? 2.0 : 0.0)
     : vLayer == ${FACADE.arcade}.0 ? (habit < 0.5 ? 1.0 : 2.0)
     : vLayer == ${FACADE.garage}.0 ? 5.0 : 3.0;
-  vec3 size = shop ? vec3(4.0, 3.6, 4.4) : office ? vec3(3.6, 3.6, 5.0) : vec3(3.3, 3.2, 3.4);
+  vec3 size = shop ? vec3(4.0, 3.6, 4.4) : office ? vec3(3.6, 3.6, 5.0) : homely ? vec3(1.9, 1.8, 3.0) : vec3(3.3, 3.2, 3.4);
   vec2 cell = fract(vLayerUv);
   // Jauh dari kamera ruangan tinggal beberapa piksel, jadi cukup warnanya.
   float nearby = 1.0 - smoothstep(55.0, 80.0, eyeFar);
@@ -252,7 +253,7 @@ if (upright) {
   vec4 patchy = texture(uNoise, vec2(along, vSurfacePos.y) / 23.0 + vSeed);
   vec4 runs = texture(uNoise, vec2(along / 3.1, vSurfacePos.y / 38.0) + vSeed * 3.0);
   float age = 0.35 + 0.65 * fract(vSeed * 13.0);
-  float exposed = vLayer < ${FACADE.metal}.0 || vLayer == ${FACADE.brick}.0 ? 1.0 : 0.25;
+  float exposed = vLayer < ${FACADE.metal}.0 || vLayer == ${FACADE.brick}.0 || vLayer >= ${FACADE.homeDoor}.0 && vLayer < ${FACADE.notice}.0 ? 1.0 : 0.25;
   float runoff = smoothstep(0.5, 0.74, runs.g) * smoothstep(0.34, 0.62, patchy.r);
   float damp = smoothstep(1.5, 0.1, vSurfacePos.y - 0.45 * patchy.b) * smoothstep(0.3, 0.6, patchy.g);
   plain *= mix(vec3(1.0), vec3(0.56, 0.54, 0.48), runoff * age * 0.62 * exposed);
@@ -295,7 +296,7 @@ if (uNight > 0.002) {
   float chance = hash21(cellId * 1.3 + 3.7);
   float mood = hash21(cellId * 1.7 + 9.1);
   vec3 bulb = mood < 0.6 ? vec3(1.0, 0.66, 0.34) : mood < 0.84 ? vec3(1.0, 0.86, 0.66) : vec3(0.74, 0.9, 1.0);
-  if (vLayer >= ${FACADE.sign}.0 && vLayer < ${FACADE.brick}.0 || vLayer >= ${FACADE.banner}.0) totalEmissiveRadiance += texel.rgb * vOpen * uNight * 0.95;
+  if (vLayer >= ${FACADE.sign}.0 && vLayer < ${FACADE.brick}.0 || vLayer >= ${FACADE.banner}.0 && !homely) totalEmissiveRadiance += texel.rgb * vOpen * uNight * 0.95;
   else if (vOpen > 0.5) totalEmissiveRadiance += mix(texel.rgb * (1.0 - paint) * 0.8, room * bulb * mix(1.5, 1.0, roomDepth), glass) * vec3(1.0, 0.9, 0.74) * uNight;
   else totalEmissiveRadiance += room * bulb * glass * step(1.0 - uLit, chance) * (0.3 + 0.7 * fract(chance * 17.0)) * uNight * 1.1;
 }

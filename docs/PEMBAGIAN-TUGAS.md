@@ -35,7 +35,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K10 | Tampilan lebih realistis: langit, cahaya, gedung, jalan, kendaraan, orang, dan tombol sentuh | Claude | Permintaan pemilik | selesai |
 | K11 | Kota Bereaksi: orang bisa tertabrak dan marah, tabrakan berbekas, benda jalan bisa roboh; ditambah lampu kendaraan dan belokan | Claude | Persetujuan pemilik | diperiksa; rasa setir dan suaranya menunggu pemilik |
 | K12 | Lokasi asli dan tinggi gedung | Claude | Disetujui pemilik | selesai di `claude/k12-lokasi-asli-006c46`; penggabungan menunggu pemilik |
-| K13 | Kampung dan gang | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K13 | Kampung dan gang | Claude | Disetujui pemilik | diperiksa di `claude/k13-kampung-8d0a9e`; kemiripannya menunggu pemilik, belum digabung |
 | K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | selesai di `claude/k14-kendaraan-80a32d`; menunggu persetujuan penggabungan dan penilaian rasa setir |
 | K15 | Kegiatan dan gerak warga | Claude | Disetujui pemilik | selesai di `claude/k15-warga-2ebf6b`, menunggu persetujuan pemilik untuk digabung |
 | K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | Disetujui pemilik | diperiksa di `claude/k16-pemain-44259f`; becak menunggu K14, penggabungan menunggu pemilik |

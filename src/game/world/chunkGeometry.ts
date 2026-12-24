@@ -4,6 +4,7 @@ import { addCompressor, addDish, addPipe, addRebar, addServiceDrops, addSideUnit
 import { addFurniture, signUv } from "./furniture";
 import { AD_LAYERS, FACADE, KERB_Y, LIT, MARKING_Y, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
 import { readSpots } from "../people/acts/spots";
+import { addHomeTop, addHomeWall, describeHome } from "./homes";
 import { MeshBuilder, WHITE, type MeshArrays, type Rgb } from "./meshBuilder";
 import { addPublicForm, publicLook } from "./publicForms";
 import { paintSkyline } from "./skyline";
@@ -353,6 +354,7 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
   const parapet = pitched ? 0 : b.s === 3 ? 1.2 : 0.55;
   const look = publicLook(b, describeFacade(b, eaves));
   const front = new Set(b.f);
+  const home = b.a ? describeHome(b) : null;
   mesh.seed = b.k;
 
   let start = 0;
@@ -368,17 +370,18 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
       if (len < 0.05) continue;
       if (base < 3 && ring === 0) walls.add(bx, bz, ax, az, -0.5, Math.min(height, COLLIDER_TOP));
       if ((!landmark || b.o) && base === 0 && ring === 0 && len > 2 && eaves > 2.5) occluders.push(ax, az, bx, bz, eaves);
-      if (!landmark) addWall(mesh, b, look, { ax, az, bx, bz, len }, base, eaves, parapet, ring === 0 && front.has(i), i, shops, anchors);
+      if (home && ring === 0) addHomeWall(mesh, b, home, ax, az, bx, bz, len, i, base, eaves, parapet);
+      else if (!landmark) addWall(mesh, b, look, { ax, az, bx, bz, len }, base, eaves, parapet, ring === 0 && front.has(i), i, shops, anchors);
       else if (base === 0 && ring === 0 && front.has(i) && len > 3) spillLandmark(shops, ax, az, bx, bz, len);
     }
     start += count;
   });
   if (landmark) return;
 
-  if (pitched) addPitchedRoof(mesh, pitched, eaves, b.k);
+  if (pitched) addPitchedRoof(mesh, pitched, eaves, b.k, home ? 0.28 : 0.45, home?.roof, home?.upper);
   else {
     const metal = b.s === 0 || (b.s === 1 && pick(b.k, 8) < 0.35);
-    const layer = metal ? FACADE.roofMetal : FACADE.roofFlat;
+    const layer = home ? FACADE.corrugated : metal ? FACADE.roofMetal : FACADE.roofFlat;
     const v0 = mesh.vertexCount;
     for (let i = 0; i < b.v.length; i += 2) {
       const x = b.v[i] * CM;
@@ -386,7 +389,8 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
       mesh.vertex(x, eaves, z, 0, 1, 0, x / 4, z / 4, metal ? ZINC : WHITE, layer);
     }
     for (let i = 0; i < b.i.length; i += 3) mesh.triangle(v0 + b.i[i], v0 + b.i[i + 1], v0 + b.i[i + 2]);
-    addRoofClutter(mesh, b, eaves);
+    if (home) addHomeTop(mesh, b, home, eaves);
+    else addRoofClutter(mesh, b, eaves);
     if (!base) addRebar(mesh, b, eaves + parapet - 0.02);
   }
   addPublicForm(mesh, b, eaves, pitched ? eaves + (pitched[3] * CM + 0.45) * 0.56 : eaves + parapet);
@@ -608,10 +612,9 @@ function addBladeSign(mesh: MeshBuilder, b: BuildingData, e: Edge, n: readonly [
   shops.push(cx, cz, n[0], n[2], 1.6, 2);
 }
 
-function addPitchedRoof(mesh: MeshBuilder, p: readonly number[], y: number, seed: number): void {
+function addPitchedRoof(mesh: MeshBuilder, p: readonly number[], y: number, seed: number, over = 0.45, skin: { layer: number; color: Rgb } = { layer: FACADE.roofTile, color: choose(ROOF_TILES, seed, 6) }, wall = choose(PASTELS, seed, 1)): void {
   const cx = p[0] * CM;
   const cz = p[1] * CM;
-  const over = 0.45;
   const hl = p[2] * CM + over;
   const hw = p[3] * CM + over;
   const ax = Math.cos(p[4]);
@@ -620,7 +623,7 @@ function addPitchedRoof(mesh: MeshBuilder, p: readonly number[], y: number, seed
   const wz = ax;
   const rise = hw * (0.5 + pick(seed, 9) * 0.16);
   const hip = pick(seed, 10) < 0.6 ? Math.min(hl - 0.2, hw * 0.95) : 0;
-  const color = choose(ROOF_TILES, seed, 6);
+  const color = skin.color;
   const at = (l: number, w: number, h: number): [number, number, number] => [cx + ax * l + wx * w, y + h, cz + az * l + wz * w];
   const slope = Math.hypot(hw, rise);
   const ny = hw / slope;
@@ -632,11 +635,10 @@ function addPitchedRoof(mesh: MeshBuilder, p: readonly number[], y: number, seed
     const normal = [wx * s * nw, ny, wz * s * nw] as const;
     const pts = [at(-hl * s, hw * s, drop), at(hl * s, hw * s, drop), at(ridge * s, 0, rise), at(-ridge * s, 0, rise)];
     const uv = [[-hl, 0], [hl, 0], [ridge, slope], [-ridge, slope]];
-    pts.forEach((q, k) => mesh.vertex(...q, ...normal, uv[k][0] / 2, uv[k][1] / 2, color, FACADE.roofTile));
+    pts.forEach((q, k) => mesh.vertex(...q, ...normal, uv[k][0] / 2, uv[k][1] / 2, color, skin.layer));
     mesh.triangle(i, i + 1, i + 2);
     mesh.triangle(i, i + 2, i + 3);
   }
-  const wall = choose(PASTELS, seed, 1);
   for (const s of [1, -1]) {
     const i = mesh.vertexCount;
     // Ujung: limasan bila hip, pelana berdinding bila tidak.
@@ -646,7 +648,7 @@ function addPitchedRoof(mesh: MeshBuilder, p: readonly number[], y: number, seed
     const w = hip ? hw : hw - over;
     const h0 = hip ? drop : 0;
     const h1 = hip ? rise : rise * (w / hw);
-    const layer = hip ? FACADE.roofTile : FACADE.blank;
+    const layer = hip ? skin.layer : FACADE.blank;
     const c = hip ? color : wall;
     mesh.vertex(...at(end * s, w * s, h0), ...normal, -w / 2, 0, c, layer);
     mesh.vertex(...at(end * s, -w * s, h0), ...normal, w / 2, 0, c, layer);

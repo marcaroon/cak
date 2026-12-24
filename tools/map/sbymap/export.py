@@ -118,7 +118,7 @@ def build_chunks(area, size, surfaces, markings, buildings, props, bridges, yard
         data["lamps"] = [[round((t[0] - ox) * CM), round((t[1] - oz) * CM), t[2], t[3]] for t in own["lamps"]]
         data["signs"] = [[round((t[0] - ox) * CM), round((t[1] - oz) * CM), t[2], t[3]] for t in own["signs"]]
         data["furniture"] = [[round((t[0] - ox) * CM), round((t[1] - oz) * CM), *t[2:]] for t in own["furniture"]]
-        data["fences"] = [[f[0], f[1], *(round((v - o) * CM) for v, o in zip(f[2:], (ox, oz, ox, oz)))] for f in own["fences"]]
+        data["fences"] = [[f[0], f[1], *(round((v - o) * CM) for v, o in zip(f[2:6], (ox, oz, ox, oz))), *f[6:]] for f in own["fences"]]
         data["wires"] = [[round((v - o) * CM) for v, o in zip(w, (ox, oz, ox, oz))] for w in own["wires"]]
         data["footbridges"] = [[round((v - o) * CM) for p in line for v, o in zip(p, (ox, oz))] for line in own["bridges"]]
         chunks[data["id"]] = data
@@ -135,6 +135,9 @@ def _building(b, ox: float, oz: float) -> dict:
         # triangulate() membalik cincin ke CCW, jadi indeks sisi ikut dipetakan.
         n = rings[0]
         out["f"] = sorted((n - 1 - i) % n for i in b.front)
+    if b.alley:
+        n, (character, main, door, *others) = rings[0], b.alley
+        out["a"] = [character, (n - 1 - main) % n, door, *((n - 1 - i) % n for i in others)]
     if b.roof:
         cx, cz, hl, hw, ang = b.roof
         out["p"] = [round((cx - ox) * CM), round((cz - oz) * CM), round(hl * CM), round(hw * CM), ang]

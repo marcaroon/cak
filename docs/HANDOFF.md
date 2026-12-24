@@ -21,6 +21,7 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Tampilan jalan, fasad, langit | `src/game/world/materials.ts`, `sky.ts` |
 | Gambar tekstur kota di Web Worker | `src/game/world/cityTextures.ts`, `paint.worker.ts`, `facadeTextures.ts`, `surfaceTextures.ts`, `signArt.ts` |
 | Pagar, tenda, pot, spanduk, gapura, AC, balkon, talang | `src/game/world/yardProps.ts`, `facadeDetail.ts`, `tools/map/sbymap/yards.py` |
+| Rumah kampung, isi gang, dan gapura bernama (K13) | `tools/map/sbymap/alleys.py`, `src/game/world/homes.ts`, `alleyProps.ts`, `kampungTextures.ts` |
 | Kejar Waktu, checkpoint, GPS | `src/game/modes/TimeTrial.ts`, `gates.ts`, `RouteTracker.ts` |
 | Rekor dan ghost lokal | `src/game/modes/records.ts`, `ghost.ts` |
 | Halaman awal, HUD, peta, sentuh | `src/components`, gayanya di `src/app/globals.css` |
@@ -162,6 +163,8 @@ Ada di cabang `claude/k12-lokasi-asli-006c46`, belum digabung ke `master`. Bagia
 - Blender di komputer ini hanya bisa dijalankan lewat `tools/models/run-blender.mjs`; dipanggil langsung, ia menggantung karena WMI.
 - Dua blok bertanda `BEGIN:nextjs` di `AGENTS.md` ditulis ulang oleh `next dev`. Aturan proyek ditulis di luar blok itu.
 - `npm run map:test` memakai Python sistem, yang di komputer ini tidak punya pytest. Pakai perintah venv di atas.
+- **K13:** permainan siap sekitar 1,6 detik lebih lambat daripada sebelumnya, dan tes browser dengan 3 worker sering melewati batas waktu di laptop ini, di kode sebelum K13 pun begitu. Pakai `--workers=1` untuk hasil yang bisa dipercaya. Rinciannya di `docs/VALIDATION.md`.
+- **K13:** rumah pengisi, isi gang, dan watak kampung adalah taksiran, bukan survei. Watak bisa dikoreksi per nama jalan lewat `alleys.characters` di `tools/map/config.json`.
 - `public/maps` berlisensi ODbL dan harus tetap tersedia bila game dipublikasikan.
 
 ## Jebakan yang sudah pernah kena

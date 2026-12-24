@@ -43,6 +43,7 @@ class Building:
     solid: bool = False  # model fasad yang menutup pandangan sampai setinggi `height`
     use: str = ""  # kegunaan gedung umum, lihat uses.py
     main: bool = False  # gedung utama di lahannya: yang memasang kubah, papan nama, atau tiang bendera
+    alley: list[int] | None = None  # watak kampung, sisi muka di gang, letak pintu (persen), lalu sisi gang lain; diisi alleys.py
 
 
 @dataclass

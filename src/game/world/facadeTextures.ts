@@ -1,4 +1,5 @@
 import { AD_LAYERS, BANNER_LAYERS, FACADE, FACADE_LAYERS, PUBLIC_SIGN_LAYERS, PUBLIC_SIGNS_PER_LAYER, SIGN_LAYERS, SIGNS_PER_LAYER } from "./layers";
+import { paintKampung } from "./kampungTextures";
 import { GLASS, Pen, PLAIN, TINTED } from "./pen";
 import { PUBLIC_SIGNS } from "./publicForms";
 import { ADS, BANNERS, drawAd, drawBanner, drawSign, SIGN_WORDS } from "./signArt";
@@ -11,7 +12,7 @@ import { ADS, BANNERS, drawAd, drawBanner, drawSign, SIGN_WORDS } from "./signAr
  */
 
 /** Alat gambar khusus bangunan di atas Pen. Koordinat 0..1, y dari atas. */
-class Mason extends Pen {
+export class Mason extends Pen {
   /** Bayangan atau cahaya di atas gambar yang ada, tanpa mengubah kanal alpha. */
   tone(x: number, y: number, w: number, h: number, color: string): void {
     const s = this.size;
@@ -171,12 +172,7 @@ const HOLE = "#1c1a18";
 /** Tekstur 512 px dipakai di semua kualitas selain rendah. */
 export function paintFacades(size: number): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(size * size * 4 * FACADE_LAYERS);
-  const layer = (index: number, draw: (p: Mason) => void, grain = 9) => {
-    const p = new Mason(size, 700 + index);
-    draw(p);
-    p.grain(grain);
-    p.writeTo(data, index);
-  };
+  const layer = painter(size, data);
   walls(layer);
   roofs(layer);
   fronts(layer);
@@ -220,6 +216,22 @@ export function paintFacades(size: number): Uint8Array<ArrayBuffer> {
     }, 5);
   }
   return data;
+}
+
+/** Lapisan kampung saja, mulai dari FACADE.homeDoor; digambar worker lain supaya layar pemuatan tidak lebih lama. */
+export function paintHomes(size: number): Uint8Array<ArrayBuffer> {
+  const data = new Uint8Array(size * size * 4 * (FACADE_LAYERS - FACADE.homeDoor));
+  paintKampung(painter(size, data, FACADE.homeDoor));
+  return data;
+}
+
+function painter(size: number, data: Uint8Array<ArrayBuffer>, first = 0): Layer {
+  return (index, draw, grain = 9) => {
+    const p = new Mason(size, 700 + index);
+    draw(p);
+    p.grain(grain);
+    p.writeTo(data, index - first);
+  };
 }
 
 type Layer = (index: number, draw: (p: Mason) => void, grain?: number) => void;
@@ -462,7 +474,6 @@ function fronts(layer: Layer): void {
     p.rect(0.91, 0.375, 0.045, 0.045, "#3c4143");
     p.rect(0.93, 0.1, 0.008, 0.26, "#4a4a46");
     p.rect(0.49, 0.38, 0.055, 0.04, "#2a5d49");
-    p.write("17", 0.5175, 0.401, 0.032, "#f4f1e6");
     p.disc(0.72, 0.13, 0.02, "#f6efd8");
     p.rect(0, 0.88, 0.56, 0.12, "#8b8378");
     p.rect(0.88, 0.88, 0.12, 0.12, "#8b8378");

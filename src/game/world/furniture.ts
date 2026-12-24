@@ -4,6 +4,7 @@ import { LOOSE, type Loosen } from "./looseKinds";
 import { WHITE, type MeshBuilder, type Rgb } from "./meshBuilder";
 import { addCable } from "./facadeDetail";
 import { Stand } from "./Stand";
+import { addAlleyItem } from "./alleyProps";
 import { addYardItem } from "./yardProps";
 
 const CM = 0.01;
@@ -213,7 +214,7 @@ function becak(p: Stand, seed: number): void {
 
 /** Perabot trotoar satu chunk. `poles` menerima x, z, jari-jari, tinggi untuk collider; `props` benda yang bisa roboh, lihat looseKinds.ts. */
 export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[], shops: number[], vendors: number[], posts: number[], props: number[]): void {
-  data.furniture.forEach(([xc, zc, angle, kind, half = 0], i) => {
+  data.furniture.forEach(([xc, zc, angle, kind, half = 0, name], i) => {
     const x = xc * CM;
     const z = zc * CM;
     const seed = xc * 0.013 + zc * 0.0071 + i;
@@ -237,7 +238,7 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
       props.push(first, mesh.vertexCount - first, px, pz, angle, hf, hs, pole, solids.length, what);
     };
     mesh.seed = pick(seed, 99);
-    if (addYardItem(p, kind, seed, half, shops, solid, post, loose)) return;
+    if (addYardItem(p, kind, seed, half, shops, solid, post, loose, name) || addAlleyItem(p, kind, seed, half, shops, solid, post, loose)) return;
     switch (kind) {
       case FURNITURE.utilityPole:
         utilityPole(p, seed);

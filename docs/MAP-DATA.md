@@ -8,7 +8,7 @@
 | Snapshot | 2026-12-23T03:33:21Z |
 | Berkas | `tools/map/raw/tunjungan.osm.json` (20,5 MB, tidak dikirim ke browser) |
 | Kueri | `tools/map/query.overpassql` |
-| Versi peta | `2026.12.23-4-k12` |
+| Versi peta | `2026.12.25-1` |
 | Lisensi | ODbL 1.0, © OpenStreetMap contributors |
 
 SHA-256 snapshot tersimpan di `manifest.json` bersama batas wilayah, origin, dan statistik. Game hanya membaca hasil di `public/maps`; tidak ada kueri ke layanan peta saat bermain.
@@ -22,14 +22,15 @@ Data dari Pemkot Surabaya, DEMNAS, atau survei lapangan belum dipakai.
 | Area yang bisa dijelajahi | 2,83 km² |
 | Area yang diimpor | 4,02 km², termasuk tepi luar sebagai latar |
 | Jalan yang bisa dilalui | 38,7 km, dengan 24,2 km jalan inti |
-| Gedung | 11.108 |
+| Gedung | 11.107 dari denah OSM, ditambah 4.132 rumah pengisi karangan di celah gang |
 | Chunk | 79, masing-masing 256 × 256 m |
 | Lampu lalu lintas | 23 simpang |
-| Tempat parkir | 2.822 |
-| Perabot jalan dan isi halaman | 4.711, ditambah 1.204 pohon dan 1.348 lampu jalan |
-| Pagar | 708 ruas |
-| Pelataran di depan bangunan | 85.406 m² |
-| Ukuran | 4,43 MB |
+| Kendaraan parkir | 5.102, termasuk 2.280 motor di gang |
+| Perabot jalan, isi halaman, dan isi gang | 9.536, ditambah 1.703 pohon dan 1.348 lampu jalan |
+| Pagar, selokan, teras, kanopi, dan ruas lain | 24.832 ruas |
+| Kampung | 343 gang, 35,2 km, dan 91 gapura bernama |
+| Pelataran di depan bangunan | 164.224 m² |
+| Ukuran | 6,98 MB, 2,34 MB setelah gzip |
 
 Area mencakup Tunjungan, Embong Malang, Blauran, Praban, Genteng Kali, Gubernur Suryo, Yos Sudarso, dan Ketabang Kali. Batasnya mengikuti jaringan jalan agar rute bisa diputar secara legal. Di game, batas tampak sebagai pagar dan garis jingga di peta besar.
 
@@ -99,6 +100,14 @@ Periode tiap foto berbeda (2010-an sampai 2026), jadi tampilannya bukan keadaan 
 - `fences`: pagar di tepi persil rumah dan gedung publik dengan celah gerbang, serta pagar seng di sebagian tanah kosong
 - `tactile`: ubin pemandu kuning di trotoar jalan utama, putus di simpang dan di sekitar tiang
 - `furniture`: pot, dagangan, tenda kaki lima, jemuran, tiang bendera, spanduk, gapura di mulut gang, rumpun pisang, dan ilalang
+
+**Kampung dan gang** dibuat oleh `tools/map/sbymap/alleys.py` dengan aturan umum, bukan daftar gang satu per satu. Jadi wilayah baru ikut terisi saat peta diperluas:
+
+- Gang diambil dari jalan permukiman dan jalan setapak OSM yang diapit rumah. Nama di gapura berasal dari nama gang di OSM; gang tanpa nama tidak mendapat gapura
+- Watak gang ditaksir: `old` di dekat sungai (sampai 350 m), `estate` bila rumahnya besar (di atas 135 m²), selain itu `dense`. `alleys.characters` di `config.json` disediakan untuk menggantinya
+- Rumah pengisi berdiri di celah kosong di tepi gang dan **bukan denah OSM**. Celah yang terlalu sempit ditutup tembok, seng, pagar, atau tanaman
+- `a` pada gedung menyimpan watak dan sisi yang menghadap gang; `fences` jenis 4 sampai 10 dan `furniture` jenis 19 sampai 27 berisi selokan, teras, kanopi, tanaman, kabel, paving bercat, pos kamling, warung, musala, dan nisan
+- Letak pos kamling, warung, musala, dan nisan di dalam makam adalah karangan yang wajar, bukan hasil survei
 
 **Sepenuhnya perkiraan:** trotoar, marka, kerb, gang yang melandai, pohon, lampu jalan, tiang dan kabel, gerobak, halte, reklame, rambu, kendaraan parkir, papan nama toko, warna gedung, dan lebar sungai yang tidak memiliki poligon (26 m).
 

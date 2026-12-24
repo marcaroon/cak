@@ -24,6 +24,7 @@ Cuaca dari [BMKG](https://www.bmkg.go.id/data/prakiraan-cuaca), prakiraan untuk 
 | Tempat khas kota dan menara Tunjungan Plaza (`khas.glb`) | Blender, `tools/models/icons.py`, di atas denah OSM |
 | Tekstur jalan, fasad, isi toko, papan toko, spanduk, langit, pohon | Digambar saat game dimuat, `src/game/world` |
 | Pagar, tenda, pot, gapura, jemuran, bendera, unit AC, balkon | Dibentuk saat chunk dimuat, `src/game/world/yardProps.ts` dan `facadeDetail.ts` |
+| Rumah kampung, teras, isi gang, pos kamling, musala, nisan, dan mural | Dibentuk dan digambar saat chunk dimuat, `src/game/world/homes.ts`, `alleyProps.ts`, dan `kampungTextures.ts` |
 | Suara mesin mobil, ban, klakson, jangkrik, penjual keliling, dan cadangan untuk semua rekaman | Disintesis dengan Web Audio, `src/game/audio` |
 | Gambar halaman awal | Tangkapan layar game, `tools/capture-hero.mjs` |
 
@@ -67,6 +68,25 @@ Tinggi menara juga diperiksa dengan [daftar gedung Surabaya di Skyscraper Center
 **Google Street View tidak dipakai.** [Pedomannya](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) melarang membuat data dari citra Street View, termasuk menjiplaknya.
 
 Merek di reklame dan gerobak adalah rekaan. Nama usaha di papan toko bersifat umum dan tidak merujuk ke usaha tertentu. Pengecualiannya nama gedung yang memang menjadi penanda tempat, yaitu Varna Hotel dan Graha Tunjungan. Game ini tidak berafiliasi dengan keduanya.
+
+### Foto rujukan kampung dan gang
+
+Semuanya dari [Wikimedia Commons](https://commons.wikimedia.org/) dan hanya dilihat untuk menaksir bentuk, ukuran, dan warna rumah serta isi gang. Tidak ada yang disalin atau dipakai sebagai tekstur.
+
+| Tema | Foto | Pembuat dan lisensi |
+| --- | --- | --- |
+| Kampung tua | Kampung Lawas Maspati, 2025 (01), (02), (03) | Bahnfrend, CC BY-SA 4.0 |
+| Rumah tua Peneleh | Rumah Lama Gang Peneleh Surabaya; Omah Lawas ing Penelih Surabaya | Fhikri Latifi, CC BY 4.0 |
+| Rumah Plampitan | Rumah Jalan Plampitan; Rumah di Plampitan 2; Rumah Plampitan; Tampak samping Rumah | Tika Yulia, CC BY 4.0 |
+| Gapura | Gapura Kampung Peneleh; Gapura Kampung Peneleh 2 | Hd. Aisya, CC BY 4.0 |
+| Gapura | Gerbang Timur Gang Grahadi | Darrent Tse, CC0 |
+| Musala | Langgar dukur Peneleh (1), (7) | Ulumarifah, CC BY 4.0 |
+| Makam di gang | Makam Ditengah Jalan GG Peneleh | Reski halda, CC0 |
+| Kampung padat Kedungdoro | KITLV 160185, 160187, 160190 | Fridus Steijlen, CC BY 4.0 |
+| Pos kamling | Pos Kamling Kebanaran; Pos Kamling Wonoresik | SATELIT BM9, CC BY-SA 4.0 |
+| Pos kamling | Pos Kamling Jombatan Jombang | Indonesiagood, CC BY 4.0 |
+
+Nama gang di gapura diambil dari nama jalan OpenStreetMap. Nama warung, musala, dan tulisan di papan gang adalah rekaan.
 
 ## Perangkat lunak dan font
 

@@ -18,7 +18,7 @@ from .props import PALM
 from .surfaces import Surfaces, clean, polygons
 
 #: Pagar tempat khas; nomor yang sama dengan FENCE.palace di src/game/world/layers.ts.
-PALACE = 10
+PALACE = 11
 FENCE_INSET = 0.45
 
 
