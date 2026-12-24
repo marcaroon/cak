@@ -191,8 +191,8 @@ SPECS = {
     "minibus": SimpleNamespace(
         kind="van", paint="#e4e4e0", stripe="#2f5d8a", stations=MINIBUS, region=region_for({3, 5, 7, 9}, {4, 6, 8, 10}, 3, None, (2, 10)), axles=(1.62, -1.42), track=0.74, wheel=0.325, arch=0.055, half=0.86,
         door=[(1.17, 1.05), (1.16, 0.80), (1.10, 0.34), (0.30, 0.33), (0.25, 0.75), (0.25, 1.985), (1.08, 1.965), (1.17, 1.90)], hinge=(0.84, 1.17, 0.0), helm=(0.38, 1.42, 1.06), helm_size=1.05, helm_tilt=-42,
-        cabin=(-2.36, 1.90), plates=(0.50, 0.68), dash=(1.70, 0.98, 1.50), seats=(0.86, 0.55), benches=((-0.10, 0.56), (-0.95, 0.56), (-1.75, 0.58)), lamps=(0.50, 0.77, 0.70, 0.86), tails=(0.70, 0.80, 0.86, 1.34), bumper=(0.41, 1.66), back_glass=(0.60, 1.18, 1.82), board=None,
-        slide=[(0.20, 1.08), (0.20, 0.36), (-0.95, 0.36), (-0.95, 1.08)], emblem=(0.10, 1.10, 0.70, 0.98), badge=(0.0, 0.92, 0.42, 0.10)),
+        cabin=(-2.36, 1.90), plates=(0.50, 0.68), dash=(1.70, 0.98, 1.50), seats=(0.86, 0.55), benches=((-0.10, 0.56), (-0.95, 0.56), (-1.75, 0.58)), lamps=(0.50, 0.77, 0.70, 0.86), tails=(0.675, 0.775, 0.72, 1.10), bumper=(0.41, 1.66), back_glass=(0.60, 1.18, 1.82), board=None,
+        slide=[(0.20, 1.08), (0.20, 0.36), (-0.95, 0.36), (-0.95, 1.08)], emblem=(-0.90, 0.02, 0.61, 0.84), badge=(0.0, 0.92, 0.42, 0.10)),
     "boxtruck": SimpleNamespace(
         kind="van", paint="#e9e7e0", stripe="#2f5d8a", stations=CAB, region=region_for({3, 4}, {2, 5}, 2, None, (2, 5)), axles=(2.05, -1.35), track=0.79, wheel=0.38, arch=0.055, half=0.93,
         door=[(2.42, 1.42), (2.40, 1.10), (2.38, 0.90), (1.64, 0.90), (1.60, 1.10), (1.60, 2.21), (2.27, 2.19), (2.37, 1.92)], hinge=(0.91, 2.38, 0.0), helm=(0.42, 2.30, 1.50), helm_size=1.15, helm_tilt=-48,
@@ -806,8 +806,6 @@ def cargo():
         for k in range(6):
             faces.append((i * 7 + k, i * 7 + k + 1, i * 7 + k + 8, i * 7 + k + 7))
     tarp = [mesh_object("tarp", verts, faces, [M["blue"]], smooth=True)]
-    for y in (0.7, 0.0, -0.7):
-        tarp.append(box("rope", (0, y, 0.80), (0.9, 0.025, 0.02), M["white"]))
     out["load_tarp"] = tarp
     # Gundukan pasir untuk truk bak.
     verts, faces = [], []

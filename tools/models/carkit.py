@@ -573,6 +573,9 @@ def fleet_material():
     return m
 
 
+DULL = {"rim": 0.36, "chrome": 0.5}
+
+
 def encode(ob, name):
     """Satukan semua material: warna ke atribut vertex, kelas dan kekasaran ke UV."""
     activate(ob)
@@ -582,6 +585,8 @@ def encode(ob, name):
         b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         key = m.name.split(".")[0]
         color = tuple(b.inputs["Base Color"].default_value)[:3]
+        # Shader armada tidak memantulkan langit pada logam, jadi logam yang terang tampak seperti cat putih.
+        color = tuple(c * DULL.get(key, 1) for c in color)
         table.append((color if key not in ("paint", "decal") else (1, 1, 1), ART.get(key, CLASS.get(key, 1)), b.inputs["Roughness"].default_value, key in ART))
     drawn = [tuple(d.uv) for d in me.uv_layers["art"].data] if "art" in me.uv_layers else None
     while me.uv_layers:
