@@ -1,11 +1,14 @@
 import type { MotionName, MotionSet } from "../motion";
 import type { Guide } from "../OnFoot";
+import type { Citizen } from "../Pedestrians";
 import type { PersonRig } from "../PersonRig";
 
 /** Tombol yang berlaku selama kegiatan, dan yang terjadi bila ditekan. */
 export interface Offer {
   key: "E" | "F" | "Q" | "P" | "Spasi";
   text: string;
+  /** Warga yang dituju, bila ada. */
+  citizen?: Citizen;
   run(): void;
 }
 

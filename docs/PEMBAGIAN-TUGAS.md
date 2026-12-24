@@ -38,7 +38,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K13 | Kampung dan gang | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K15 | Kegiatan dan gerak warga | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
-| K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | Disetujui pemilik | diperiksa di `claude/k16-pemain-44259f`; becak menunggu K14, penggabungan menunggu pemilik |
 | K17 | Ukuran jalan, taman, dan detail kecil | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
 

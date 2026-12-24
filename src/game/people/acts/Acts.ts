@@ -5,7 +5,7 @@ import { balance, payTreat, readWallet } from "../../progress/wallet";
 import type { Actor } from "../../traffic/Traffic";
 import { SPECS, type VehicleKind } from "../../vehicle/config";
 import type { MotionName } from "../motion";
-import type { Citizen } from "../Pedestrians";
+import { TALK_RANGE, type Citizen } from "../Pedestrians";
 import type { FootPose, WalkInput } from "../Walker";
 import type { Act, Offer } from "./Act";
 import { snub, stopCall, type Attitude } from "./attitude";
@@ -27,6 +27,8 @@ const COURT = { build: 90, drop: 120 };
 const QUIET = { wall: 0.6, phone: 1.6, until: 7 };
 const WAIT_SECONDS = 28;
 const TALK = 8;
+/** Selama ini sesudah petunjuk menyapa hilang, tombolnya masih menyapa: mata dan jari butuh waktu. */
+const GRACE = 0.4;
 
 /** Semua yang bisa dilakukan pemain selama tidak menyetir. `GameSession` hanya memanggilnya. */
 export class Acts {
@@ -48,6 +50,8 @@ export class Acts {
   private seat: Spot | null = null;
   private wall: Wall | null = null;
   private readonly told = new Set<string>();
+  /** Warga yang petunjuknya baru saja terbaca di layar. */
+  private read: { citizen: Citizen; left: number } | null = null;
   private readonly services: VehicleKind[] = (Object.keys(SERVICES) as VehicleKind[]).filter((k) => k in SPECS);
 
   constructor(private readonly s: GameSession, private readonly o: SessionOptions) {
@@ -82,27 +86,43 @@ export class Acts {
   }
 
   prompts(): Prompt[] {
-    return this.offers().map(({ key, text }) => ({ key, text }));
+    const offers = this.offers();
+    const citizen = offers.find((o) => o.citizen)?.citizen;
+    if (citizen) this.read = { citizen, left: GRACE };
+    return offers.map(({ key, text }) => ({ key, text }));
   }
 
   /** Jalankan tombol ini. False bila tidak ada artinya sekarang. */
   press(key: Offer["key"]): boolean {
     if (key === "E" && !this.phone.framing && !this.act && this.s.player.mode === "foot") this.look();
-    const offer = this.offers().find((o) => o.key === key);
+    const offer = (key === "F" ? null : this.justRead()?.find((o) => o.key === key)) ?? this.offers().find((o) => o.key === key);
+    this.read = null;
     offer?.run();
     return !!offer;
+  }
+
+  /** Tawaran kepada warga yang petunjuknya baru berganti, misalnya karena ada kursi yang lebih dekat. */
+  private justRead(): Offer[] | null {
+    const { s, read } = this;
+    if (!read || this.phone.framing || this.act || this.court?.holding || s.player.mode !== "foot" || s.talking) return null;
+    const { citizen } = read;
+    const { x, z } = s.player.walker.current;
+    if (!s.people.list.some((c) => c === citizen) || Math.hypot(citizen.x - x, citizen.z - z) > TALK_RANGE + 0.6 || !s.people.open(citizen)) return null;
+    const list: Offer[] = [];
+    this.meet(citizen, list);
+    return list;
   }
 
   private meet(citizen: Citizen, list: Offer[]): void {
     const { s } = this;
     if (citizen.state === "rant") {
-      list.push({ key: "E", text: "Minta maaf", run: () => s.apologize(citizen) });
+      list.push({ key: "E", text: "Minta maaf", citizen, run: () => s.apologize(citizen) });
       return;
     }
     const stall = this.stallOf(citizen);
-    if (stall && !this.snack) list.push({ key: "E", text: "Sapa, beli jajan", run: () => this.shop(citizen, stall) });
-    else list.push({ key: "E", text: "Sapa", run: () => this.greet(citizen, "friendly") });
-    list.push({ key: "Q", text: "Ketus", run: () => this.greet(citizen, "rude") });
+    if (stall && !this.snack) list.push({ key: "E", text: "Sapa, beli jajan", citizen, run: () => this.shop(citizen, stall) });
+    else list.push({ key: "E", text: "Sapa", citizen, run: () => this.greet(citizen, "friendly") });
+    list.push({ key: "Q", text: "Ketus", citizen, run: () => this.greet(citizen, "rude") });
   }
 
   private around(): Offer | null {
@@ -338,6 +358,7 @@ export class Acts {
 
   step(dt: number): void {
     const { player, viewer } = this.s;
+    if (this.read && (this.read.left -= dt) <= 0) this.read = null;
     this.still = player.mode === "foot" && player.walker.speed < 0.1 ? this.still + dt : 0;
     if (player.driving || player.mode === "boarding" || player.mode === "leaving") this.clear();
     if (this.act instanceof Lean) this.act.busy = !!this.snack || this.phone.screen !== "off";

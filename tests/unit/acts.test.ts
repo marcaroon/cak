@@ -3,6 +3,7 @@ import { join } from "node:path";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GROUND_GROUPS, WALL_GROUPS } from "@/game/core/collisionGroups";
+import { Acts } from "@/game/people/acts/Acts";
 import { COURTS, Court, loft } from "@/game/people/acts/Court";
 import { findWall } from "@/game/people/acts/Lean";
 import { MENU, offerLine } from "@/game/people/acts/snacks";
@@ -134,6 +135,65 @@ describe("basket", () => {
   it("lapangannya berasal dari peta dan berukuran wajar", () => {
     expect(COURTS).toHaveLength(5);
     for (const c of COURTS) expect(c.length / c.width).toBeGreaterThan(1.5);
+  });
+});
+
+describe("tombol menyapa", () => {
+  /** Pemain di titik nol, seorang warga 1,5 m di depannya, dan bangku yang baru terlihat lebih dekat. */
+  function scene() {
+    const world = yard();
+    const citizen = { x: 0, y: 0, z: 1.5, yaw: Math.PI, state: "walk", seated: false };
+    const greeted: unknown[] = [];
+    const walked: unknown[] = [];
+    let seats: { x: number; z: number }[] = [];
+    const current = { x: 0, y: 0, z: 0, yaw: 0 };
+    const session = {
+      footCamera: {}, mode: "free", talking: false, canDrive: false, traffic: null, viewer: current,
+      player: { mode: "foot", driving: false, pose: current, walker: { current, grounded: true, speed: 0 }, walkTo: (...a: unknown[]) => walked.push(a) },
+      people: { list: [citizen], nearby: () => (citizen.z < 2.6 ? citizen : null), open: () => citizen.state === "walk" },
+      placeNear: () => null, greetCitizen: (c: unknown) => greeted.push(c),
+    };
+    const streamer = { spotsNear: (_x: number, _z: number, _r: number, kind: number) => (kind === SPOT.seat ? seats : []), solid: () => false };
+    const acts = new Acts(session as never, { rapier: RAPIER, world, streamer } as never);
+    const wait = (seconds: number) => { for (let t = 0; t < seconds; t += DT) acts.step(DT); };
+    const text = () => acts.prompts().map((p) => p.text);
+    return { acts, citizen, greeted, walked, wait, text, bench: () => (seats = [{ x: 0.6, z: 0, yaw: 0, a: 0.458, b: 0, kind: SPOT.seat } as never]) };
+  }
+
+  it("tetap menyapa bila petunjuknya baru saja berganti menjadi duduk", () => {
+    const s = scene();
+    s.wait(0.3);
+    expect(s.text()).toContain("Sapa");
+    s.bench();
+    s.wait(0.22);
+    s.acts.press("E");
+    expect(s.greeted).toEqual([s.citizen]);
+    expect(s.walked).toEqual([]);
+  });
+
+  it("duduk bila petunjuk duduk sudah cukup lama terbaca", () => {
+    const s = scene();
+    s.wait(0.3);
+    s.text();
+    s.bench();
+    s.wait(0.22);
+    expect(s.text()).toEqual(["Duduk"]);
+    s.wait(0.5);
+    s.acts.press("E");
+    expect(s.greeted).toEqual([]);
+    expect(s.walked).toHaveLength(1);
+  });
+
+  it("tidak menyapa warga yang sudah jauh atau sedang terjatuh", () => {
+    for (const gone of [{ z: 5 }, { state: "fall" }]) {
+      const s = scene();
+      s.wait(0.3);
+      expect(s.text()).toContain("Sapa");
+      s.bench();
+      Object.assign(s.citizen, gone);
+      s.acts.press("E");
+      expect(s.greeted).toEqual([]);
+    }
   });
 });
 
