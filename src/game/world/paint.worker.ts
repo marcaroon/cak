@@ -1,15 +1,15 @@
-import { paintFacades } from "./facadeTextures";
+import { paintFacades, paintHomes } from "./facadeTextures";
 import { paintNoise } from "./pen";
 import { paintSurfaces } from "./surfaceTextures";
 
-export type PaintKind = "surface" | "facade" | "noise";
+export type PaintKind = "surface" | "facade" | "homes" | "noise";
 export interface PaintRequest {
   kind: PaintKind;
   size: number;
 }
 export type PaintResponse = { kind: PaintKind; data: Uint8Array<ArrayBuffer> } | { kind: PaintKind; error: string };
 
-const PAINTERS: Record<PaintKind, (size: number) => Uint8Array<ArrayBuffer>> = { surface: paintSurfaces, facade: paintFacades, noise: paintNoise };
+const PAINTERS: Record<PaintKind, (size: number) => Uint8Array<ArrayBuffer>> = { surface: paintSurfaces, facade: paintFacades, homes: paintHomes, noise: paintNoise };
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<PaintRequest>) => void) | null; postMessage(m: PaintResponse, t?: Transferable[]): void };
 

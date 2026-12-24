@@ -171,18 +171,12 @@ const HOLE = "#1c1a18";
 /** Tekstur 512 px dipakai di semua kualitas selain rendah. */
 export function paintFacades(size: number): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(size * size * 4 * FACADE_LAYERS);
-  const layer = (index: number, draw: (p: Mason) => void, grain = 9) => {
-    const p = new Mason(size, 700 + index);
-    draw(p);
-    p.grain(grain);
-    p.writeTo(data, index);
-  };
+  const layer = painter(size, data);
   walls(layer);
   roofs(layer);
   fronts(layer);
   uppers(layer);
   rooms(layer);
-  paintKampung(layer);
   for (let l = 0; l < SIGN_LAYERS; l++) {
     layer(FACADE.sign + l, (p) => {
       p.rect(0, 0, 1, 1, "#333");
@@ -212,6 +206,22 @@ export function paintFacades(size: number): Uint8Array<ArrayBuffer> {
     }, 5);
   }
   return data;
+}
+
+/** Lapisan kampung saja, mulai dari FACADE.homeDoor; digambar worker lain supaya layar pemuatan tidak lebih lama. */
+export function paintHomes(size: number): Uint8Array<ArrayBuffer> {
+  const data = new Uint8Array(size * size * 4 * (FACADE_LAYERS - FACADE.homeDoor));
+  paintKampung(painter(size, data, FACADE.homeDoor));
+  return data;
+}
+
+function painter(size: number, data: Uint8Array<ArrayBuffer>, first = 0): Layer {
+  return (index, draw, grain = 9) => {
+    const p = new Mason(size, 700 + index);
+    draw(p);
+    p.grain(grain);
+    p.writeTo(data, index - first);
+  };
 }
 
 type Layer = (index: number, draw: (p: Mason) => void, grain?: number) => void;

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FACADE_LAYERS, SURFACE_LAYERS } from "./layers";
+import { FACADE, FACADE_LAYERS, SURFACE_LAYERS } from "./layers";
 import type { PaintKind, PaintRequest, PaintResponse } from "./paint.worker";
 
 const NOISE_SIZE = 256;
@@ -34,20 +34,28 @@ export function createCityTextures(anisotropy: number, facadeSize: number): City
   surface.colorSpace = facade.colorSpace = THREE.SRGBColorSpace;
   const noise = repeating(new THREE.DataTexture(null, NOISE_SIZE, NOISE_SIZE), 1);
   const targets: Record<PaintKind, { texture: THREE.DataArrayTexture | THREE.DataTexture; size: number }> = {
-    surface: { texture: surface, size: SURFACE_SIZE }, facade: { texture: facade, size: facadeSize }, noise: { texture: noise, size: NOISE_SIZE },
+    surface: { texture: surface, size: SURFACE_SIZE }, facade: { texture: facade, size: facadeSize }, homes: { texture: facade, size: facadeSize }, noise: { texture: noise, size: NOISE_SIZE },
   };
   let closed = false;
   const workers: Worker[] = [];
+  const parts: { facade?: Uint8Array<ArrayBuffer>; homes?: Uint8Array<ArrayBuffer> } = {};
   const fill = (kind: PaintKind, data: Uint8Array<ArrayBuffer>) => {
     if (closed) return;
+    if (kind === "facade" || kind === "homes") {
+      // Dua worker mengisi satu tekstur; dikirim ke kartu grafis sekali saja, setelah keduanya sampai.
+      parts[kind] = data;
+      if (!parts.facade || !parts.homes) return;
+      parts.facade.set(parts.homes, FACADE.homeDoor * facadeSize * facadeSize * 4);
+      data = parts.facade;
+    }
     (targets[kind].texture.image as { data: Uint8Array | null }).data = data;
     targets[kind].texture.needsUpdate = true;
   };
   const here = async (kind: PaintKind) => {
-    const { paintFacades } = await import("./facadeTextures");
+    const { paintFacades, paintHomes } = await import("./facadeTextures");
     const { paintSurfaces } = await import("./surfaceTextures");
     const { paintNoise } = await import("./pen");
-    fill(kind, { surface: paintSurfaces, facade: paintFacades, noise: paintNoise }[kind](targets[kind].size));
+    fill(kind, { surface: paintSurfaces, facade: paintFacades, homes: paintHomes, noise: paintNoise }[kind](targets[kind].size));
   };
   const paint = (kinds: PaintKind[]) =>
     new Promise<void>((resolve, reject) => {
@@ -74,7 +82,7 @@ export function createCityTextures(anisotropy: number, facadeSize: number): City
     });
   return {
     surface, facade, noise,
-    ready: Promise.all([paint(["facade"]), paint(["surface", "noise"])]).then(() => undefined),
+    ready: Promise.all([paint(["facade"]), paint(["surface", "noise", "homes"])]).then(() => undefined),
     dispose() {
       closed = true;
       for (const w of workers) w.terminate();
