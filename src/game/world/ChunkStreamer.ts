@@ -9,6 +9,7 @@ import type { ChunkGeometry } from "./chunkGeometry";
 import { chunkDistance, planChunks, type ChunkRect, type Focus } from "./chunkPlan";
 import type { WorldMaterials } from "./materials";
 import type { Post } from "../people/Pedestrians";
+import { roleAt } from "../people/workplaces";
 import type { MeshArrays } from "./meshBuilder";
 import { LooseProps, type Plot } from "./LooseProps";
 import { LOOSE } from "./looseKinds";
@@ -163,13 +164,17 @@ export class ChunkStreamer {
   /** Penjual dan pembeli kaki lima dalam `range` meter, yang terdekat dulu. */
   postsNear(x: number, z: number, range: number, count: { trade: number; idle: number }, raining: boolean): Post[] {
     const found: { post: Post; d: number }[] = [];
-    for (const { geometry: { id, origin, posts } } of this.live.values()) {
+    for (const { geometry: { id, origin, posts, vendors } } of this.live.values()) {
+      const carts = Array.from({ length: vendors.length / 2 }, (_, i) => ({ x: vendors[i * 2] + origin[0], z: vendors[i * 2 + 1] + origin[1] }));
       for (let i = 0; i < posts.length; i += 4) {
         const [px, pz] = [posts[i] + origin[0], posts[i + 1] + origin[1]];
         const d = Math.hypot(px - x, pz - z);
         // Bangku tanpa atap kosong saat hujan.
         const idle = posts[i + 3] >> 1;
-        if (d < range && !(raining && idle === 1)) found.push({ d, post: { key: `${id}/${i}`, x: px, z: pz, yaw: posts[i + 2], seat: posts[i + 3] % 2 > 0, idle: idle > 0 } });
+        if (d >= range || (raining && idle === 1)) continue;
+        const seat = posts[i + 3] % 2 > 0;
+        const role = roleAt(px, pz, seat, idle, carts);
+        if (role !== null) found.push({ d, post: { key: `${id}/${i}`, x: px, z: pz, yaw: posts[i + 2], seat, idle: idle > 0, role } });
       }
     }
     const near = found.sort((a, b) => a.d - b.d).map((f) => f.post);

@@ -156,6 +156,14 @@ export class SidewalkNet {
     return { cut, next: { ...on.spot, s: start } };
   }
 
+  /** Jarak dari simpul ini ke tempat orang memotong mulut jalan `edge`, tepat di belakang sudut trotoarnya; null bila bukan persimpangan. */
+  mouth(edge: RoadEdge, start: boolean): number | null {
+    const others = (this.nodes.get(start ? edge.from : edge.to) ?? []).filter((h) => h.edge !== edge);
+    if (others.length < 2) return null;
+    const reach = Math.max(...others.map((h) => h.edge.width / 2 + this.lateral(h.edge)[1])) + 0.8;
+    return reach < this.length(edge) * 0.45 ? reach : null;
+  }
+
   /** Geser `spot` ke titik trotoar yang paling dekat dengan (x, z). */
   private align(spot: SidewalkSpot, x: number, z: number): Placed {
     const total = this.length(spot.edge);

@@ -10,6 +10,8 @@ export class Street {
   readonly events: PeopleEvent[] = [];
   /** Mobil pemain dan kendaraan yang terlempar pada frame ini. */
   cars: CarThreat[] = [];
+  /** Detik sejak permainan dimulai; menyelaraskan orang yang bergantian bicara. */
+  time = 0;
   private readonly ray: RAPIER.Ray;
 
   constructor(readonly rapier: typeof RAPIER, readonly world: RAPIER.World, readonly net: SidewalkNet, readonly ready: (x: number, z: number) => boolean, readonly random: () => number) {
@@ -30,11 +32,25 @@ export class Street {
     return hit ? (hit.collider.shapeType() === 10 ? "pole" : "wall") : null;
   }
 
+  /** Jarak ke tembok pertama pada arah ini; null bila tidak ada, atau yang pertama hanya tiang. */
+  distance(x: number, z: number, dx: number, dz: number, reach: number): number | null {
+    this.ray.origin = { x, y: 1, z };
+    this.ray.dir = { x: dx, y: 0, z: dz };
+    const hit = this.world.castRay(this.ray, reach, true, undefined, BLOCK_RAY_GROUPS);
+    return hit && hit.collider.shapeType() !== 10 ? hit.timeOfImpact : null;
+  }
+
   /** Selesai dengan yang tadi: kembali ke bangku, ke obrolan, atau berjalan lagi. */
   resume(c: Mind, rest: number): void {
     c.phone = null;
+    c.act = null;
+    c.sign = null;
     const o = c.partner;
     if (c.post) c.state = "post";
+    // Penyeberang yang sempat terganggu menyelesaikan penyeberangannya.
+    else if (c.cross) c.state = "cross";
+    else if (c.queue) c.state = "queue";
+    else if (c.roof) c.state = "shelter";
     else if (o?.state === "chat" && o.partner === c && this.list.includes(o)) {
       c.state = "chat";
       c.timer = o.timer;

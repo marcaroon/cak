@@ -1,3 +1,4 @@
+import { FIDGETS, LISTENS, TALKS } from "./acts";
 import type { CrowdFocus, Mind } from "./citizen";
 import type { Placed } from "./SidewalkNet";
 import type { Street } from "./street";
@@ -34,6 +35,8 @@ export class Strolling {
     c.spot = this.street.net.turnBack(c.spot, c.spot.s);
     c.corner = this.street.net.corner(c.spot, c.lateral);
     c.shift = 0;
+    // Jalannya buntu, jadi rencananya tidak berlaku lagi.
+    c.way = [];
   }
 
   lookAhead(c: Mind): void {
@@ -48,31 +51,59 @@ export class Strolling {
     else if (what === "wall") this.turnAround(c);
   }
 
-  /** Memberi jalan pada pemain dan warga lain. */
+  /**
+   * Memberi jalan pada pemain dan warga lain. Yang berpapasan bergeser ke sisi
+   * yang lebih lapang, dan salah satunya melambat bila jalannya sempit.
+   */
   courtesy(c: Mind, focus: CrowdFocus): number {
     const dx = Math.sin(c.yaw);
     const dz = Math.cos(c.yaw);
-    const ahead = (x: number, z: number) => {
-      const ox = x - c.x;
-      const oz = z - c.z;
+    const reach = 1.3 + c.speed * 0.7;
+    let slow = 1;
+    if (focus.player) {
+      const [ox, oz] = [focus.player.x - c.x, focus.player.z - c.z];
       const d = Math.hypot(ox, oz);
-      return d < 1.5 && ox * dx + oz * dz > d * 0.6 ? d : Infinity;
-    };
-    if (focus.player && ahead(focus.player.x, focus.player.z) < 1.1) return 0;
+      const ahead = ox * dx + oz * dz;
+      if (d < 1.1 && ahead > d * 0.6) return 0;
+      // Pemain yang mendekat dari depan diberi jalan sebelum badannya bersentuhan.
+      if (d < reach + 1.4 && ahead > d * 0.8) {
+        this.aside(c, ox * dz - oz * dx);
+        slow = 0.8;
+      }
+    }
     for (const o of this.street.list) {
-      if (o === c || ahead(o.x, o.z) === Infinity) continue;
+      if (o === c) continue;
+      const ox = o.x - c.x;
+      const oz = o.z - c.z;
+      if (Math.abs(ox) > 3.5 || Math.abs(oz) > 3.5) continue;
+      const d = Math.hypot(ox, oz);
+      if (d > reach || ox * dx + oz * dz < d * 0.6 || (c.band && o.band === c.band && d > 0.6)) continue;
+      const facing = Math.cos(o.yaw - c.yaw);
       // Dua orang yang berpapasan kadang saling kenal.
-      if (o.state === "walk" && c.aloof <= 0 && o.aloof <= 0 && Math.cos(o.yaw - c.yaw) < -0.5) {
+      if (o.state === "walk" && !c.band && !o.band && c.aloof <= 0 && o.aloof <= 0 && facing < -0.5) {
         c.aloof = o.aloof = 25;
         if (this.street.random() < 0.35) {
           this.converse(c, o);
           return 0;
         }
       }
-      if (Math.abs(c.shift) < 0.1) c.shift = c.id % 2 ? 0.45 : -0.45;
-      return 0.75;
+      this.aside(c, ox * dz - oz * dx);
+      // Yang nomornya lebih besar mengalah; orang yang diam tidak ditunggu.
+      if (d < 0.9 && facing < 0 && c.id > o.id && o.speed > 0.2) slow = Math.min(slow, 0.45);
+      else slow = Math.min(slow, facing > 0.5 && o.speed > 0.2 ? Math.max(0.5, Math.min(1, o.speed / Math.max(0.3, c.pace) + 0.05)) : 0.8);
     }
-    return 1;
+    return slow;
+  }
+
+  /** Geser jalurnya menjauhi yang datang; `side` positif bila ia berada di kiri. */
+  private aside(c: Mind, side: number): void {
+    if (Math.abs(c.shift) > 0.15) return;
+    const [near, far] = this.street.net.lateral(c.spot.edge);
+    // Jalur bertambah ke arah gedung; bagi yang berjalan dengan jalan di kanannya, itu ke kiri.
+    const left = Math.abs(side) > 0.05 ? side < 0 : true;
+    const out = (left ? 1 : -1) * c.spot.side;
+    const room = out > 0 ? far + 0.3 - c.lateral : c.lateral - near + 0.3;
+    c.shift = room > 0.3 ? out * Math.min(0.55, room) : -out * 0.45;
   }
 
   converse(a: Mind, b: Mind): void {
@@ -82,14 +113,34 @@ export class Strolling {
       c.state = "chat";
       c.timer = timer;
       c.aloof = timer + 60;
+      c.phone = null;
+      c.act = null;
     }
+  }
+
+  /** Gerak dua orang yang mengobrol: bergantian bicara tiap beberapa detik, dan kadang tertawa bersama. */
+  gossip(c: Mind, o: Mind, dt: number): void {
+    const turn = Math.floor(c.timer / 4.5);
+    const mine = Math.abs(turn) % 2 === (c.id < o.id ? 0 : 1);
+    c.act = mine ? TALKS[(c.id + turn) % TALKS.length] : LISTENS[c.id % LISTENS.length];
+    if (!mine) return;
+    if (!c.gesture && this.street.random() < dt * 0.25) c.gesture = this.street.random() < 0.7 ? "listen" : "shrug";
+    if (this.street.random() < dt * 0.035) {
+      c.flourish = this.street.random() < 0.7 ? "laugh" : "guffaw";
+      o.flourish = "laugh";
+    }
+  }
+
+  /** Bangunan terkenal terdekat yang bisa dipotret dari sini. */
+  sight(c: Mind): { x: number; z: number } | undefined {
+    return this.sights.map((s) => ({ s, d: Math.hypot(s.x - c.x, s.z - c.z) })).filter(({ d }) => d > SIGHT.min && d < SIGHT.max).sort((a, b) => a.d - b.d)[0]?.s;
   }
 
   /** Berhenti sejenak: memotret bangunan terkenal, membaca pesan, atau melihat jalan. */
   rest(c: Mind): void {
     c.state = "stand";
     c.timer = 6 + this.street.random() * 12;
-    const sight = this.sights.map((s) => ({ s, d: Math.hypot(s.x - c.x, s.z - c.z) })).filter(({ d }) => d > SIGHT.min && d < SIGHT.max).sort((a, b) => a.d - b.d)[0]?.s;
+    const sight = this.sight(c);
     if (sight && this.street.random() < 0.55) {
       c.phone = "photo";
       c.face = Math.atan2(sight.x - c.x, sight.z - c.z);
@@ -98,8 +149,28 @@ export class Strolling {
     const p = this.street.net.at(c.spot, c.spot.s, c.lateral, this.p);
     // Menghadap jalan, membelakangi gedung.
     c.face = Math.atan2(-p.dz * c.spot.side, p.dx * c.spot.side) + (this.street.random() - 0.5);
-    if (this.street.random() < 0.5) c.phone = "scroll";
+    const { random } = this.street;
+    const roll = random();
+    if (roll < 0.4) c.phone = "scroll";
+    else if (roll < 0.58 && !c.carry) {
+      c.act = "call";
+      c.carry = "phone";
+      c.timer += 6;
+    } else if (roll < 0.74) c.act = random() < 0.5 ? "wait" : "shift";
+    else if (roll < 0.86) c.flourish = FIDGETS[Math.floor(random() * FIDGETS.length)];
     else c.gesture = "look";
+  }
+
+  /** Menunggu dalam antrean atau di emperan: membaca pesan, bergeser tumpuan, atau menggaruk kepala. */
+  await(c: Mind, dt: number): void {
+    c.busy -= dt;
+    if (c.busy > 0 || c.flourish) return;
+    const { random } = this.street;
+    c.busy = 6 + random() * 11;
+    const roll = random();
+    c.phone = roll < 0.4 ? "scroll" : null;
+    c.act = c.phone ? null : roll < 0.75 ? "wait" : "shift";
+    if (roll > 0.88) c.flourish = FIDGETS[Math.floor(random() * 3)];
   }
 
   /** Kegiatan orang di bangku dan halte: membaca pesan, menoleh ke teman sebangku, atau menunggu bus. */

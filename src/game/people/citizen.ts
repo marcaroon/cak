@@ -1,15 +1,21 @@
 import type { Line } from "./dialog";
+import type { Act } from "./acts";
 import type { Ragdoll } from "./Ragdoll";
+import type { Carry, Errands, Outfit } from "./routine";
+import type { Waypoint } from "./journey";
 import type { SidewalkSpot } from "./SidewalkNet";
 import type { Grievance } from "./temper";
 
 /**
  * `stagger` tersenggol, `fall` terlempar dan tergeletak, `rise` bangun, `rant`
- * marah, `watch` menonton kejadian, `return` kembali ke kendaraannya.
+ * marah, `watch` menonton kejadian, `return` kembali ke kendaraannya. `cross`
+ * menyeberang di zebra cross, `queue` mengantre di gerobak, `shelter` berteduh.
  */
-export type CitizenState = "walk" | "stand" | "talk" | "chat" | "dodge" | "guest" | "post" | "stagger" | "fall" | "rise" | "rant" | "watch" | "return";
+export type CitizenState = "walk" | "stand" | "talk" | "chat" | "dodge" | "guest" | "post" | "stagger" | "fall" | "rise" | "rant" | "watch" | "return" | "cross" | "queue" | "shelter";
 /** Gerak tangan orang yang marah; `slam` menggebrak kap. */
 export type ArmUse = "point" | "fist" | "slam";
+/** Aba-aba tangan: menahan kendaraan saat menyeberang, memanggil masuk ke tempat parkir, atau menyapa. */
+export type HandSign = "halt" | "beckon" | "stop";
 /** Yang dilakukan tangannya dengan ponsel. */
 export type PhoneUse = "photo" | "scroll";
 
@@ -22,7 +28,12 @@ export interface Post {
   seat: boolean;
   /** Benar untuk bangku taman dan halte: orangnya bersantai, bukan berjualan atau makan. */
   idle?: boolean;
+  /** Pekerjaan atau kegiatan di tempat ini; tanpa ini ia hanya berdiri atau duduk. */
+  role?: PostRole;
 }
+
+/** `seller` di gerobak, `cook` di tenda, `diner` makan di meja tenda, `guest` duduk di dekat gerobak, `stop` menunggu di halte. */
+export type PostRole = "seller" | "cook" | "diner" | "guest" | "stop" | "parking" | "guard" | "ojek";
 
 export interface Citizen {
   id: number;
@@ -54,7 +65,16 @@ export interface Citizen {
   /** Pincang, 1 sesaat setelah bangun lalu berkurang. */
   limp: number;
   arms: ArmUse | null;
-  /** Yang ditunjuk atau dimarahi. */
+  /** Gerak badan yang diputar berulang selama kegiatannya; null mengikuti berdiri dan berjalan biasa. */
+  act: Act | null;
+  /** Gerak sekali jalan yang diminta; penampil menghapusnya setelah dimainkan. */
+  flourish: Act | null;
+  carry: Carry | null;
+  outfit: Outfit | null;
+  /** Payungnya terbuka karena hujan. */
+  brolly: boolean;
+  sign: HandSign | null;
+  /** Yang ditunjuk, dimarahi, atau diberi aba-aba. */
   target: { x: number; y: number; z: number };
 }
 
@@ -118,6 +138,46 @@ export interface Mind extends Citizen {
   inspect: number;
   /** Benar selama ia berada di luar jalur trotoarnya. */
   astray: boolean;
+  /** Urusannya hari ini dan sisa perjalanannya; null untuk yang sekadar berjalan. */
+  errands: Errands | null;
+  way: Waypoint[];
+  /** Sudah sampai di tujuannya dan tinggal masuk. */
+  arrived: boolean;
+  cross: Crossing | null;
+  band: Band | null;
+  queue: { stall: Stall; place: number } | null;
+  /** Sisa waktu bergegas, misalnya karena diklakson. */
+  rush: number;
+  /** Tempat berteduh yang dituju. */
+  roof: { x: number; z: number; yaw: number } | null;
+}
+
+/** Satu kali menyeberang, dari tepi trotoar sini ke tepi trotoar sana. */
+export interface Crossing {
+  from: { x: number; z: number };
+  to: { x: number; z: number };
+  over: SidewalkSpot;
+  /** Lama menunggu, detik. */
+  wait: number;
+  /** Sudah turun ke jalan. */
+  out: boolean;
+}
+
+/** Orang yang berjalan bersama; yang pertama menentukan arah. */
+export interface Band {
+  members: Mind[];
+  /** Yang sedang bicara, dan sisa waktunya. */
+  speaker: number;
+  turn: number;
+}
+
+/** Gerobak yang dilayani penjualnya, beserta antreannya. */
+export interface Stall {
+  key: string;
+  seller: Mind;
+  line: Mind[];
+  /** Sisa waktu melayani orang terdepan. */
+  serving: number;
 }
 
 export interface CarThreat {
@@ -143,6 +203,8 @@ export interface CrowdFocus {
   car: CarThreat;
   /** Kendaraan warga yang sedang terlempar. */
   loose?: readonly CarThreat[];
+  /** Lalu lintas di sekitar; hanya dihitung bila ada yang hendak menyeberang. */
+  vehicles?: () => readonly CarThreat[];
 }
 
 export const HALF_CAR = { x: 0.87, z: 1.93 };
@@ -160,6 +222,7 @@ export const still = () => ({
   spin: 0, turn: 0, gaze: null, glance: 0, bored: 0, sight: { x: 0, y: 0, z: 0 }, seated: false, phone: null, post: null,
   partner: null, busy: 0, aloof: 0,
   helmet: null, fall: null, rise: 0, limp: 0, arms: null, target: { x: 0, y: 0, z: 0 }, flinch: 0, scare: 0, why: "close" as Grievance, grudge: null, chase: 0, hush: 0, fidget: 0, errand: null, inspect: 0, astray: false,
+  act: null, flourish: null, carry: null, outfit: null, brolly: false, sign: null, errands: null, way: [], arrived: false, cross: null, band: null, queue: null, rush: 0, roof: null,
 });
 
 /** Hentikan kegiatannya: ponsel disimpan, obrolan putus, berdiri dari bangku. */
@@ -169,4 +232,13 @@ export function drop(c: Mind): void {
   c.partner = null;
   c.gesture = null;
   c.arms = null;
+  if (c.act === "call" && c.carry === "phone") c.carry = null;
+  c.act = null;
+  c.flourish = null;
+  c.sign = null;
+  c.roof = null;
+  if (c.queue) {
+    c.queue.stall.line = c.queue.stall.line.filter((o) => o !== c);
+    c.queue = null;
+  }
 }

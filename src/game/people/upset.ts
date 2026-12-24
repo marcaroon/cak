@@ -172,6 +172,8 @@ export class Upset {
     c.speed = c.spin = c.turn = 0;
     c.gaze = null;
     c.astray = true;
+    c.carry = null;
+    c.brolly = false;
     // Terlalu banyak badan sekaligus memberatkan fisika; yang paling lama jatuh dibekukan dulu.
     const live = this.street.list.filter((o) => o.fall?.live);
     if (live.length > FALLS) live[0].fall!.free();
