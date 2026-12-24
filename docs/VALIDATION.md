@@ -52,8 +52,9 @@ Yang ditemukan dan diperbaiki saat menguji:
 - **Kendaraan dari Jalan Baliwerti dianggap melanggar lampu Jalan Praban.** Kedua garis hentinya berdekatan di simpang serong. Aturan yang sama menilai pemain. Kini hanya garis yang searah laju yang dihitung, dan ada tesnya.
 - **Warga berjalan terlalu dekat tembok di trotoar 2 m.** Jalurnya kini di antara tiang dan tembok.
 - **Taman terisi di dalam Hotel Majapahit.** Halaman dalamnya tercatat sebagai taman di OSM; kini dilewati.
+- **Asap knalpot tidak terlihat dan merpati tampak seperti segitiga kertas.** Warna asap sama dengan aspal. Kini asap bensin abu-abu muda, asap solar gelap, dan merpatinya berbadan utuh. Tabel tes di atas diulang sesudahnya; FPS diukur sebelum perbaikan ini.
 
-**Belum diuji:** kemiripan ukuran di lapangan. 22 dari 24 lebar trotoar adalah taksiran dari ruang di denah OSM.
+**Belum diuji:** merpati yang sedang terbang belum tertangkap foto dari dekat, dan kemiripan ukuran di lapangan. 22 dari 24 lebar trotoar adalah taksiran dari ruang di denah OSM.
 
 ## Kamera saat berbelok
 
