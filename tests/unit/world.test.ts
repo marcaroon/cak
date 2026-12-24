@@ -81,7 +81,7 @@ describe("geometri chunk asli", () => {
       const { uv, tint, index } = buildChunkGeometry(chunk(id), manifest.waterLevel).buildings;
       for (let i = 0; i < index.length; i += 3) {
         const layer = tint[index[i] * 4 + 3] & ~LIT;
-        const written = (layer >= FACADE.sign && layer < FACADE.sign + SIGN_LAYERS) || (layer >= FACADE.ads && layer < FACADE.ads + AD_LAYERS) || (layer >= FACADE.banner && layer < FACADE.banner + BANNER_LAYERS);
+        const written = (layer >= FACADE.sign && layer < FACADE.sign + SIGN_LAYERS) || (layer >= FACADE.ads && layer < FACADE.ads + AD_LAYERS) || (layer >= FACADE.banner && layer < FACADE.banner + BANNER_LAYERS) || (layer >= FACADE.mural && layer < FACADE.paver);
         if (!written) continue;
         const [a, b, c] = [index[i] * 2, index[i + 1] * 2, index[i + 2] * 2];
         // Sudut disusun berlawanan jarum jam dari depan, jadi luas UV yang negatif berarti cermin.
@@ -101,7 +101,7 @@ describe("geometri chunk asli", () => {
       expect(g.vendors.length, name).toBe(kind === FURNITURE.cart ? 2 : 0);
       // Penjual dan pembeli selalu ada di gerobak dan tenda, sejangkauan tangan darinya.
       const trade = kind === FURNITURE.cart || kind === FURNITURE.tent;
-      const rest = ({ [FURNITURE.bench]: 1, [FURNITURE.stopSign]: 1, [FURNITURE.shelter]: 2 } as Record<number, number>)[kind] ?? 0;
+      const rest = ({ [FURNITURE.bench]: 1, [FURNITURE.stopSign]: 1, [FURNITURE.shelter]: 2, [FURNITURE.chairs]: 1 } as Record<number, number>)[kind] ?? 0;
       if (!rest) expect(g.posts.length > 0, name).toBe(trade);
       // Di bangku, rambu bus, dan halte orangnya kadang ada, dan selalu ditandai sedang bersantai.
       let people = 0;

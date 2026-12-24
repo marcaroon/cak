@@ -39,6 +39,7 @@ class Building:
     roof: list[float] | None  # cx, cz, setengah panjang, setengah lebar, sudut
     landmark: str = ""
     solid: bool = False  # model fasad yang menutup pandangan sampai setinggi `height`
+    alley: list[int] | None = None  # watak kampung, sisi muka di gang, letak pintu (persen), lalu sisi gang lain; diisi alleys.py
 
 
 @dataclass

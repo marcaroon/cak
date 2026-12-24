@@ -153,7 +153,7 @@ def main() -> int:
             if b.get("m", 0) < CLEARANCE * 100:
                 grounded.append(footprints[-1])
             counts["gedung"] += 1
-        fences += [LineString(np.array(f[2:], dtype=float).reshape(2, 2) / 100 + origin) for f in c["fences"]]
+        fences += [LineString(np.array(f[2:6], dtype=float).reshape(2, 2) / 100 + origin) for f in c["fences"]]
         for key in ("trees", "lamps", "signs", "furniture"):
             counts[key] += len(c[key])
             props += [Point(t[0] / 100 + origin[0], t[1] / 100 + origin[1]) for t in c[key]]

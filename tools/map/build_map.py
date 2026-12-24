@@ -25,7 +25,7 @@ from shapely.geometry import Polygon  # noqa: E402
 from shapely.ops import unary_union  # noqa: E402
 
 from sbymap import buildings as bld  # noqa: E402
-from sbymap import export, markings, osm, props, roads, routes, surfaces, traffic, yards  # noqa: E402
+from sbymap import alleys, export, markings, osm, props, roads, routes, surfaces, traffic, yards  # noqa: E402
 from sbymap.projection import LocalProjection  # noqa: E402
 
 ROOT = HERE.parent.parent
@@ -62,9 +62,12 @@ def main() -> None:
     forecourt = yards.pave_forecourts(surf, built)
     tactile = yards.guiding_path(all_roads, surf, occupied, [b.ring for b in built])
     plots = yards.build_yards(all_roads, surf, built, boundary, occupied)
+    kampung, forecourt = alleys.build_alleys(data, all_roads, surf, built, boundary, forecourt, plots, occupied, cfg)
     for key in ("furniture", "trees", "parked"):
-        furniture[key] += getattr(plots, key)
+        furniture[key] += getattr(plots, key) + getattr(kampung, key)
+    plots.fences += kampung.fences
     log(f"Halaman: {forecourt.area:.0f} m2 pelataran, {len(plots.fences)} ruas pagar, {len(plots.furniture)} isi halaman, {len(plots.trees)} pohon, {len(plots.parked)} motor, {tactile.area / 0.3:.0f} m ubin pemandu")
+    log(f"Kampung: {kampung.stats}")
     bridges = props.footbridges(data, area)
     log(f"Properti: {len(furniture['trees'])} pohon, {len(furniture['lamps'])} lampu, {len(furniture['signs'])} papan nama, {len(bridges)} JPO, {len(furniture['furniture'])} perabot, {len(furniture['wires'])} bentang kabel, {len(furniture['parked'])} kendaraan parkir")
     places = traffic.build_places(data, graph, boundary)
@@ -131,6 +134,7 @@ def main() -> None:
             "edges": len(graph.edges), "buildings": report.total, "buildingHeightSource": report.by_source,
             "buildingsClippedByRoad": report.clipped_by_road, "buildingsDroppedOnRoad": report.dropped_on_road,
             "widthSourceKm": {k: round(v / 1000, 2) for k, v in _km_by_source(graph).items()},
+            "kampung": kampung.stats,
             "restrictions": len(graph.restrictions), "viaWayRestrictionsIgnored": graph.unsupported_restrictions,
         },
     }

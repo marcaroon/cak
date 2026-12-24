@@ -1,6 +1,6 @@
 {
   "mapId": "surabaya-pusat",
-  "version": "2026.12.23-4",
+  "version": "2026.12.23-4-k13",
   "title": "Surabaya Pusat: koridor Tunjungan",
   "crs": "EPSG:32749",
   "origin": { "lon": 112.7371, "lat": -7.256 },
@@ -25,6 +25,7 @@
   "linkLanes": 1,
   "sidewalk": { "trunk": 3.0, "primary": 3.2, "secondary": 2.6, "tertiary": 2.0, "unclassified": 1.4, "residential": 1.2 },
   "sidewalkByName": { "Jalan Tunjungan": 4.8 },
+  "alleys": { "characters": {}, "colonialCemeteries": ["Jalan Makam Peneleh"] },
   "river": { "defaultWidth": 26, "waterLevel": -2.4 },
   "levelHeight": 3.4,
   "landmarks": {

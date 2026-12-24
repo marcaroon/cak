@@ -18,6 +18,8 @@ export interface BuildingData {
   m?: number;
   f?: number[];
   p?: [number, number, number, number, number];
+  /** Rumah kampung: watak, sisi berpintu, letak pintu (persen), lalu sisi lain yang menghadap gang. */
+  a?: number[];
   lm?: string;
   e?: 1;
   /** Model landmark yang menutup pandangan sampai setinggi `h`. */
@@ -48,9 +50,9 @@ export interface ChunkData {
   lamps: [number, number, number, number][];
   signs: [number, number, number, string][];
   /** Perabot jalan: x, z, sudut, jenis (lihat FURNITURE di world/layers.ts), dan setengah lebar untuk gapura. */
-  furniture: [number, number, number, number, number?][];
-  /** Ruas pagar: jenis (lihat FENCE), warna 0..1, x0, z0, x1, z1. */
-  fences: [number, number, number, number, number, number][];
+  furniture: [number, number, number, number, number?, string?][];
+  /** Ruas pagar: jenis (lihat FENCE), warna 0..1, x0, z0, x1, z1, lalu ukuran tambahan untuk ruas gang. */
+  fences: [number, number, number, number, number, number, ...number[]][];
   /** Bentang kabel antar tiang utilitas: x0, z0, x1, z1. */
   wires: [number, number, number, number][];
   footbridges: number[][];

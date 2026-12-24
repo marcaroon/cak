@@ -1,4 +1,5 @@
 import type { ChunkData } from "../geo/mapTypes";
+import { addAlleyStrip, addLettering } from "./alleyProps";
 import { BANNER_LAYERS, FACADE, FENCE, FURNITURE, LIT, RAISED_Y, SIGNS_PER_LAYER } from "./layers";
 import { LOOSE, type Loosen } from "./looseKinds";
 import { WHITE, type MeshBuilder, type Rgb } from "./meshBuilder";
@@ -160,7 +161,7 @@ function banner(p: Stand, seed: number): void {
 }
 
 /** Gapura kampung: dua tiang bertingkat, balok nama, dan mahkota merah putih. */
-function gateway(p: Stand, seed: number, half: number): void {
+function gateway(p: Stand, seed: number, half: number, name = ""): void {
   const paint = choose([[190, 36, 32], [34, 110, 76], [212, 160, 46]] as Rgb[], seed, 1);
   const { layer, uv } = cloth(WELCOME[Math.floor(pick(seed, 2) * WELCOME.length)]);
   for (const s of [-half, half]) {
@@ -176,6 +177,12 @@ function gateway(p: Stand, seed: number, half: number): void {
   p.box(0, 3.95, 0, 0.11, 0.46, half - 0.2, PLASTER, FACADE.blank);
   p.box(0, 4.45, 0, 0.15, 0.05, half - 0.2, paint);
   p.box(0, 3.47, 0, 0.15, 0.05, half - 0.2, paint);
+  if (name) {
+    // Nama kampung di kedua muka balok.
+    p.box(0, 3.96, 0, 0.13, 0.33, half - 0.24, paint);
+    for (const back of [false, true]) addLettering(p, name, back ? -0.136 : 0.136, 3.96, 0.44, half * 2 - 0.72, paint, back);
+    return;
+  }
   const wide = Math.min(half - 0.26, 1.7);
   const tall = wide / 4;
   for (const [f, k] of [[0.118, 1], [-0.118, -1]] as const) p.sheet([[f, 3.96 - tall, wide * k], [f, 3.96 - tall, -wide * k], [f, 3.96 + tall, -wide * k], [f, 3.96 + tall, wide * k]], WHITE, layer, uv, false);
@@ -224,7 +231,7 @@ function weeds(p: Stand, seed: number): void {
 }
 
 /** Isi halaman. Mengembalikan false bila jenisnya bukan milik berkas ini. */
-export function addYardItem(p: Stand, kind: number, seed: number, half: number, shops: number[], solid: (r: number, h: number, f?: number, s?: number) => void, post: (f: number, s: number, toward: 1 | -1, seat: boolean) => void, loose: Loosen): boolean {
+export function addYardItem(p: Stand, kind: number, seed: number, half: number, shops: number[], solid: (r: number, h: number, f?: number, s?: number) => void, post: (f: number, s: number, toward: 1 | -1, seat: boolean) => void, loose: Loosen, name = ""): boolean {
   switch (kind) {
     case FURNITURE.tent:
       tent(p, seed, shops);
@@ -265,7 +272,7 @@ export function addYardItem(p: Stand, kind: number, seed: number, half: number, 
       solid(0.12, 0.3);
       return true;
     case FURNITURE.gateway:
-      gateway(p, seed, half);
+      gateway(p, seed, half, name);
       solid(0.28, 4, 0, -half);
       solid(0.28, 4, 0, half);
       return true;
@@ -277,6 +284,7 @@ export function addYardItem(p: Stand, kind: number, seed: number, half: number, 
 export function addFences(mesh: MeshBuilder, data: ChunkData, block: (ax: number, az: number, bx: number, bz: number, height: number) => void): void {
   for (const [kind, tone, ...at] of data.fences) {
     const [ax, az, bx, bz] = at.map((v) => v * CM);
+    if (addAlleyStrip(mesh, kind, tone, ax, az, bx, bz, at.slice(4), block)) continue;
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.3) continue;
     const [tx, tz] = [(bx - ax) / len, (bz - az) / len];
