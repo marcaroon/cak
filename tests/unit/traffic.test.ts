@@ -228,4 +228,17 @@ describe("arus kendaraan di peta asli", () => {
     expect(traffic.parked).not.toContain(near);
     expect(traffic.parked.length).toBeLessThanOrEqual(before);
   });
+
+  it("meminjamkan motor yang sisi naiknya ditempati pemain, bukan motor yang menempel di sebelahnya", () => {
+    const first = graphFile.parked.find(([kind]) => kind === "motor")!;
+    const { traffic, run } = createTraffic(first[1] / 100, first[2] / 100, 0);
+    run(0.1);
+    const bikes = traffic.parked.filter((a) => FLEET[a.kind].bike);
+    expect(bikes.length).toBeGreaterThan(5);
+    expect(new Set(bikes.map((a) => a.kind)).size).toBeGreaterThan(1);
+    for (const a of bikes) {
+      const out = FLEET[a.kind].size.w / 2 + 0.62;
+      expect(traffic.nearestParked(a.current.x + Math.cos(a.yaw) * out, a.current.z - Math.sin(a.yaw) * out, 2.2)).toBe(a);
+    }
+  });
 });

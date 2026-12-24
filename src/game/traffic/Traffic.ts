@@ -851,24 +851,36 @@ export class Traffic {
     return hit ? 1.5 - hit.timeOfImpact : 0;
   }
 
-  /** Kendaraan parkir terdekat yang masih tegak dan bisa dipinjam. */
+  /**
+   * Kendaraan parkir terdekat yang masih tegak dan bisa dipinjam. Motor diparkir serapat 0,85 m,
+   * jadi di sisi naik satu motor pemain sudah menempel ke motor sebelahnya. Di antara motor yang
+   * terjangkau dipilih yang ditempati pemain: titik naiknya (sisi kiri) atau badannya sendiri.
+   */
   nearestParked(x: number, z: number, range: number): Actor | null {
     let best: Actor | null = null;
     let least = range;
+    let bike: Actor | null = null;
+    let closest = Infinity;
     for (const a of this.parked) {
       if (a.state !== "parked" || 1 - 2 * (a.current.qx ** 2 + a.current.qz ** 2) < 0.8) continue;
-      const { size } = FLEET[a.kind];
+      const { size, bike: twoWheeled } = FLEET[a.kind];
       const dx = x - a.current.x;
       const dz = z - a.current.z;
-      const along = Math.abs(dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw)) - size.l / 2;
-      const across = Math.abs(dx * Math.cos(a.yaw) - dz * Math.sin(a.yaw)) - size.w / 2;
-      const d = Math.hypot(Math.max(0, along), Math.max(0, across));
+      const along = dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw);
+      const left = dx * Math.cos(a.yaw) - dz * Math.sin(a.yaw);
+      const d = Math.hypot(Math.max(0, Math.abs(along) - size.l / 2), Math.max(0, Math.abs(left) - size.w / 2));
+      if (d >= range) continue;
       if (d < least) {
         least = d;
         best = a;
       }
+      const stand = Math.min(Math.hypot(along, left), Math.hypot(along, left - size.w / 2 - 0.62));
+      if (twoWheeled && stand < closest) {
+        closest = stand;
+        bike = a;
+      }
     }
-    return best;
+    return best && FLEET[best.kind].bike ? bike : best;
   }
 
   /** Ambil kendaraan parkir dari jalan karena pemain memakainya. */

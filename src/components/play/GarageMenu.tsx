@@ -53,14 +53,14 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
   });
 
   return (
-    <div ref={body} className="menu-body menu-tall w-[320px]">
+    <div ref={body} className="menu-body menu-tall garage">
       <div className="flex items-baseline justify-between">
         <h2 className="menu-title">Garasi</h2>
         <p className="text-[13px] text-white/60" role="status">Saldo <span className="pl-1 text-white tabular-nums">{formatRupiah(money)}</span></p>
       </div>
       <div>
         <Swatches label="Cat" items={colors} value={wallet.paint} onPick={buy} />
-        <div className="rows mt-2">
+        <div className="rows garage-list mt-2">
           {repair > 0 && (
             <button type="button" className="row min-h-9" disabled={repair > money} aria-label="Perbaiki bodi" onClick={mend}>
               Ketok magic
@@ -97,9 +97,11 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
             );
           })}
         </div>
-        <p className="min-h-9 pt-2 text-[13px] leading-tight text-white/60" aria-live="polite">{message || "Dekati kendaraan yang diparkir untuk naik."}</p>
-        <div className="rows">
-          <button type="button" autoFocus className="row" onClick={onBack}><Icon name="back" />Kembali</button>
+        <div className="garage-foot">
+          <p className="min-h-9 leading-tight text-white/60" aria-live="polite">{message || "Dekati kendaraan yang diparkir untuk naik."}</p>
+          <div className="rows">
+            <button type="button" autoFocus className="row" onClick={onBack}><Icon name="back" />Kembali</button>
+          </div>
         </div>
       </div>
     </div>
