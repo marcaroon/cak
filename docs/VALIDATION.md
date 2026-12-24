@@ -8,11 +8,11 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 223 dari 223 lulus |
+| Tes unit (Vitest) | 224 dari 224 lulus |
 | Tes pipeline (pytest) | 10 dari 10 lulus, diulang saat meninjau C2 dan C3; pipeline tidak berubah |
 | Validasi peta | 20 dari 20 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker |
+| Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker, pada build akhir K11 |
 
 ## Kota Bereaksi (K11)
 
@@ -46,10 +46,27 @@ Yang ditemukan dan diperbaiki saat menguji:
 
 - **Hanya satu sisi lampu yang menyala.** Panel lampu di sisi cermin menghadap ke dalam pada semua kendaraan. Keenam model dibangun ulang, lalu dipotret malam hari dari depan dan belakang. `tests/unit/lamps.test.ts` gagal pada model lama dan lulus pada yang baru.
 - **Keluar ke halaman awal memunculkan `RuntimeError: unreachable`.** Dunia fisika dibebaskan sebelum permainan selesai membersihkan diri, jadi sisa pembersihannya tidak pernah jalan. Sesudah diperbaiki, keluar dan masuk dua kali tidak memunculkan galat.
+- **Pengendara hilang saat banyak motor jatuh bersamaan.** Paling banyak empat orang turun ke jalan sekaligus. Pengendara kelima dulu lenyap dan motornya jalan sendiri; kini ia tetap di motornya.
 - **Penjual gerobak memakai umpatan yang salah.** Menghindar menghapus sebab marahnya. Sebabnya kini diingat sampai ia selesai menghindar.
 - **Satu tes lama sesekali melewati batas 20 detik.** Tes penyaringan gedung butuh 7 detik bila sendirian dan sampai 34 detik saat tujuh proses tes berebut empat inti; di `master` pun begitu. Loop sinarnya kini memakai array datar, dengan jumlah sinar dan petak yang sama persis, dan Vitest memakai satu proses per inti fisik. Batas waktu dan syaratnya tidak diubah.
 
-Tes baru: `impact.test.ts` (9), `loose.test.ts`, `lamps.test.ts`, dan belokan di simpang kota pada `fleet.test.ts`. Tes orang tertabrak dicoba juga pada kode yang sengaja dirusak, dan gagal seperti seharusnya.
+Tes baru: `impact.test.ts` (10), `loose.test.ts`, `lamps.test.ts`, dan belokan di simpang kota pada `fleet.test.ts`. Tes orang tertabrak dicoba juga pada kode yang sengaja dirusak, dan gagal seperti seharusnya.
+
+### Performa dibanding `master`
+
+Build `master` dan K11 diukur bergantian dengan `tools/measure-performance.mjs` (sedang, 1080p, 20 detik, laptop dicolok), masing-masing dua kali. Komputer sedang tidak sepi: layanan audio Realtek memakai satu inti penuh dan Chrome pemilik terbuka.
+
+| Suasana | Build | FPS median | P95 | Frame di atas 33 ms |
+| --- | --- | --- | --- | --- |
+| Siang cerah | `master` | 59,88 | 33,3 dan 33,4 ms | 39 dan 64 |
+| Siang cerah | K11 | 59,88 | 33,1 dan 33,4 ms | 23 dan 56 |
+| Malam hujan | `master` | 59,88 | 33,4 dan 33,4 ms | 49 dan 48 |
+| Malam hujan | K11 | 59,88 | 33,3 dan 33,5 ms | 37 dan 67 |
+
+- Tidak ada perbedaan yang bisa dibedakan dari naik-turunnya pengukuran.
+- **P95 16,8 ms dari K7 dan K10 tidak tercapai kali ini, di `master` pun tidak**, dan resolusinya turun sendiri ke 1344 × 756 sampai 1728 × 972. Ulangi saat komputer sepi sebelum memakai angka ini sebagai patokan.
+- Pengukuran di atas tidak menabrak apa pun. Diukur tersendiri pada 1280 × 720, waktu simulasi per frame naik dari 2,0 ms menjadi 3,6 ms saat satu orang dan tiga benda jatuh (P95 frame 17,6 ms), dan 5,2 ms saat lima orang jatuh sekaligus (P95 frame 33,3 ms). FPS mediannya tetap 60 di keduanya.
+- Unduhan awal 6,18 MB, dibanding 6,16 MB di `master`.
 
 Belum diuji: suara benturan dengan telinga, ponsel fisik, dan browser selain Chrome.
 

@@ -61,12 +61,12 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 223 dari 223 lulus |
+| `npm test` | 224 dari 224 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat meninjau C2 dan C3; pipeline tidak berubah sejak K8 |
 | `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
 | `npm run build` | Berhasil |
 | `npm run test:e2e` | 36 dari 36 lulus di port 3100 |
-| `npm run perf` | K10, sedang 1080p, Iris Xe: 59,88 FPS median dan P95 16,8 ms, siang maupun malam hujan |
+| `npm run perf` | K11, sedang 1080p, Iris Xe: 59,88 FPS median, setara `master` pada kondisi yang sama. P95 33 ms di keduanya karena komputer sedang sibuk; patokan saat sepi tetap K10, 16,8 ms |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
 
@@ -133,7 +133,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 
 - **Pembersihan saat keluar permainan.** `<Physics>` membebaskan dunia fisikanya di `useEffect`, dan milik induk berjalan lebih dulu daripada milik anak. Karena itu `GameWorld` membersihkan diri di `useLayoutEffect`. Bila dipindah kembali, keluar ke halaman awal memunculkan `RuntimeError: unreachable`.
 - **Panel lampu di model.** Panel sisi cermin dulu menghadap ke dalam, jadi hanya satu lampu yang terlihat menyala. `patch()` di `carkit.py` kini membaliknya, dan `tests/unit/lamps.test.ts` menjaganya.
-- **Server yatim di Windows.** Menghentikan `npx next start` kadang hanya mematikan pembungkusnya, dan proses `node`-nya tetap memegang port. Periksa dengan `netstat -ano` setelah menghentikannya, atau jalankan `node node_modules/next/dist/bin/next start` langsung.
+- **Server yatim di Windows.** Menghentikan `npx next start` atau `npx next dev` kadang hanya mematikan pembungkusnya, dan proses `node`-nya tetap memegang port. Server `dev` yang tertinggal juga menghabiskan prosesor dan memori, sehingga tes dan FPS ikut melambat. Periksa dengan `netstat -ano` setelah menghentikannya, atau jalankan `node node_modules/next/dist/bin/next start` langsung.
 - **Nama bahan di model.** `paint` hanya untuk cat kendaraan, karena Garasi mengganti warnanya.
 - **Build lama di port tes.** Pilih `E2E_PORT` yang kosong (bawaan 3100), lalu sesuaikan `--url` untuk pengukuran. Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.
 - **Mixer tidak menulis ulang pose yang sama.** `AnimationMixer` melewati tulang yang nilainya tidak berubah, misalnya selama jeda. Tulang yang diputar sesudah klip harus terdaftar di `ADJUSTED` pada `PersonRig.ts`, kalau tidak putarannya menumpuk tiap frame.
@@ -157,7 +157,7 @@ Untuk memeriksa keadaan game, buka `/play?uji` lalu pakai `window.__surabaya` di
 ## Langkah berikutnya
 
 1. **Codex:** belum ada tugas yang siap, karena C4, C5, dan C7 adalah fitur baru yang ditahan pemilik. Buat cabang berikutnya dari `master` terbaru dan baca `docs/PANDUAN-TAMPILAN.md` dahulu.
-2. **Claude:** menyetel lagi setir, ponsel, dan suara menurut catatan pemilik (K5, K6, K7).
+2. **Claude:** menggabungkan K11 ke `master` setelah pemilik setuju, lalu menyetel lagi setir, ponsel, dan suara menurut catatan pemilik (K5, K6, K7).
 3. **Pemilik:** jalankan `npm run build` lalu `npm run start`, setir mobil dan motor sekitar 10 menit, dan selesaikan satu pesanan makanan serta satu penumpang. Catat keluhan tentang setir, rem, kamera, kepadatan lalu lintas, dan suara. Buka juga dari ponsel di Wi-Fi yang sama dengan "Tampilkan FPS" menyala. Hasilnya menjadi bahan penyetelan K5 dan K6 berikutnya.
 
 Urutan lengkap ada di `docs/PEMBAGIAN-TUGAS.md`, dan alasannya di `docs/ROADMAP.md`.
