@@ -16,17 +16,17 @@ export interface CastMember {
 
 /** Warga yang berjalan di trotoar; dimuat berurutan setelah permainan dimulai. */
 export const CAST: readonly CastMember[] = [
-  { id: "m1", sex: "m", suits: ["school", "pupil", "jog", "hangout"] },
+  { id: "m1", sex: "m", suits: ["sweep", "school", "pupil", "jog", "hangout"] },
   { id: "f1", sex: "f", suits: ["school", "pupil", "hangout", "mosque", "work", "home", "lunch"] },
-  { id: "m2", sex: "m", suits: ["school", "pupil", "hangout", "work", "home", "lunch", "mosque"] },
+  { id: "m2", sex: "m", suits: ["sweep", "school", "pupil", "hangout", "work", "home", "lunch", "mosque"] },
   { id: "f2", sex: "f", suits: ["hangout", "sightsee"] },
   { id: "m3", sex: "m", capped: true, suits: ["hangout", "sightsee"] },
-  { id: "f3", sex: "f", suits: ["market", "shopped", "school", "pupil"] },
+  { id: "f3", sex: "f", suits: ["sweep", "market", "shopped", "school", "pupil"] },
   { id: "m4", sex: "m", capped: true, robed: true, suits: ["mosque"] },
   { id: "f4", sex: "f", robed: true, suits: ["mosque", "market", "shopped"] },
-  { id: "m5", sex: "m", suits: ["work", "home", "lunch", "mosque", "school", "pupil"] },
+  { id: "m5", sex: "m", suits: ["sweep", "work", "home", "lunch", "mosque", "school", "pupil"] },
   { id: "f5", sex: "f", suits: ["work", "home", "lunch"] },
-  { id: "m6", sex: "m", suits: ["jog", "hangout", "mosque"] },
+  { id: "m6", sex: "m", suits: ["sweep", "jog", "hangout", "mosque"] },
   { id: "f6", sex: "f", suits: ["work", "home", "lunch", "market", "school", "pupil"] },
   { id: "m7", sex: "m", guard: true, capped: true },
 ];

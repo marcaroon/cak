@@ -100,10 +100,27 @@ Dicoba di browser dengan build produksi pada kualitas sedang, dengan skrip yang 
 
 - **Lima menit di tiap tempat dijalankan dengan waktu dipercepat**, bukan ditunggu lima menit sungguhan.
 - Ongkos prosesor 13 sampai 17 orang: perilaku 0,1 sampai 0,2 ms per frame (P95 0,4 ms), gerak dan tampilan 0,1 sampai 0,8 ms (P95 1,2 ms). Ongkos di kartu grafis tidak diukur tersendiri.
-- Yang ditemukan dari foto dan diperbaiki: payung menutupi wajah, tali ransel menembus dada lalu menempel ke kepala, orang dewasa bercelana merah SD, dan orang berhenti di aspal sudut jalan.
+- Yang ditemukan dari foto dan diperbaiki: payung menutupi wajah, tali ransel menembus dada lalu menempel ke kepala, orang dewasa bercelana merah SD, penyapu beratasan tanpa lengan, dan orang berhenti di aspal sudut jalan.
 - `tests/unit/doings.test.ts` (6 tes) memeriksa urusan, pekerja menurut jam dan hujan, rombongan, dan penyeberangan.
 
-@@HASIL@@
+Lint, tipe, dan build bersih; tes unit 240 dari 240; tes browser 36 dari 36 di port 3115 dengan 2 worker. Dua putaran sebelumnya masing-masing 35 dari 36, dengan tes gagal yang berbeda karena batas waktu saat komputer penuh. Keduanya lulus tiga kali berturut-turut saat dijalankan sendiri. Sesudah itu hanya pilihan model penyapu di `cast.ts` yang berubah; tes unit diulang penuh, sedangkan dari tes browser hanya `city` dan `foot` (9 dari 9).
+
+### Performa K15 dibanding `master`
+
+Kedua build diukur bergantian (sedang, 1080p, siang cerah, 30 detik):
+
+| Ukuran | `master` | K15 |
+| --- | --- | --- |
+| FPS median | 56,5 dan 56,5 | 56,5 dan 56,5 |
+| P95 | 18,4 dan 18,5 ms | 18,4 dan 18,5 ms |
+| Frame di atas 33 ms | 27 dan 31 | 13 dan 25 |
+| Segitiga terbanyak | 504 dan 477 ribu | 508 dan 544 ribu |
+| Waktu siap | 9,9 dan 11,4 detik | 11,8 dan 12,0 detik |
+| Unduhan awal | 6,18 MB | 8,19 MB |
+| Unduhan sesudah 30 detik | 10,56 MB | 15,81 MB |
+
+- **Median 60 tidak tercapai di putaran ini, di `master` pun tidak.** Keempat hasilnya persis 17,7 ms per frame, jadi kemungkinan irama layarnya yang membatasi; sebabnya tidak diperiksa. Satu pengukuran K15 yang lebih awal (40 detik) mencapai 59,88 FPS dengan P95 33,3 ms.
+- Kecepatan gambar tidak berbeda dari `master`. Harganya ada di unduhan: enam model dan gerakan baru menambah sekitar 5 MB, dan waktu siap bertambah kira-kira satu detik.
 
 Belum diuji: penilaian pemilik atas kegiatan dan geraknya, ponsel fisik, dan reaksi K11 yang dilihat ulang di browser sesudah pemecahan `Pedestrians.ts` (hanya lewat tes unit dan tes browser yang sudah ada).
 

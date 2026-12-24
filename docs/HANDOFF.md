@@ -39,7 +39,7 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu suda
 | Urusan warga menurut jam, cuaca, dan tempat, serta rutenya | `src/game/people/routine.ts`, `journey.ts`, `arrivals.ts` |
 | Pekerja, penjual, dan antrean | `src/game/people/workplaces.ts`, `workers.ts`, `stalls.ts` |
 | Rombongan, menyeberang, berteduh | `src/game/people/bands.ts`, `crossing.ts`, `shelter.ts` |
-| Gerakan warga berlapis dan peralihannya | `src/game/people/acting.ts`, `acts.ts`, `CitizenRig.ts`, `public/models` (`clips-warga.bin`) |
+| Gerakan warga berlapis dan peralihannya | `src/game/people/acting.ts`, `acts.ts`, `CitizenRig.ts`, `public/models/people/clips-warga.bin` |
 | Model, seragam, dan barang bawaan warga | `src/game/people/cast.ts`, `outfits.ts`, `src/game/view/CarryView.ts` |
 | Pengendara motor bertekstur di dekat kamera | `src/game/view/RiderView.ts` |
 | Lalu lintas, lampu merah, kendaraan parkir | `src/game/traffic/Traffic.ts`, `LaneNet.ts`, `Signals.ts`, `src/game/view/FleetView.ts` |
@@ -68,12 +68,12 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 230 dari 230 lulus |
+| `npm test` | 240 dari 240 lulus (K15) |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat meninjau C2 dan C3; pipeline tidak berubah sejak K8 |
 | `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 36 dari 36 lulus di port 3100 |
-| `npm run perf` | K11, sedang 1080p, Iris Xe: 59,88 FPS median, setara `master` pada kondisi yang sama. P95 33 ms di keduanya karena komputer sedang sibuk; patokan saat sepi tetap K10, 16,8 ms |
+| `npm run test:e2e` | 36 dari 36 lulus (K15, port 3115, 2 worker) |
+| `npm run perf` | K11, sedang 1080p, Iris Xe: 59,88 FPS median, setara `master` pada kondisi yang sama. P95 33 ms di keduanya karena komputer sedang sibuk; patokan saat sepi tetap K10, 16,8 ms. K15 diukur bergantian dengan `master`: sama-sama 56,5 FPS median dan P95 18,5 ms |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
 
