@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { LAMP_BULBS, LAMP_POOLS } from "./layers";
 import { SHADE_HEAD, SkyShade } from "./SkyShade";
 
 const TEXELS = 512;
@@ -7,8 +8,8 @@ const SPAN = 420;
 const CELL = SPAN / TEXELS;
 const MOVING = 420;
 
-/** Lampu jalan umum putih hangat, dan lentera keemasan di Jalan Tunjungan. */
-export const LAMP_COLORS = [new THREE.Color(1, 0.74, 0.46), new THREE.Color(1, 0.64, 0.3)] as const;
+/** Per jenis lampu di layers.ts: lampu jalan putih hangat, lentera keemasan, lampu jalan besar, dan lampu taman. */
+export const LAMP_COLORS = [new THREE.Color(1, 0.74, 0.46), new THREE.Color(1, 0.64, 0.3), new THREE.Color(1, 0.8, 0.56), new THREE.Color(1, 0.76, 0.5)] as const;
 export const SHOP_COLORS = [new THREE.Color(1, 0.78, 0.5), new THREE.Color(0.86, 0.94, 1), new THREE.Color(1, 0.6, 0.3)] as const;
 const HEAD = new THREE.Color(1, 0.94, 0.82);
 const TAIL = new THREE.Color(1, 0.06, 0.03);
@@ -19,6 +20,7 @@ uniform sampler2D uPool;
 uniform vec3 uPoolArea;
 uniform float uNight;
 uniform float uWet;
+uniform float uPools;
 uniform float uRain;
 uniform float uClock;
 uniform float uLit;
@@ -266,6 +268,7 @@ export class CityLight {
     uPoolArea: { value: new THREE.Vector3(0, 0, 1 / SPAN) },
     uNight: { value: 0 },
     uWet: { value: 0 },
+    uPools: { value: 0 },
     uRain: { value: 0 },
     uClock: { value: 0 },
     /** Bagian jendela yang masih menyala; berkurang menjelang larut malam. */
@@ -347,19 +350,14 @@ export class CityLight {
     for (const { origin: [ox, oz], lamps, shops } of chunks) {
       lamps.forEach((rows, type) => {
         const c = LAMP_COLORS[type];
+        const [reach, radius, power] = LAMP_POOLS[type];
         for (let i = 0; i < rows.length; i += 5) {
           const x = rows[i] + ox;
           const z = rows[i + 2] + oz;
           const dx = Math.cos(rows[i + 3]);
           const dz = Math.sin(rows[i + 3]);
-          if (type === 0) {
-            pool.add(x + dx * 2.4, z + dz * 2.4, 20, 20, 0, 1, 0, c.r, c.g, c.b, 2.3);
-            glow.add(x + dx * 2.2, rows[i + 1] + 7.86, z + dz * 2.2, 1.5, c.r, c.g, c.b, 1, 0, 0);
-          } else {
-            pool.add(x, z, 17, 17, 0, 1, 0, c.r, c.g, c.b, 2.1);
-            for (const s of [-0.75, 0.75]) glow.add(x + dx * s, rows[i + 1] + 4.12, z + dz * s, 0.95, c.r, c.g, c.b, 1.1, 0, 0);
-            glow.add(x, rows[i + 1] + 4.82, z, 0.95, c.r, c.g, c.b, 1.1, 0, 0);
-          }
+          pool.add(x + dx * reach, z + dz * reach, radius, radius, 0, 1, 0, c.r, c.g, c.b, power);
+          for (const [out, y, spread] of LAMP_BULBS[type]) glow.add(x + dx * out, rows[i + 1] + y, z + dz * out, spread, c.r, c.g, c.b, spread < 1 ? 1.1 : 1, 0, 0);
         }
       });
       for (let i = 0; i < shops.length; i += 6) {

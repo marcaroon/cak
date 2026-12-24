@@ -111,14 +111,19 @@ if (vLayer == ${SURFACE.asphalt}.0) {
   diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.66, 0.74, mid.a);
 }
 // Aspal basah: lebih gelap, dengan genangan di cekungan yang memantulkan langit.
-float wetUp = uWet * smoothstep(0.6, 0.95, dot(normalize(vNormal), viewMatrix[1].xyz));
+float facingUp = smoothstep(0.6, 0.95, dot(normalize(vNormal), viewMatrix[1].xyz));
+float wetUp = uWet * facingUp;
 float soft = vLayer == ${SURFACE.grass}.0 ? 0.25 : vLayer == ${SURFACE.ground}.0 ? 0.6 : 1.0;
 float puddle = 0.0;
-if (wetUp > 0.001) {
+if (uPools * facingUp > 0.001) {
   vec2 pp = mat2(0.8, 0.6, -0.6, 0.8) * vSurfacePos.xz;
   float hollow = texture(uNoise, pp / 24.0 + 0.13).r * 0.62 + mid.a * 0.24 + texture(uNoise, pp / 9.0).g * 0.14;
-  puddle = smoothstep(0.47, 0.66, hollow + uWet * 0.05) * wetUp * soft;
-  diffuseColor.rgb *= mix(1.0, mix(0.62, 0.42, puddle), wetUp);
+  // Selama mengering, genangan menyusut ke cekungan terdalam dengan tepi yang tetap lembap.
+  float shrink = (1.0 - uPools) * 0.17;
+  puddle = smoothstep(0.47 + shrink, 0.66 + shrink * 0.6, hollow + uPools * 0.05) * facingUp * soft * smoothstep(0.0, 0.12, uPools);
+  float rim = smoothstep(0.4 + shrink, 0.52 + shrink, hollow + uPools * 0.05) * soft * smoothstep(0.0, 0.2, uPools);
+  diffuseColor.rgb *= mix(1.0, mix(0.62, 0.42, puddle), max(wetUp, facingUp * rim * 0.8));
+  wetUp = max(wetUp, puddle);
 }
 `;
 
@@ -312,7 +317,7 @@ function layeredMaterial(kind: "surface" | "facade", map: THREE.DataArrayTexture
       // Marka sedikit didekatkan ke kamera agar tidak berkedip dengan aspal di kejauhan.
       shader.vertexShader = shader.vertexShader.replace(
         "#include <project_vertex>",
-        `#include <project_vertex>\nif (vLayer == ${SURFACE.marking}.0 || vLayer == ${SURFACE.tactile}.0) gl_Position.z -= 4e-6 * gl_Position.w;\nelse if (vLayer == ${SURFACE.concrete}.0 && position.y < 0.02) gl_Position.z -= 2e-6 * gl_Position.w;`,
+        `#include <project_vertex>\nif (vLayer == ${SURFACE.marking}.0 || vLayer == ${SURFACE.tactile}.0 || vLayer == ${SURFACE.lid}.0) gl_Position.z -= 4e-6 * gl_Position.w;\nelse if ((vLayer == ${SURFACE.concrete}.0 || vLayer == ${SURFACE.asphalt}.0) && position.y > 0.001 && position.y < 0.02) gl_Position.z -= 2e-6 * gl_Position.w;`,
       );
     }
     shader.fragmentShader = (FRAGMENT_HEAD + (kind === "surface" ? RIPPLE : ROOM) + shader.fragmentShader)

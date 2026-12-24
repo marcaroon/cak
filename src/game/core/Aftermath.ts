@@ -6,6 +6,7 @@ import type { Actor, Crash } from "../traffic/Traffic";
 import { SPECS } from "../vehicle/config";
 import { headingOf } from "../vehicle/ChaseCamera";
 import { bruise, shatters, touchPoint, type BodySize, type Dent } from "../vehicle/Damage";
+import { RAISED_Y } from "../world/layers";
 import { LOOSE, LOOSE_KINDS } from "../world/looseKinds";
 import type { Knock } from "../world/LooseProps";
 import type { GameSession } from "./GameSession";
@@ -162,7 +163,7 @@ export class Aftermath {
     const litter = LITTER[k.kind];
     if (litter && k.speed > 1.5) {
       const n = Math.hypot(k.vx, k.vz) || 1;
-      this.blows.push({ x: k.x, y: Math.min(k.y, 1.1), z: k.z, floor: 0.12, nx: -k.vx / n, nz: -k.vz / n, strength: Math.min(9, k.speed), vx: k.vx, vz: k.vz, actor: null, glass: [], litter });
+      this.blows.push({ x: k.x, y: Math.min(k.y, 1.1), z: k.z, floor: RAISED_Y, nx: -k.vx / n, nz: -k.vz / n, strength: Math.min(9, k.speed), vx: k.vx, vz: k.vz, actor: null, glass: [], litter });
       if (this.blows.length > 12) this.blows.shift();
     }
     this.session.closeStall(k.kind, k.x, k.z);

@@ -38,6 +38,10 @@ export interface ChunkData {
   yard: FlatMesh;
   /** Jalur ubin pemandu di trotoar. */
   tactile: FlatMesh;
+  /** Bekas galian kabel dan pipa yang ditambal, memanjang di aspal. */
+  patches?: FlatMesh;
+  /** Tutup bak kontrol di trotoar: x, z, sudut. */
+  lids?: [number, number, number][];
   /** Tepi aspal bertrotoar. Aspal berada di sisi (-dz, dx) dari arah garis. */
   kerbs: number[][];
   /** Tepi aspal di mulut gang: kerb diturunkan menjadi bidang miring. */
@@ -46,7 +50,8 @@ export interface ChunkData {
   buildings: BuildingData[];
   trees: [number, number, number, number][];
   lamps: [number, number, number, number][];
-  signs: [number, number, number, string][];
+  /** x, z, arah, nama; angka kelima 1 berarti papan taman yang rendah. */
+  signs: [x: number, z: number, heading: number, name: string, park?: number][];
   /** Perabot jalan: x, z, sudut, jenis (lihat FURNITURE di world/layers.ts), dan setengah lebar untuk gapura. */
   furniture: [number, number, number, number, number?][];
   /** Ruas pagar: jenis (lihat FENCE), warna 0..1, x0, z0, x1, z1. */
@@ -99,6 +104,8 @@ export interface GraphFile {
     o: 0 | 1;
     l: number;
     wd: number;
+    /** Lebar trotoar di tiap sisi, meter; 0 bila tidak ada. */
+    sw?: number;
     ws: string;
     k: 0 | 1;
     p: number[];
@@ -131,6 +138,8 @@ export interface MapManifest {
   barriers: number[][];
   spawn: Gate;
   landmarks: Record<string, [number, number]>;
+  /** Nama taman yang punya papan nama. */
+  parks?: string[];
   /** Fasad khas tanpa cerita warga: nama simpul di tunjungan.glb dan titik beratnya. */
   facades: Record<string, [number, number]>;
   source: { provider: string; license: string; attribution: string; attributionUrl: string; snapshot: string; sha256: string };

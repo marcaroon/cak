@@ -25,7 +25,7 @@ from shapely.geometry import Polygon  # noqa: E402
 from shapely.ops import unary_union  # noqa: E402
 
 from sbymap import buildings as bld  # noqa: E402
-from sbymap import export, markings, osm, props, roads, routes, surfaces, traffic, yards  # noqa: E402
+from sbymap import export, markings, osm, parks, props, roads, routes, surfaces, traffic, yards  # noqa: E402
 from sbymap.projection import LocalProjection  # noqa: E402
 
 ROOT = HERE.parent.parent
@@ -53,13 +53,25 @@ def main() -> None:
     footprints = unary_union([p.buffer(0) for _, p, _ in bld.raw_footprints(data) if p.intersects(area)])
     surf = surfaces.build_surfaces(data, all_roads, footprints, area, cfg)
     log("Permukaan selesai")
-    built, report = bld.build_buildings(data, all_roads, surf.main_road, area, cfg)
+    modelled = {v["osm"] for group in ("landmarks", "facades") for v in cfg[group].values()} | {i for v in cfg["facades"].values() for i in v.get("covers", {})}
+    models = unary_union([p.buffer(0) for key, p, _ in bld.raw_footprints(data) if key in modelled])
+    built, report = bld.build_buildings(data, all_roads, surfaces.frontage_clear(all_roads, surf.main_road, models), area, cfg)
     log(f"Gedung: {report}")
-    marks = markings.build_markings(data, all_roads, surf.asphalt, surf.junctions, area, _stop_lines(graph, signals))
+    posts = parks.police_posts(data, built, all_roads, boundary)
+    report.total = len(built)
+    report.by_source = dict(Counter(b.height_source for b in built))
+    marks = markings.build_markings(data, all_roads, surf.asphalt, surf.junctions, area, _stop_lines(graph, signals), surf.lots)
+    patches = markings.service_patches(all_roads, surf.asphalt, surf.junctions, area)
     centers = {b.landmark: (b.ring.centroid.x, b.ring.centroid.y) for b in built if b.landmark}
     furniture = props.build_props(data, all_roads, surf.sidewalk, surf.asphalt, surf.junctions, [b.ring for b in built], centers, boundary)
+    furniture["furniture"] += [[round(x, 2), round(z, 2), round(ang, 3), props.POLICE_POST, half] for x, z, ang, half in posts]
+    used = [(i[0], i[1]) for key in ("trees", "lamps", "signs", "furniture") for i in furniture[key]] + [(p[1], p[2]) for p in furniture["parked"]]
+    green = parks.build_parks(data, surf, built, boundary, cfg, proj, used)
+    for key in ("trees", "lamps", "signs", "furniture"):
+        furniture[key] += getattr(green, key)
+    log(f"Taman: {len(green.names)} bernama, {green.paths:.0f} m2 jalan setapak, {len(green.trees)} pohon, {len(green.furniture)} perabot, {len(green.lamps)} lampu, {green.medians} median ditanami")
     occupied = [(i[0], i[1]) for key in ("trees", "lamps", "signs", "furniture") for i in furniture[key]] + [(p[1], p[2]) for p in furniture["parked"]]
-    forecourt = yards.pave_forecourts(surf, built)
+    forecourt = parks.tidy_frontage(surf, built, all_roads, yards.pave_forecourts(surf, built))
     tactile = yards.guiding_path(all_roads, surf, occupied, [b.ring for b in built])
     plots = yards.build_yards(all_roads, surf, built, boundary, occupied)
     for key in ("furniture", "trees", "parked"):
@@ -71,7 +83,7 @@ def main() -> None:
     log(f"Lalu lintas: {len(signals['junctions'])} simpang berlampu, {len(signals['heads'])} pendekatan, {len(places)} tempat bernama")
 
     size = cfg["chunkSize"]
-    chunks = export.build_chunks(area, size, surf, marks, built, furniture, bridges, forecourt, tactile, plots.fences)
+    chunks = export.build_chunks(area, size, surf, marks, built, furniture, bridges, forecourt, tactile, plots.fences, patches)
     route_list = []
     for spec in cfg["routes"]:
         pts = [tuple(map(float, proj.to_local(lon, lat))) for lon, lat in spec["waypoints"]]
@@ -100,7 +112,7 @@ def main() -> None:
         "names": names,
         "edges": [{
             "w": e.way, "n": name_index[e.name], "c": e.cls + ("_link" if e.link else ""), "a": e.a, "b": e.b, "o": int(e.oneway),
-            "l": e.lanes, "wd": round(e.width, 2), "ws": e.width_source, "k": int(e.core),
+            "l": e.lanes, "wd": round(e.width, 2), "sw": e.sidewalk, "ws": e.width_source, "k": int(e.core),
             "p": [round(v * 100) for p in e.pts for v in p],
         } for e in graph.edges],
         "restrictions": [list(r) for r in graph.restrictions],
@@ -123,6 +135,7 @@ def main() -> None:
         "boundaryWgs84": cfg["playableBoundary"],
         "barriers": [[round(v, 2) for xy in l.coords for v in xy] for l in export.lines_in(boundary.exterior.intersection(surf.asphalt.union(surf.paving))) if l.length > 0.5],
         "spawn": gate, **{group: {k: [round(v, 2) for v in centers[k]] for k in cfg[group]} for group in ("landmarks", "facades")},
+        "parks": green.names,
         "source": {**{k: cfg["source"][k] for k in ("provider", "license", "attribution", "attributionUrl")}, "snapshot": data.snapshot, "sha256": digest},
         "elevation": "datar (0 m); data elevasi belum dipakai",
         "stats": {

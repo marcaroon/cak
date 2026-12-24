@@ -1,6 +1,6 @@
-import { AD_LAYERS, BANNER_LAYERS, FACADE, FACADE_LAYERS, SIGN_LAYERS, SIGNS_PER_LAYER } from "./layers";
+import { AD_LAYERS, BANNER_LAYERS, FACADE, FACADE_LAYERS, HOUSE_DOOR, SIGN_LAYERS, SIGNS_PER_LAYER } from "./layers";
 import { GLASS, Pen, PLAIN, TINTED } from "./pen";
-import { ADS, BANNERS, drawAd, drawBanner, drawSign, SIGN_WORDS } from "./signArt";
+import { ADS, BANNERS, drawAd, drawBanner, drawSign, NOTICES, SIGN_WORDS } from "./signArt";
 
 /**
  * Tekstur dinding, atap, muka toko, dan isi ruangan.
@@ -209,6 +209,9 @@ export function paintFacades(size: number): Uint8Array<ArrayBuffer> {
       for (let i = 0; i < 26; i++) p.fade(i / 26, 0, 1 / 26, 1, `rgba(0,0,0,${p.rnd() * 0.16})`, "rgba(255,255,255,.05)", true);
     }, 5);
   }
+  layer(FACADE.notice, (p) => {
+    NOTICES.forEach((n, k) => drawBanner(p.color, 0, (1 - (k + 1) / SIGNS_PER_LAYER) * size, size, size / SIGNS_PER_LAYER, n));
+  }, 4);
   return data;
 }
 
@@ -436,11 +439,11 @@ function fronts(layer: Layer): void {
   layer(FACADE.houseDoor, (p) => {
     p.plaster();
     p.window(0.08, 0.32, 0.36, 0.34, 2, 1, { frame: "#6d4a32", bars: true, vents: true });
-    p.frame(0.585, 0.27, 0.27, 0.7, 0.022, "#d6cfbf");
-    p.rect(0.585, 0.19, 0.27, 0.05, "#d6cfbf");
+    p.frame(0.585, 0.27, HOUSE_DOOR.w, HOUSE_DOOR.h, 0.022, "#d6cfbf");
+    p.rect(0.585, 0.19, HOUSE_DOOR.w, 0.05, "#d6cfbf");
     for (let i = 0; i < 6; i++) p.rect(0.594 + i * 0.044, 0.2, 0.034, 0.032, "#3b332a");
-    p.rect(0.585, 0.27, 0.27, 0.7, "#6b4329");
-    p.fade(0.585, 0.27, 0.27, 0.7, "rgba(0,0,0,.35)", "rgba(255,220,180,.08)");
+    p.rect(0.585, 0.27, HOUSE_DOOR.w, HOUSE_DOOR.h, "#6b4329");
+    p.fade(0.585, 0.27, HOUSE_DOOR.w, HOUSE_DOOR.h, "rgba(0,0,0,.35)", "rgba(255,220,180,.08)");
     for (const x of [0.605, 0.727]) for (const [y, h] of [[0.31, 0.27], [0.62, 0.3]] as const) {
       p.rect(x, y, 0.108, h, "#523220");
       p.tone(x, y, 0.108, 0.006, "rgba(0,0,0,.5)");

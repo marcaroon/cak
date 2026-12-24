@@ -57,7 +57,7 @@ def places(area: dict) -> list[str]:
 
 
 def sidewalks(area: dict) -> list[str]:
-    graph, known = area["graph"], area["config"]["sidewalkByName"]
+    graph, known = area["graph"], area["config"]["streets"]
     length: Counter = Counter()
     for e in graph["edges"]:
         name = graph["names"][e["n"]] if e.get("n", -1) >= 0 else ""

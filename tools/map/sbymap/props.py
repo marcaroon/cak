@@ -12,13 +12,15 @@ from shapely.prepared import prep
 from .buildings import stable_hash
 from .osm import OsmData
 from .roads import Road
+from .sizes import size
 
-TREE_SPACING = 15.0
-LAMP_SPACING = 30.0
+TREE_SPACING = size("treeSpacing")
 KERB_CLEARANCE = 0.75
 SHADE, TABEBUYA, PALM = 0, 1, 2
 # Perabot jalan. Nomornya dipakai juga oleh FURNITURE di src/game/world/layers.ts.
-UTILITY_POLE, CART, BIN, BENCH, PLANTER, SHELTER, STOP_SIGN, NO_PARKING, BILLBOARD, BECAK, TENT, POTS, CRATES, LAUNDRY, FLAG, BANNER, GATEWAY, BANANA, WEEDS = range(19)
+UTILITY_POLE, CART, BIN, BENCH, PLANTER, SHELTER, STOP_SIGN, NO_PARKING, BILLBOARD, BECAK, TENT, POTS, CRATES, LAUNDRY, FLAG, BANNER, GATEWAY, BANANA, WEEDS, BOLLARD, SHRUB, POLICE_POST = range(22)
+# Jenis lampu; sama dengan LAMP di src/game/world/layers.ts.
+LAMP_STREET, LAMP_CLASSIC, LAMP_ARTERIAL, LAMP_PARK = range(4)
 POLE_SPACING = 36.0
 MAX_WIRE = 58.0
 
@@ -58,22 +60,32 @@ def build_props(osm: OsmData, roads: list[Road], sidewalk: BaseGeometry, asphalt
         return crossings[crossing_index.nearest(p)].distance(p) > 6
 
     lamps, trees = [], []
+    # Papan nama lebih dulu, supaya tiang lampu tidak berdempetan dengannya.
+    signs = _name_signs(roads, junctions, walk, tree_index, building_shapes, boundary)
+    for x, z, *_ in signs:
+        taken[(int(x // 8), int(z // 8))].append((x, z))
     for r in roads:
         if not r.main or r.link or r.bridge:
             continue
+        kind = LAMP_CLASSIC if r.style.get("lamps") == "classic" else LAMP_ARTERIAL if r.cls in ("trunk", "primary") else LAMP_STREET
+        spacing = size("lampArterialSpacing" if kind == LAMP_ARTERIAL else "lampSpacing")
         for side in (-1, 1):
             phase = 0.3 if side < 0 else 0.8
-            for x, z, ang in _side_points(r, side, r.width / 2 + 0.9, LAMP_SPACING, phase):
-                if usable(x, z, 0.5) and free(x, z, 5):
-                    # Lengan lampu mengarah ke jalan.
-                    lamps.append([round(x, 2), round(z, 2), round(ang - side * math.pi / 2, 3), 1 if r.name == "Jalan Tunjungan" else 0])
-                    taken[(int(x // 8), int(z // 8))].append((x, z))
+            for x, z, ang in _side_points(r, side, r.width / 2 + 0.9, spacing, phase):
+                # Bila tempatnya terisi, geser sedikit menyusuri trotoar.
+                for shift in (0.0, 3.2, -3.2):
+                    px, pz = x + math.cos(ang) * shift, z + math.sin(ang) * shift
+                    if usable(px, pz, 0.5) and free(px, pz, 4 if shift else 5):
+                        # Lengan lampu mengarah ke jalan.
+                        lamps.append([round(px, 2), round(pz, 2), round(ang - side * math.pi / 2, 3), kind])
+                        taken[(int(px // 8), int(pz // 8))].append((px, pz))
+                        break
     maj = landmarks.get("majapahit")
     for r in roads:
         if not r.main or r.link or r.bridge:
             continue
         for side in (-1, 1):
-            for x, z, _ in _side_points(r, side, r.width / 2 + 1.25, TREE_SPACING, 0.5):
+            for x, z, _ in _side_points(r, side, r.width / 2 + size("treeSetback"), TREE_SPACING, 0.5):
                 h = stable_hash(f"t{x:.1f},{z:.1f}")
                 if h > 0.86 or not usable(x, z, 1.3) or not free(x, z, 4):
                     continue
@@ -82,9 +94,6 @@ def build_props(osm: OsmData, roads: list[Road], sidewalk: BaseGeometry, asphalt
                     kind = PALM
                 trees.append([round(x, 2), round(z, 2), round(0.8 + h * 0.55, 2), kind])
                 taken[(int(x // 8), int(z // 8))].append((x, z))
-    signs = _name_signs(roads, junctions, walk, tree_index, building_shapes, boundary)
-    for x, z, *_ in signs:
-        taken[(int(x // 8), int(z // 8))].append((x, z))
 
     def wall(x: float, z: float) -> float:
         p = Point(x, z)
@@ -94,7 +103,57 @@ def build_props(osm: OsmData, roads: list[Road], sidewalk: BaseGeometry, asphalt
         taken[(int(x // 8), int(z // 8))].append((x, z))
 
     furniture, wires, parked = _furniture(osm, roads, boundary, walk, near_junction, crossings, crossing_index, free, claim, wall)
-    return {"trees": trees, "lamps": lamps, "signs": signs, "furniture": furniture, "wires": wires, "parked": parked}
+    furniture += _bollards(roads, crossings, prep(boundary.buffer(-6)), walk, asphalt, free, claim)
+    lids = _lids(roads, prep(boundary), walk, free)
+    return {"trees": trees, "lamps": lamps, "signs": signs, "furniture": furniture, "wires": wires, "parked": parked, "lids": lids}
+
+
+def _bollards(roads, crossings, inside, walk, asphalt, free, claim) -> list:
+    """Bolard di kedua sisi zebra cross, supaya motor tidak naik ke trotoar."""
+    out = []
+    edge = prep(asphalt.buffer(0.25))
+    index = STRtree([r.line() for r in roads])
+    for p in crossings:
+        for i in index.query(p.buffer(0.3), predicate="intersects"):
+            r = roads[i]
+            if not r.main or r.link or r.bridge or r.sidewalk < 2.4 or not inside.contains(p):
+                continue
+            line = r.line()
+            s0 = line.project(p)
+            for side in (-1, 1):
+                for ds in (-4.3, -3.1, -1.9, 1.9, 3.1, 4.3):
+                    s = s0 + ds
+                    if not 0.5 < s < line.length - 0.5:
+                        continue
+                    a, b, c = line.interpolate(s - 0.5), line.interpolate(s + 0.5), line.interpolate(s)
+                    h = math.atan2(b.y - a.y, b.x - a.x)
+                    off = r.width / 2 + size("bollardSetback")
+                    x, z = c.x + math.sin(h) * off * side, c.y - math.cos(h) * off * side
+                    if walk.contains(Point(x, z)) and not edge.contains(Point(x, z)) and free(x, z, 0.9):
+                        out.append([round(x, 2), round(z, 2), round(h, 3), BOLLARD])
+                        claim(x, z)
+    return out
+
+
+def _lids(roads, inside, walk, free) -> list:
+    """Tutup bak kontrol saluran di trotoar, kadang berpasangan."""
+    out = []
+    for r in roads:
+        if r.link or r.bridge or r.paved_alley or r.sidewalk < 1.2:
+            continue
+        # Di luar jalur pemandu bila trotoarnya lebar, di antara kerb dan jalur bila sempit.
+        off = r.width / 2 + (2.65 if r.sidewalk >= 3.3 else min(1.2, r.sidewalk * 0.55))
+        for side in (-1, 1):
+            for x, z, ang in _side_points(r, side, off, 26.0 if r.main else 38.0, 0.62 if side > 0 else 0.15):
+                h = stable_hash(f"got{x:.1f},{z:.1f}")
+                if h > 0.72:
+                    continue
+                for k in range(2 if h < 0.2 else 1):
+                    px, pz = x + math.cos(ang) * 0.8 * k, z + math.sin(ang) * 0.8 * k
+                    spot = Point(px, pz)
+                    if inside.contains(spot) and walk.contains(spot.buffer(0.52)) and free(px, pz, 0.75):
+                        out.append([round(px, 2), round(pz, 2), round(ang, 3)])
+    return out
 
 
 def _furniture(osm, roads, boundary, walk, near_junction, crossings, crossing_index, free, claim, wall):
@@ -128,9 +187,9 @@ def _furniture(osm, roads, boundary, walk, near_junction, crossings, crossing_in
         side = 1 if left >= 0 else -1
         lx, lz = math.sin(h) * side, -math.cos(h) * side
         # Atap halte butuh trotoar lebar; bila tidak muat, cukup rambunya.
-        for offset, kind in ((1.75, SHELTER), (0.7, STOP_SIGN)):
+        for offset, kind in ((size("shelterDepth") / 2 + 0.85, SHELTER), (0.7, STOP_SIGN)):
             x, z = c.x + lx * (r.width / 2 + offset), c.y + lz * (r.width / 2 + offset)
-            if walk.contains(Point(x, z)) and wall(x, z) > (0.85 if kind == SHELTER else 0.25) and free(x, z, 3.4 if kind == SHELTER else 1.2):
+            if walk.contains(Point(x, z)) and wall(x, z) > (size("shelterDepth") / 2 + 0.05 if kind == SHELTER else 0.25) and free(x, z, 3.6 if kind == SHELTER else 1.2):
                 put(x, z, math.atan2(-lz, -lx), kind)
                 break
 
@@ -177,7 +236,7 @@ def _furniture(osm, roads, boundary, walk, near_junction, crossings, crossing_in
     for r in main:
         if not r.line().intersects(boundary):
             continue
-        tunjungan = r.name == "Jalan Tunjungan"
+        lively = bool(r.style.get("lively"))
         for side in (-1, 1):
             for x, z, ang in _side_points(r, side, r.width / 2 + 1.05, 9.0, 0.6 if side < 0 else 0.2):
                 if not inside.contains(Point(x, z)):
@@ -188,8 +247,8 @@ def _furniture(osm, roads, boundary, walk, near_junction, crossings, crossing_in
                     put(x, z, inward, CART)
                 elif h < 0.16 and clear(x, z, 1.4, 0.6):
                     put(x, z, inward, BIN)
-                elif h < (0.42 if tunjungan else 0.2) and clear(x, z, 1.7, 0.9):
-                    put(x, z, inward, BENCH if h < (0.27 if tunjungan else 0.17) else PLANTER)
+                elif h < (0.42 if lively else 0.2) and clear(x, z, 1.7, 0.9):
+                    put(x, z, inward, BENCH if h < (0.27 if lively else 0.17) else PLANTER)
                 elif 0.42 <= h < 0.47 and clear(x, z, 1.2, 0.5):
                     put(x, z, ang if side < 0 else ang + math.pi, NO_PARKING)
                 elif 0.47 <= h < 0.482 and clear(x, z, 3, 1.4):
@@ -201,12 +260,12 @@ def _furniture(osm, roads, boundary, walk, near_junction, crossings, crossing_in
 
 def _name_signs(roads, junctions, walk, tree_index, shapes, boundary) -> list:
     signs, used = [], []
-    for r in roads:
-        if not r.main or not r.name or r.link:
+    for r in sorted(roads, key=lambda r: not r.main):
+        if not r.name or r.link or r.cls == "service" or r.paved_alley:
             continue
         free_line = r.line().difference(junctions.buffer(3))
         for part in getattr(free_line, "geoms", [free_line]):
-            if part.is_empty or part.length < 25:
+            if part.is_empty or part.length < 25 or not part.intersects(boundary):
                 continue
             ends = [(6.0, 1)] if r.oneway else [(6.0, 1), (part.length - 6.0, -1)]
             for s, direction in ends:
@@ -215,9 +274,10 @@ def _name_signs(roads, junctions, walk, tree_index, shapes, boundary) -> list:
                 # Sisi kiri arah gerak: x ke timur, z ke selatan.
                 lx, lz = math.sin(heading), -math.cos(heading)
                 c = part.interpolate(s)
-                x, z = c.x + lx * (r.width / 2 + 0.8), c.y + lz * (r.width / 2 + 0.8)
+                off = r.width / 2 + (size("signSetback") if r.main else 0.6)
+                x, z = c.x + lx * off, c.y + lz * off
                 pt = Point(x, z)
-                if not boundary.contains(pt) or not walk.contains(pt) or shapes[tree_index.nearest(pt)].distance(pt) < 0.5:
+                if not boundary.contains(pt) or not walk.contains(pt) or shapes[tree_index.nearest(pt)].distance(pt) < (0.5 if r.main else 0.3):
                     continue
                 if any(n == r.name and math.hypot(x - a, z - b) < 90 for n, a, b in used):
                     continue
@@ -227,7 +287,7 @@ def _name_signs(roads, junctions, walk, tree_index, shapes, boundary) -> list:
 
 
 def footbridges(osm: OsmData, area) -> list:
-    """Jembatan penyeberangan orang. Tinggi dek 5,6 m adalah asumsi."""
+    """Jembatan penyeberangan orang; tinggi deknya di streetSizes.json."""
     out = []
     for wid, w in osm.ways.items():
         t = w["tags"]

@@ -17,6 +17,8 @@ const PRESETS: Record<Exclude<WeatherChoice, "live">, Weather> = {
 const BLEND = 40;
 const WETTING = 25;
 const DRYING = 150;
+/** Genangan di cekungan bertahan lebih lama daripada aspal yang basah. */
+const DRAINING = 480;
 const SOUND = 343;
 
 /** Waktu dan cuaca yang berlaku di permainan. Tidak menyentuh renderer. */
@@ -28,6 +30,8 @@ export class Environment {
   altitude = 0;
   /** 0 aspal kering, 1 basah kuyup. */
   wet = 0;
+  /** Banyaknya air di cekungan jalan, 0..1; masih ada saat aspalnya sudah kering. */
+  pools = 0;
   /** Terang kilat 0..1. */
   flash = 0;
   /** Berubah setiap kali suasana berganti seketika, supaya langit digambar ulang penuh. */
@@ -87,7 +91,7 @@ export class Environment {
   private settle(): void {
     const { clouds, rain, haze } = this.weather;
     Object.assign(this.sky, { clouds, rain, haze });
-    this.wet = this.soaked;
+    this.wet = this.pools = this.soaked;
     this.altitude = sunDirection(this.now, this.sun);
     this.cuts++;
   }
@@ -105,6 +109,7 @@ export class Environment {
     }
     const goal = this.soaked;
     this.wet += Math.max(-dt / DRYING, Math.min(dt / WETTING, goal - this.wet));
+    this.pools = Math.max(this.wet, this.pools - dt / DRAINING);
     this.lightning(dt);
   }
 

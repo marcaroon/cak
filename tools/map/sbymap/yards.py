@@ -18,6 +18,7 @@ from shapely.prepared import prep
 from .buildings import CIVIC, HOUSE, LANDMARK, MALL, OFFICE, Building, stable_hash
 from .props import BANANA, BANNER, CRATES, FLAG, GATEWAY, LAUNDRY, PALM, POTS, SHADE, TENT, WEEDS
 from .roads import Road
+from .sizes import size
 from .surfaces import Surfaces, clean, tile_index
 
 # Jenis pagar; dipakai juga oleh FENCE di src/game/world/layers.ts.
@@ -84,9 +85,11 @@ def guiding_path(roads: list[Road], surf: Surfaces, taken: list, shapes: list) -
         if not r.main or r.link or r.bridge or r.cls not in ("primary", "secondary", "tertiary"):
             continue
         for side in (-1, 1):
-            path = r.line().offset_curve(side * (r.width / 2 + 1.85), join_style="mitre")
+            # Sedekat `guidingClear` dari aspal, dan lebih ke tengah di trotoar yang lebar.
+            off = r.width / 2 + max(size("guidingClear"), min(size("guidingClear") + 0.5, r.sidewalk * 0.6))
+            path = r.line().offset_curve(side * off, join_style="mitre")
             if isinstance(path, LineString) and path.length > 12:
-                strips.append(path.buffer(0.15, cap_style="flat"))
+                strips.append(path.buffer(size("guidingWidth") / 2, cap_style="flat"))
     obstacles = unary_union([Point(x, z).buffer(0.55) for x, z in taken])
     solid = unary_union([p.buffer(0.35) for p in shapes])
     free = surf.sidewalk.buffer(-0.45).difference(surf.junctions).difference(obstacles).difference(solid)

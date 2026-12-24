@@ -10,8 +10,9 @@ from shapely.ops import substring, unary_union
 
 from .osm import OsmData
 from .roads import Road
+from .sizes import size
 
-DASH, GAP = 3.0, 5.0
+DASH, GAP = size("dashLength"), size("dashGap")
 
 
 def _dashes(line: LineString) -> list[LineString]:
@@ -34,7 +35,66 @@ def _parts(g: BaseGeometry) -> list[LineString]:
     return [p for p in getattr(g, "geoms", []) if isinstance(p, LineString)]
 
 
-def build_markings(osm: OsmData, roads: list[Road], asphalt: BaseGeometry, junctions: BaseGeometry, area, stops=()) -> BaseGeometry:
+def bay_lines(lot: Polygon) -> list:
+    """Garis petak di satu deretan parkir: petak mobil bila cukup dalam, selain itu petak motor."""
+    ring = list(lot.minimum_rotated_rectangle.exterior.coords)
+    if len(ring) < 5:
+        return []
+    (ax, az), (bx, bz), (cx, cz) = ring[0], ring[1], ring[2]
+    along, across = math.hypot(bx - ax, bz - az), math.hypot(cx - bx, cz - bz)
+    if along < across:
+        (ax, az), (bx, bz), (cx, cz) = ring[1], ring[2], ring[3]
+        along, across = across, along
+    # Sudut yang membulat di pertemuan lorong bukan deretan petak.
+    if lot.area < along * across * 0.6:
+        return []
+    car = across >= size("carBayLength") - 0.3
+    if not car and across < size("motorBayLength") * 0.8:
+        return []
+    step = size("carBayWidth") if car else size("motorBayWidth")
+    count = int((along - 0.4) / step)
+    if count < 3:
+        return []
+    ux, uz, vx, vz = (bx - ax) / along, (bz - az) / along, (cx - bx) / across, (cz - bz) / across
+    start = (along - count * step) / 2
+    lines = []
+    for i in range(count + 1):
+        x, z = ax + ux * (start + i * step), az + uz * (start + i * step)
+        lines.append(LineString([(x, z), (x + vx * across, z + vz * across)]).buffer(0.05, cap_style="flat").intersection(lot))
+    return lines
+
+
+def service_patches(roads: list[Road], surf_asphalt: BaseGeometry, junctions: BaseGeometry, area) -> BaseGeometry:
+    """Bekas galian kabel dan pipa yang ditambal: lajur sempit memanjang di dekat kerb, kadang melintang."""
+    from .buildings import stable_hash
+
+    shapes = []
+    for r in roads:
+        if r.paved_alley or r.cls in ("service", "living_street") or r.bridge or not r.line().intersects(area):
+            continue
+        line = r.line()
+        for i in range(int(line.length / 55) + 1):
+            h = [stable_hash(f"galian{r.way}/{i}/{k}") for k in range(5)]
+            if h[0] > 0.55:
+                continue
+            s = min(line.length, i * 55 + h[1] * 40)
+            if h[0] < 0.1:
+                # Melintang dari kerb ke kerb.
+                e = min(line.length, s + 0.7 + h[2] * 0.5)
+                if e - s > 0.6:
+                    shapes.append(substring(line, s, e).buffer(r.width / 2, cap_style="flat"))
+                continue
+            e = min(line.length, s + 7 + h[2] * 30)
+            if e - s < 5:
+                continue
+            side = -1 if h[3] < 0.5 else 1
+            path = substring(line, s, e).offset_curve(side * (r.width / 2 - 0.9 - h[4] * 0.7), join_style="mitre")
+            if isinstance(path, LineString) and not path.is_empty:
+                shapes.append(path.buffer(0.3 + h[1] * 0.25, cap_style="flat"))
+    return unary_union(shapes).intersection(surf_asphalt.buffer(-0.36)).difference(junctions).intersection(area)
+
+
+def build_markings(osm: OsmData, roads: list[Road], asphalt: BaseGeometry, junctions: BaseGeometry, area, stops=(), lots=()) -> BaseGeometry:
     shapes = []
     crossings = _crossings(osm, roads, area)
     keep_out = unary_union([junctions.buffer(1.0), _overlaps(roads), *[c["zone"] for c in crossings]])
@@ -55,20 +115,22 @@ def build_markings(osm: OsmData, roads: list[Road], asphalt: BaseGeometry, junct
                 if part.length < 4:
                     continue
                 if centre and r.lanes >= 4:
-                    shapes.append(_strip(part, 0.15))
+                    shapes.append(_strip(part, size("centreLine")))
                 else:
-                    shapes += [_strip(d, 0.13) for d in _dashes(part)]
+                    shapes += [_strip(d, size("laneLine")) for d in _dashes(part)]
         if r.cls in ("primary", "trunk", "secondary") and not r.link:
             for sign in (-1, 1):
                 edge = line.offset_curve(sign * (r.width / 2 - 0.35), join_style="mitre")
-                shapes += [_strip(p, 0.12) for p in _parts(edge.difference(keep_out).intersection(kerb_zone)) if p.length > 4]
+                shapes += [_strip(p, size("edgeLine")) for p in _parts(edge.difference(keep_out).intersection(kerb_zone)) if p.length > 4]
     for c in crossings:
         shapes += c["bars"]
+    for lot in lots:
+        shapes += bay_lines(lot)
     for x, z, h, half, oneway in stops:
         # Melintang di seluruh jalan satu arah, atau hanya paruh kiri di jalan dua arah.
         lx, lz = math.sin(h), -math.cos(h)
         right = -(half - 0.3) if oneway else 0.1
-        shapes.append(LineString([(x + lx * (half - 0.3), z + lz * (half - 0.3)), (x + lx * right, z + lz * right)]).buffer(0.17, cap_style="flat"))
+        shapes.append(LineString([(x + lx * (half - 0.3), z + lz * (half - 0.3)), (x + lx * right, z + lz * right)]).buffer(size("stopLine") / 2, cap_style="flat"))
     shapes += _lane_arrows(roads, stops)
     return unary_union(shapes).intersection(asphalt.buffer(-0.1)).intersection(area)
 
@@ -88,7 +150,9 @@ def _lane_arrows(roads: list[Road], stops) -> list:
             def at(f, s):
                 return bx + tx * f + lx * s, bz + tz * f + lz * s
 
-            out.append(Polygon([at(-1.6, -0.09), at(0.7, -0.09), at(0.7, -0.34), at(1.8, 0), at(0.7, 0.34), at(0.7, 0.09), at(-1.6, 0.09)]))
+            half_len = size("laneArrow") / 2
+            neck = half_len - 1.7
+            out.append(Polygon([at(-half_len, -0.09), at(neck, -0.09), at(neck, -0.38), at(half_len, 0), at(neck, 0.38), at(neck, 0.09), at(-half_len, 0.09)]))
     return out
 
 
@@ -126,11 +190,12 @@ def _crossings(osm: OsmData, roads: list[Road], area) -> list[dict]:
             if any(math.hypot(cx - a, cz - b) < 9 for a, b in placed):
                 continue
             placed.append((cx, cz))
-            bars, k = [], -r.width / 2 + 0.55
+            reach, bar = size("zebraLength") / 2, size("zebraBar")
+            bars, k = [], -r.width / 2 + 0.45
             while k < r.width / 2 - 0.3:
                 px, pz = cx - tz * k, cz + tx * k
-                bars.append(LineString([(px - tx * 1.6, pz - tz * 1.6), (px + tx * 1.6, pz + tz * 1.6)]).buffer(0.24, cap_style="flat"))
-                k += 0.98
+                bars.append(LineString([(px - tx * reach, pz - tz * reach), (px + tx * reach, pz + tz * reach)]).buffer(bar / 2, cap_style="flat"))
+                k += bar + size("zebraGap")
             zone = LineString([(cx - tx * 3.6, cz - tz * 3.6), (cx + tx * 3.6, cz + tz * 3.6)]).buffer(r.width / 2 + 1, cap_style="flat")
             result.append({"bars": bars, "zone": zone})
     return result

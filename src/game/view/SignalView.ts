@@ -1,13 +1,20 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { RoadGraph } from "../geo/roadGraph";
-import type { Signals } from "../traffic/Signals";
+import { SIGNAL_BOX, type Signals } from "../traffic/Signals";
 import type { CityLight } from "../world/CityLight";
+import { size } from "../world/streetSizes";
 
-const ARM = 3.4;
-const HIGH = 5.35;
-const LOW = 2.75;
-const FACE = { w: 0.34, h: 1.02 };
+const ARM = 3.65;
+/** Setengah tinggi kotak lampu. */
+const BOX = 0.56;
+/** Titik tengah kotak di atas jalan dan di tiang; aturan menghitung dari sisi bawah kotaknya. */
+const HIGH = size("signalHigh") + BOX;
+const LOW = size("signalLow") + BOX;
+/** Ujung tiang dan tinggi lengan. */
+const TOP = HIGH + 0.77;
+/** Lensa mengisi 0,82 lebar muka lampu, lihat FACE_SHADER. */
+const FACE = { w: size("signalLens") / 0.82, h: 1.02 };
 const COUNTER = 0.42;
 
 /** Tiang, lengan, dan kotak lampu; muka lampu digambar satu shader dengan penghitung mundur. */
@@ -30,11 +37,11 @@ export class SignalView {
     const steel = "#c9b53a";
     const dark = "#14161a";
     const frame = mergeGeometries([
-      paint(new THREE.CylinderGeometry(0.075, 0.1, HIGH + 0.35, 8).translate(0, (HIGH + 0.35) / 2, 0), steel),
-      paint(new THREE.CylinderGeometry(0.045, 0.06, ARM, 6).rotateZ(Math.PI / 2).translate(-ARM / 2, HIGH + 0.18, 0), steel),
-      box(0.42, 1.12, 0.2, -ARM + 0.1, HIGH - 0.42, -0.04, dark),
-      box(0.5, 0.46, 0.16, -ARM + 0.62, HIGH - 0.12, -0.03, dark),
-      box(0.42, 1.12, 0.2, 0, LOW, -0.16, dark),
+      paint(new THREE.CylinderGeometry(0.075, 0.1, TOP, 8).translate(0, TOP / 2, 0), steel),
+      paint(new THREE.CylinderGeometry(0.045, 0.06, ARM, 6).rotateZ(Math.PI / 2).translate(-ARM / 2, HIGH + 0.6, 0), steel),
+      box(SIGNAL_BOX * 2, BOX * 2, 0.2, -ARM + 0.1, HIGH, -0.04, dark),
+      box(0.5, 0.46, 0.16, -ARM + 0.62, HIGH + 0.3, -0.03, dark),
+      box(SIGNAL_BOX * 2, BOX * 2, 0.2, 0, LOW, -0.16, dark),
       box(0.34, 0.5, 0.3, 0, 0.25, 0, "#8d8f8c"),
     ])!;
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 });
@@ -63,9 +70,9 @@ export class SignalView {
         local.makeScale(w, height, 1).setPosition(x, y, z);
         this.faces.setMatrixAt(i * 3 + k, local.premultiply(m));
       };
-      place(0, -ARM + 0.1, HIGH - 0.42, -0.145, FACE.w, FACE.h);
+      place(0, -ARM + 0.1, HIGH, -0.145, FACE.w, FACE.h);
       place(1, 0, LOW, -0.265, FACE.w, FACE.h);
-      place(2, -ARM + 0.62, HIGH - 0.12, -0.115, COUNTER, COUNTER * 0.86);
+      place(2, -ARM + 0.62, HIGH + 0.3, -0.115, COUNTER, COUNTER * 0.86);
     });
     this.frames.count = n;
     this.faces.count = n * 3;
@@ -102,7 +109,7 @@ export class SignalView {
       const p = this.signals.pole(h, this.graph.edges[h.edge].width);
       const drop = (1 - lamp) * 0.34;
       // Lengan menjorok ke kanan tiang, di atas jalan.
-      city.glow(p.x - h.dz * (ARM - 0.1), HIGH - 0.42 + drop, p.z + h.dx * (ARM - 0.1), 0.85, r, g, b, 0.75, -h.dx, -h.dz);
+      city.glow(p.x - h.dz * (ARM - 0.1), HIGH + drop, p.z + h.dx * (ARM - 0.1), 0.85, r, g, b, 0.75, -h.dx, -h.dz);
       city.glow(p.x, LOW + drop, p.z, 0.6, r, g, b, 0.6, -h.dx, -h.dz);
     });
   }
@@ -165,7 +172,8 @@ void main() {
   } else {
     float row = floor((1.0 - vUv.y) * 3.0);
     vec2 q = vec2(vUv.x - 0.5, fract(vUv.y * 3.0) - 0.5);
-    float disc = 1.0 - smoothstep(0.38, 0.44, length(q));
+    // Lensa bundar walau tiap petaknya tidak persegi.
+    float disc = 1.0 - smoothstep(0.38, 0.44, length(q * vec2(1.0, ${(FACE.h / 3 / FACE.w).toFixed(3)})));
     bool on = vState.x >= 0.0 && int(row) == lamp;
     vec3 lampColor = colors[int(row)];
     // Butiran LED terlihat dari dekat.

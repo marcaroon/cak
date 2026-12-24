@@ -27,6 +27,7 @@ import { Visibility } from "../world/Visibility";
 import { CarModel } from "./CarModel";
 import { CrowdView } from "./CrowdView";
 import { Daylight } from "./Daylight";
+import { Ambience } from "./Ambience";
 import { Debris } from "./Debris";
 import { FleetView, fleetParts } from "./FleetView";
 import { FootShadows } from "./FootShadows";
@@ -68,7 +69,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const city = new CityLight();
     root.add(city.group);
 
-    const streets = [...new Set(assets.map.graph.edges.filter((e) => !e.c.startsWith("service")).map((e) => assets.map.graph.names[e.n]))].filter(Boolean);
+    const streets = [...new Set([...assets.map.graph.edges.filter((e) => !e.c.startsWith("service")).map((e) => assets.map.graph.names[e.n]), ...(manifest.parks ?? [])])].filter(Boolean);
     const materials = createWorldMaterials(streets, Math.min(8, gl.capabilities.getMaxAnisotropy()), city, useSettings.getState().quality !== "low");
     let painted = false;
     materials.ready.then(() => (painted = true), (error: unknown) => {
@@ -116,6 +117,25 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const ghost = new CarModel(assets.car, VEHICLE, OWN_PAINT, ghostMaterial);
     const skids = new SkidMarks();
     const debris = new Debris(city);
+    const ambience = new Ambience(city);
+    const offRoad = (x: number, z: number) => {
+      const hit = session.graph.nearest(x, z, 30);
+      if (!hit) return null;
+      const d = Math.max(0.1, Math.hypot(x - hit.x, z - hit.z));
+      return { gap: hit.distance - hit.edge.width / 2, dx: (x - hit.x) / d, dz: (z - hit.z) / d };
+    };
+    /** Kendaraan warga dan milik pemain, dilihat dari knalpotnya. */
+    const breathe = (dt: number) => {
+      const { viewer, env, player: walker, car, pose, traffic } = session;
+      const tail = (kind: VehicleKind, x: number, y: number, z: number, yaw: number, speed: number) => ({ kind, x, y, z, yaw, speed, size: SPECS[kind].size });
+      ambience.update(dt, {
+        camera: camera.position, viewer, sky: daylight.look.horizon, night: env.night, wet: env.wet, rain: env.sky.rain, wind: env.weather.wind,
+        traffic: (traffic?.movers ?? []).map((a) => tail(a.kind, a.current.x, a.current.y, a.current.z, a.yaw, a.speed)),
+        car: walker.driving ? { pipe: tail(car.spec.kind, pose.x, pose.y - rideHeight(car.spec), pose.z, viewer.yaw, car.speed), throttle: car.throttle, wheels: car.wheels } : null,
+        trees: (reach) => streamer.treesNear(viewer.x, viewer.z, reach),
+        offRoad,
+      });
+    };
     const route = new RouteView(session);
     const blob = createBlobShadow();
     const player = new PlayerView(assets.wardrobe.active.model, session);
@@ -133,7 +153,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const feet = new FootShadows(3 + Math.max(...Object.values(QUALITY).map((q) => q.citizens + q.keepers)));
     city.apply(player.rig.root);
     crowd.prepare = (person) => city.apply(person);
-    root.add(signals.group, ghost.root, skids.mesh, debris.group, route.group, blob.mesh, player.rig.root, crowd.group, riders.group, feet.mesh, jobs.group);
+    root.add(signals.group, ghost.root, skids.mesh, debris.group, ambience.group, route.group, blob.mesh, player.rig.root, crowd.group, riders.group, feet.mesh, jobs.group);
 
     /**
      * Gladi bersih: shader disusun tanpa menghentikan permainan, lalu objeknya
@@ -387,6 +407,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         for (const blow of blows) debris.burst(blow, active.seed === null ? session.paint : paintOf(active.sim.spec.kind, active.seed), blow.actor && paintOf(blow.actor.kind, blow.actor.seed));
         blows.length = 0;
         debris.update(moving, daylight.look.horizon);
+        breathe(moving);
         boundary.update(viewer.x, viewer.y + (session.player.driving ? 0 : 0.6), viewer.z);
         route.update(delta, clock, useSettings.getState().gps, phase === "driving" || phase === "countdown" || phase === "paused");
         drawRehearsal();
@@ -426,6 +447,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         feet.dispose();
         skids.dispose();
         debris.dispose();
+        ambience.dispose();
         for (const model of [...cars.values(), ...understudies]) model.dispose();
         fleet?.dispose();
         signals.dispose();

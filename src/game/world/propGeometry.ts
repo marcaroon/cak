@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { size } from "./streetSizes";
 
 /** Pengumpul geometri kecil untuk pohon dan lampu: posisi, normal, uv, warna. */
 class PropBuilder {
@@ -163,20 +164,42 @@ function palm(detailed: boolean): THREE.BufferGeometry {
   return b.build();
 }
 
-/** Lampu jalan biasa: tiang galvanis dengan satu lengan ke arah +X lokal. */
-function armLamp(): THREE.BufferGeometry {
+/** Lampu jalan: tiang galvanis dengan satu lengan sepanjang `arm` ke arah +X lokal, puncaknya setinggi `top`. */
+function armLamp(top: number, arm: number, thick: number): THREE.BufferGeometry {
   const b = new PropBuilder();
   const steel: [number, number, number] = [0.42, 0.45, 0.46];
-  b.tube(new THREE.Vector3(), new THREE.Vector3(0, 7.2, 0), 0.095, 0.06, 6, steel);
-  b.tube(new THREE.Vector3(0, 7.2, 0), new THREE.Vector3(0.9, 7.85, 0), 0.05, 0.045, 5, steel);
-  b.tube(new THREE.Vector3(0.9, 7.85, 0), new THREE.Vector3(1.9, 7.95, 0), 0.045, 0.04, 5, steel);
-  b.box(2.2, 7.96, 0, 0.36, 0.055, 0.13, [0.55, 0.57, 0.57]);
-  b.box(2.22, 7.895, 0, 0.28, 0.02, 0.1, [0.95, 0.93, 0.85]);
+  const at = (x: number, y: number) => new THREE.Vector3(x, y, 0);
+  const [bend, tip] = [top - 0.8, arm - 0.3];
+  // Jalan besar memakai tiang bertingkat yang makin ramping ke atas.
+  const steps = top > 9 ? [0, 0.36, 0.68, 1] : [0, 1];
+  for (let i = 0; i + 1 < steps.length; i++) {
+    const [r0, r1] = top > 9 ? [thick * (1 - i * 0.18), thick * (1 - i * 0.18)] : [thick, thick * 0.63];
+    b.tube(at(0, bend * steps[i]), at(0, bend * steps[i + 1]), r0, r1, 6, steel);
+  }
+  b.tube(at(0, bend), at(tip * 0.48, top - 0.15), thick * 0.53, thick * 0.47, 5, steel);
+  b.tube(at(tip * 0.48, top - 0.15), at(tip, top - 0.05), thick * 0.47, thick * 0.42, 5, steel);
+  b.box(arm, top - 0.055, 0, 0.36, 0.055, 0.13, [0.55, 0.57, 0.57]);
+  b.box(arm + 0.02, top - 0.12, 0, 0.28, 0.02, 0.1, [0.95, 0.93, 0.85]);
   b.box(0, 0.16, 0, 0.17, 0.16, 0.17, [0.5, 0.5, 0.48]);
   return b.build();
 }
 
-/** Lampu hias di Jalan Tunjungan: tiang hitam beraksen emas, dua lentera di lengan dan satu di puncak. */
+/** Lampu taman: tiang ramping dengan satu tudung bundar. */
+function parkLamp(): THREE.BufferGeometry {
+  const b = new PropBuilder();
+  const iron: [number, number, number] = [0.04, 0.055, 0.05];
+  const at = (y: number) => new THREE.Vector3(0, y, 0);
+  const top = size("lampPark");
+  b.box(0, 0.12, 0, 0.13, 0.12, 0.13, [0.5, 0.5, 0.48]);
+  b.tube(at(0.24), at(0.8), 0.07, 0.05, 7, iron);
+  b.tube(at(0.8), at(top - 0.42), 0.042, 0.036, 6, iron);
+  b.tube(at(top - 0.42), at(top - 0.36), 0.05, 0.15, 8, iron);
+  b.tube(at(top - 0.36), at(top - 0.12), 0.15, 0.17, 8, [1.05, 0.98, 0.82]);
+  b.tube(at(top - 0.12), at(top), 0.27, 0.04, 8, iron);
+  return b.build();
+}
+
+/** Lampu hias, sekarang hanya di Jalan Tunjungan: tiang hitam beraksen emas, dua lentera di lengan dan satu di puncak. */
 function classicLamp(): THREE.BufferGeometry {
   const b = new PropBuilder();
   const iron: [number, number, number] = [0.03, 0.03, 0.03];
@@ -218,7 +241,8 @@ export function createPropGeometries(): PropGeometries {
     { near: broadleaf({ ...tabebuya, cards: 77, size: 1.32 }, true), far: broadleaf({ ...tabebuya, cards: 21, size: 2.1 }, false) },
     { near: palm(true), far: palm(false) },
   ];
-  const lamps = [armLamp(), classicLamp()];
+  // Urutannya sama dengan LAMP di layers.ts.
+  const lamps = [armLamp(size("lampStreet"), size("lampStreetArm"), 0.095), classicLamp(), armLamp(size("lampArterial"), size("lampArterialArm"), 0.115), parkLamp()];
   return {
     trees,
     lamps,

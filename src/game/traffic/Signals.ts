@@ -1,4 +1,5 @@
 import type { SignalFile } from "../geo/mapTypes";
+import { size } from "../world/streetSizes";
 
 export type SignalColor = "red" | "yellow" | "green";
 
@@ -24,7 +25,9 @@ export interface SignalState {
 
 export const YELLOW = 3;
 export const ALL_RED = 2;
-const POLE_GAP = 0.55;
+/** Setengah lebar kotak lampu, supaya tepi kotaknya yang berjarak menurut aturan, bukan tiangnya. */
+export const SIGNAL_BOX = 0.21;
+const POLE_GAP = size("signalSetback") + SIGNAL_BOX;
 
 /** Lampu lalu lintas berfase tetap. Posisi dari OSM, pembagian waktunya aturan permainan. */
 export class Signals {
