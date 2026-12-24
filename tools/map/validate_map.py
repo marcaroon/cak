@@ -162,6 +162,10 @@ def main() -> int:
     gaps = _seam_gaps(seam)
     check("Selisih lebar aspal di batas chunk (maks, m)", gaps[0] < 0.05, round(gaps[0], 3), f"< 0,05 m pada {gaps[1]} sambungan")
 
+    sources = manifest["stats"]["buildingHeightSource"]
+    guessed = round(100 * sources.get("estimate", 0) / max(1, sum(sources.values())), 2)
+    check("Gedung yang tingginya hanya taksiran (%)", guessed < 10, {"taksiran": guessed, **sources}, "< 10 %")
+
     asphalt = unary_union(asphalt_tris)
     road_tiles = tile_index(asphalt, 128.0)
     inner_tiles = tile_index(asphalt.buffer(-0.2), 128.0)

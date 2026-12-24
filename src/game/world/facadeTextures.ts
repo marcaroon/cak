@@ -1,5 +1,6 @@
-import { AD_LAYERS, BANNER_LAYERS, FACADE, FACADE_LAYERS, SIGN_LAYERS, SIGNS_PER_LAYER } from "./layers";
+import { AD_LAYERS, BANNER_LAYERS, FACADE, FACADE_LAYERS, PUBLIC_SIGN_LAYERS, PUBLIC_SIGNS_PER_LAYER, SIGN_LAYERS, SIGNS_PER_LAYER } from "./layers";
 import { GLASS, Pen, PLAIN, TINTED } from "./pen";
+import { PUBLIC_SIGNS } from "./publicForms";
 import { ADS, BANNERS, drawAd, drawBanner, drawSign, SIGN_WORDS } from "./signArt";
 
 /**
@@ -192,6 +193,14 @@ export function paintFacades(size: number): Uint8Array<ArrayBuffer> {
         // Debu di tepi atas dan karat di sekitar baut.
         p.fade(0, y, 1, 0.05, "rgba(40,34,26,.3)", "rgba(40,34,26,0)");
         for (const x of [0.02, 0.97]) p.drip(x, y + 0.03, 0.012, 0.16, 0.45, "110,62,30");
+      }
+    }, 5);
+  }
+  for (let l = 0; l < PUBLIC_SIGN_LAYERS; l++) {
+    layer(FACADE.publicSign + l, (p) => {
+      for (let k = 0; k < PUBLIC_SIGNS_PER_LAYER; k++) {
+        const [title, bg, fg, sub] = PUBLIC_SIGNS[l * PUBLIC_SIGNS_PER_LAYER + k];
+        drawSign(p.color, 0, (1 - (k + 1) / PUBLIC_SIGNS_PER_LAYER) * size, size, size / PUBLIC_SIGNS_PER_LAYER, title, bg, fg, sub || undefined, k % 2);
       }
     }, 5);
   }

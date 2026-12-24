@@ -89,7 +89,10 @@ const HAZE = /* glsl */ `
 {
   // Warna udaranya diambil dari langit tepat di belakang benda, jadi gedung jauh larut tanpa garis tepi.
   vec3 ray = cityP - cameraPosition;
-  float x = clamp(length(ray) / fogFar, 0.0, 1.0);
+  float x = length(ray) / fogFar;
+  // Puncak gedung tinggi tetap terbaca sebagai siluet jauh di atas atap kota.
+  float aloft = smoothstep(16.0, 44.0, cityP.y);
+  x = min(x, mix(1.0, 0.78 + 0.17 * smoothstep(1.0, 4.0, x), aloft));
   vec3 air = textureCube(uSkyCube, ray).rgb * uSkyGain;
   gl_FragColor.rgb = mix(gl_FragColor.rgb, air, mix(x * x * x, x, uMist));
 }

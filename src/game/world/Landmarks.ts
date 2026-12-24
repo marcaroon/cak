@@ -11,6 +11,8 @@ export interface LandmarkModels {
   landmarks: Record<string, THREE.Group>;
   /** Satu berkas berisi banyak fasad; nama simpul = kunci `manifest.facades`. */
   facades: THREE.Group;
+  /** Sama seperti `facades`, untuk tempat khas di luar Tunjungan; kuncinya `manifest.icons`. */
+  icons: THREE.Group;
 }
 
 interface Stand {
@@ -33,13 +35,13 @@ export class Landmarks {
    */
   private readonly shade = new THREE.MeshDepthMaterial();
 
-  constructor({ landmarks, facades }: LandmarkModels, manifest: Pick<MapManifest, "landmarks" | "facades">, city: CityLight, noise: THREE.Texture | null = null) {
+  constructor({ landmarks, facades, icons }: LandmarkModels, manifest: Pick<MapManifest, "landmarks" | "facades" | "icons">, city: CityLight, noise: THREE.Texture | null = null) {
     for (const [id, model] of Object.entries(landmarks)) {
       const at = manifest.landmarks[id];
       if (at) this.places.push({ id, box: this.place(model.clone(), at) });
     }
-    for (const node of facades.children) {
-      const at = manifest.facades[node.name];
+    for (const node of [...facades.children, ...icons.children]) {
+      const at = manifest.facades[node.name] ?? manifest.icons[node.name];
       if (at) this.place(node.clone(), at);
     }
     finish(this.group, noise);

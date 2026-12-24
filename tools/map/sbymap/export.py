@@ -144,7 +144,14 @@ def _building(b, ox: float, oz: float) -> dict:
         out["o"] = 1
     if b.height_source == "estimate":
         out["e"] = 1
+    if b.use:
+        out["u"] = [b.use, int(b.main)]
     return out
+
+
+def skyline(buildings, lowest: float = 26.0) -> list[dict]:
+    """Gedung tinggi untuk garis langit kota; tetap digambar di luar jangkauan chunk, dari titik asal peta."""
+    return [_building(b, 0, 0) for b in buildings if b.height >= lowest and not b.landmark and b.style != 5]
 
 
 def write_json(path: Path, data) -> int:

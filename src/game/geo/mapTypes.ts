@@ -22,6 +22,8 @@ export interface BuildingData {
   e?: 1;
   /** Model landmark yang menutup pandangan sampai setinggi `h`. */
   o?: 1;
+  /** Kegunaan gedung umum (lihat world/publicForms.ts), dan 1 bila ini gedung utama di lahannya. */
+  u?: [string, 0 | 1];
 }
 
 export interface ChunkData {
@@ -133,6 +135,12 @@ export interface MapManifest {
   landmarks: Record<string, [number, number]>;
   /** Fasad khas tanpa cerita warga: nama simpul di tunjungan.glb dan titik beratnya. */
   facades: Record<string, [number, number]>;
+  /** Tempat khas kota di khas.glb: nama simpul dan titik beratnya. */
+  icons: Record<string, [number, number]>;
+  /** Gedung tinggi seluruh peta, koordinatnya dari titik asal peta. */
+  skyline: BuildingData[];
   source: { provider: string; license: string; attribution: string; attributionUrl: string; snapshot: string; sha256: string };
+  /** Asal tinggi gedung yang diukur dari citra satelit. */
+  heights: { provider: string; license: string; attribution: string; attributionUrl: string; sha256: string };
   stats: { playableAreaKm2: number; importedAreaKm2: number; drivableKm: number; coreKm: number; buildings: number };
 }

@@ -4,6 +4,7 @@ import { addCompressor, addDish, addPipe, addRebar, addServiceDrops, addSideUnit
 import { addFurniture, signUv } from "./furniture";
 import { AD_LAYERS, FACADE, KERB_Y, LIT, MARKING_Y, RAISED_Y, SIGN_LAYERS, SIGNS_PER_LAYER, SURFACE, SURFACE_TILE } from "./layers";
 import { MeshBuilder, WHITE, type MeshArrays, type Rgb } from "./meshBuilder";
+import { addPublicForm, publicLook } from "./publicForms";
 import { paintSkyline } from "./skyline";
 import { addFences } from "./yardProps";
 
@@ -292,7 +293,7 @@ interface Facade {
   bay: number;
 }
 
-function describeFacade(b: BuildingData, height: number): Facade {
+export function describeFacade(b: BuildingData, height: number): Facade {
   const seed = b.k;
   const wall = choose(PASTELS, seed, 1);
   const accent = choose(SHOP_ACCENTS, seed, 2);
@@ -346,7 +347,7 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
   const pitched = b.p && height < 9 ? b.p : null;
   const eaves = pitched ? height - 0.5 : height;
   const parapet = pitched ? 0 : b.s === 3 ? 1.2 : 0.55;
-  const look = describeFacade(b, eaves);
+  const look = publicLook(b, describeFacade(b, eaves));
   const front = new Set(b.f);
   mesh.seed = b.k;
 
@@ -384,6 +385,7 @@ function addBuilding(mesh: MeshBuilder, walls: WallSink, b: BuildingData, shops:
     addRoofClutter(mesh, b, eaves);
     if (!base) addRebar(mesh, b, eaves + parapet - 0.02);
   }
+  addPublicForm(mesh, b, eaves, pitched ? eaves + (pitched[3] * CM + 0.45) * 0.56 : eaves + parapet);
 }
 
 /** Lantai dasar gedung khas buka sampai malam: cahaya hangat tiap petak di sisi jalan. */
@@ -463,7 +465,7 @@ function addWall(mesh: MeshBuilder, b: BuildingData, look: Facade, e: Edge, base
   if (isFront && e.len > 2.8) {
     if (base < 1 && b.s < 3) anchors.push([face.mx + face.tx * e.len * 0.4, Math.min(top - 0.35, 5.9), face.mz + face.tz * e.len * 0.4, nx, nz]);
     addRelief(mesh, b, look, e, n, groundTop, top, side);
-    if (b.s === 1 || b.s === 2 || b.s === 3) addShopFront(mesh, b, look, e, n, groundTop, side, shops);
+    if (!b.u && (b.s === 1 || b.s === 2 || b.s === 3)) addShopFront(mesh, b, look, e, n, groundTop, side, shops);
   }
 }
 

@@ -11,7 +11,7 @@ def load(name):
     base = ROOT / "public/maps/surabaya-pusat"
     base = base / json.loads((base / "latest.json").read_text())["version"]
     manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
-    cx, cz = {**manifest["landmarks"], **manifest["facades"]}[name]
+    cx, cz = {**manifest["landmarks"], **manifest["facades"], **manifest.get("icons", {})}[name]
     for cid in manifest["chunks"]:
         chunk = json.loads((base / "chunks" / f"{cid}.json").read_text(encoding="utf-8"))
         for b in chunk["buildings"]:

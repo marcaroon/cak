@@ -204,7 +204,7 @@ export class GameSession {
     this.camera.preset = this.footCamera.preset = useSettings.getState().camera;
     this.player = new OnFoot(rapier, world, this.car);
     this.people = new Pedestrians(rapier, world, this.graph, (x, z) => options.streamer.solid(x, z), options.random);
-    this.people.sights = [...Object.values(map.manifest.landmarks), ...Object.values(map.manifest.facades)].map(([x, z]) => ({ x, z }));
+    this.people.sights = [...Object.values(map.manifest.landmarks), ...Object.values(map.manifest.facades), ...Object.values(map.manifest.icons)].map(([x, z]) => ({ x, z }));
     this.aftermath = new Aftermath(this);
     this.route = map.routes[0];
     this.tracker = new RouteTracker(this.route);

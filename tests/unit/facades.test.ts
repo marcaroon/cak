@@ -130,7 +130,7 @@ describe("fasad khas Tunjungan", () => {
     const facades = new THREE.Group();
     facades.add(block("varna"), block("tidak_ada_di_peta"));
     const city = { apply: () => {} } as unknown as CityLight;
-    const all = new Landmarks({ landmarks: { siola: block("siola") }, facades }, manifest, city);
+    const all = new Landmarks({ landmarks: { siola: block("siola") }, facades, icons: new THREE.Group() }, manifest, city);
     expect(all.group.children).toHaveLength(2);
     expect(all.places.map((p) => p.id)).toEqual(["siola"]);
     const [siola, varna] = all.group.children;
