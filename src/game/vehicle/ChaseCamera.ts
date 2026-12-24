@@ -45,6 +45,9 @@ export class ChaseCamera {
   private groundY = 0;
   private fov = BASE_FOV;
   private lead = 0;
+  /** Laju putar badan mobil yang dihaluskan, radian per detik. */
+  private turning = 0;
+  private lastHeading = 0;
   /** Tertinggal saat menekan gas, maju saat mengerem, meter. */
   private surge = 0;
   private lastSpeed = 0;
@@ -60,7 +63,8 @@ export class ChaseCamera {
   }
 
   snap(pose: Pose, scale = { distance: 1, height: 1 }): void {
-    this.yaw = headingOf(pose);
+    this.yaw = this.lastHeading = headingOf(pose);
+    this.turning = 0;
     this.clearance = 1;
     this.groundY = pose.y;
     this.lead = this.surge = this.lastSpeed = this.tremor = 0;
@@ -88,6 +92,10 @@ export class ChaseCamera {
       const slip = wrap(Math.atan2(vx, vz) - heading);
       if (Math.abs(slip) < 1.2) desired = heading + slip * 0.45;
     }
+    // Menengok ke dalam tikungan, supaya jalan yang dituju terlihat sebelum mobil menghadap ke sana.
+    if (dt > 0) this.turning = damp(this.turning, wrap(heading - this.lastHeading) / dt, 7, dt);
+    this.lastHeading = heading;
+    if (speed > 1) desired += Math.max(-0.55, Math.min(0.55, this.turning * 0.36));
     // Pelan saat diam, sigap saat melaju; tidak pernah kaku.
     const rate = 2.6 + Math.min(4.2, travel * 0.28);
     this.yaw = wrap(this.yaw + wrap(desired - this.yaw) * (1 - Math.exp(-rate * dt)));

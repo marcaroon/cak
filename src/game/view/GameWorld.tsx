@@ -14,6 +14,7 @@ import { disposePerson } from "../people/models";
 import { useGame, type GameMode } from "@/stores/gameStore";
 import { useSettings } from "@/stores/settingsStore";
 import type { Ride } from "../vehicle/Garage";
+import { lampsOut } from "../vehicle/Damage";
 import { rideHeight, SPECS, VEHICLE, type VehicleKind } from "../vehicle/config";
 import { BoundaryWalls } from "../world/BoundaryWalls";
 import { ChunkStreamer } from "../world/ChunkStreamer";
@@ -26,6 +27,7 @@ import { Visibility } from "../world/Visibility";
 import { CarModel } from "./CarModel";
 import { CrowdView } from "./CrowdView";
 import { Daylight } from "./Daylight";
+import { Debris } from "./Debris";
 import { FleetView, fleetParts } from "./FleetView";
 import { FootShadows } from "./FootShadows";
 import { JobView } from "./JobView";
@@ -113,6 +115,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const ghostMaterial = new THREE.MeshStandardMaterial({ color: "#d8fff0", emissive: "#5fd6a8", emissiveIntensity: 0.35, transparent: true, opacity: 0.32, roughness: 0.4, depthWrite: false });
     const ghost = new CarModel(assets.car, VEHICLE, OWN_PAINT, ghostMaterial);
     const skids = new SkidMarks();
+    const debris = new Debris(city);
     const route = new RouteView(session);
     const blob = createBlobShadow();
     const player = new PlayerView(assets.wardrobe.active.model, session);
@@ -130,7 +133,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const feet = new FootShadows(3 + Math.max(...Object.values(QUALITY).map((q) => q.citizens + q.keepers)));
     city.apply(player.rig.root);
     crowd.prepare = (person) => city.apply(person);
-    root.add(signals.group, ghost.root, skids.mesh, route.group, blob.mesh, player.rig.root, crowd.group, riders.group, feet.mesh, jobs.group);
+    root.add(signals.group, ghost.root, skids.mesh, debris.group, route.group, blob.mesh, player.rig.root, crowd.group, riders.group, feet.mesh, jobs.group);
 
     /**
      * Gladi bersih: shader disusun tanpa menghentikan permainan, lalu objeknya
@@ -204,6 +207,8 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       setDpr(dpr);
     };
     applyQuality();
+    const applyShake = () => (session.camera.shake = useSettings.getState().shake ? 1 : 0);
+    applyShake();
     // Armada diunduh di latar sejak awal; bila terlambat, jalan terisi sesudah permainan mulai.
     const loadFleet = async () => {
       const [traffic, bikers] = await Promise.all([loadModel("vehicles/traffic"), loadModel("vehicles/riders")]);
@@ -238,6 +243,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     const fleetReady = session.traffic ? loadFleet().catch((error: unknown) => console.warn("Lalu lintas tidak dimuat:", error)) : Promise.resolve();
     const offSettings = useSettings.subscribe((now, before) => {
       if (now.quality !== before.quality) applyQuality();
+      if (now.shake !== before.shake) applyShake();
       if (now.time !== before.time || now.weather !== before.weather) session.syncEnvironment();
       if (now.volume !== before.volume || now.muted !== before.muted) session.syncAudio();
     });
@@ -258,10 +264,12 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         const mine = ride === garage.active;
         if (!mine || session.player.mode === "foot") continue;
         const { x, y, z } = session.pose;
-        city.vehicle(x, y - rideHeight(ride.sim.spec), z, session.viewer.yaw, ride.sim.spec.size, ride.sim.spec.bike, ride.sim.braking, 1.45);
+        const out = lampsOut(ride.sim.spec.size, ride.damage.dents);
+        city.vehicle(x, y - rideHeight(ride.sim.spec), z, session.viewer.yaw, ride.sim.spec.size, ride.sim.spec.bike, ride.sim.braking, 1.45 * [1, 0.72, 0.72, 0.34][out & 3], out);
       }
       for (const a of session.traffic?.movers ?? []) {
-        if (near(a.current.x, a.current.z)) city.vehicle(a.current.x, a.current.y, a.current.z, a.yaw, SPECS[a.kind].size, SPECS[a.kind].bike, a.braking);
+        const { size, bike } = SPECS[a.kind];
+        if (near(a.current.x, a.current.z)) city.vehicle(a.current.x, a.current.y, a.current.z, a.yaw, size, bike, a.braking, 1, a.dent ? lampsOut(size, [a.dent]) : 0);
       }
       signals.shine(city, near);
     };
@@ -343,6 +351,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
             || view.disc(at.x, at.z, size.l / 2 + 0.6, at.y + size.h + 0.6);
           if (!model.root.visible) continue;
           model.setPose(at, ride.sim.lean);
+          model.setDamage(ride.damage);
           model.setDoor(mine ? session.player.door : 0);
           model.setHelm(ride.sim.steer);
           model.setWheels(ride.sim.wheels, delta);
@@ -374,6 +383,10 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
           skids.lift();
         }
         if (phase === "driving") skids.update(session.car.wheels, session.car.spec.wheel.width);
+        const { blows } = session.aftermath;
+        for (const blow of blows) debris.burst(blow, active.seed === null ? session.paint : paintOf(active.sim.spec.kind, active.seed), blow.actor && paintOf(blow.actor.kind, blow.actor.seed));
+        blows.length = 0;
+        debris.update(moving, daylight.look.horizon);
         boundary.update(viewer.x, viewer.y + (session.player.driving ? 0 : 0.6), viewer.z);
         route.update(delta, clock, useSettings.getState().gps, phase === "driving" || phase === "countdown" || phase === "paused");
         drawRehearsal();
@@ -412,6 +425,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         crowd.dispose();
         feet.dispose();
         skids.dispose();
+        debris.dispose();
         for (const model of [...cars.values(), ...understudies]) model.dispose();
         fleet?.dispose();
         signals.dispose();

@@ -24,7 +24,8 @@ import { OnFoot, REACH } from "../people/OnFoot";
 import { Pedestrians, TALK_RANGE, type CarThreat, type Citizen } from "../people/Pedestrians";
 import type { WalkInput } from "../people/Walker";
 import { roadside } from "../progress/roadside";
-import { isVehicle, PAINTS, purchase, readWallet, rememberDelivery, VEHICLES, type Item, type PurchaseKind } from "../progress/wallet";
+import { isVehicle, PAINTS, payRepair, purchase, readWallet, rememberDelivery, VEHICLES, type Item, type PurchaseKind } from "../progress/wallet";
+import { saveBodywork } from "../progress/bodywork";
 import { Signals } from "../traffic/Signals";
 import { Traffic, type Actor, type TrafficFocus } from "../traffic/Traffic";
 import { ChaseCamera, headingOf } from "../vehicle/ChaseCamera";
@@ -390,6 +391,26 @@ export class GameSession {
   }
 
   /** Datangkan tanpa memindahkan pemain atau menggandakan unit yang sudah ada. */
+  /** Kendaraan milik pemain yang bodinya penyok. */
+  private get dented(): Ride[] {
+    return this.garage.rides.filter((ride) => ride.seed === null && ride.damage.dents.length > 0);
+  }
+
+  /** Ongkos ketok magic untuk semua kendaraan sendiri; 0 bila mulus. */
+  get repairCost(): number {
+    return this.dented.reduce((sum, ride) => sum + ride.damage.cost, 0);
+  }
+
+  repair() {
+    const wallet = payRepair(this.repairCost);
+    if (!wallet) return null;
+    for (const ride of this.dented) {
+      ride.damage.repair();
+      saveBodywork(ride.sim.spec.kind, []);
+    }
+    return wallet;
+  }
+
   deliver(kind: PurchaseKind | "hatchback", remember = true): string {
     if (!this.traffic) return "Garasi hanya tersedia di Jelajah Bebas.";
     if (kind !== "hatchback" && (!this.available.has(kind) || !readWallet().paid[kind])) return "Kendaraan belum tersedia.";
@@ -474,6 +495,7 @@ export class GameSession {
     if (!("sim" in target)) {
       this.traffic!.take(target);
       ride = this.garage.borrow(target.kind, target.current, target.yaw, target.seed);
+      if (target.dent) ride.damage.keep(target.dent);
       notify(`${target.kind === "motor" ? "Motor" : "Kendaraan"} dipinjam. Nanti tinggalkan saja di jalan.`);
     }
     if (ride === this.garage.active) return;
@@ -871,9 +893,14 @@ export class GameSession {
     this.people.update(dt, {
       x: viewer.x, z: viewer.z, viewX: Math.sin(view), viewZ: Math.cos(view),
       player: player.walking ? viewer : null,
-      car: { x: pose.x, z: pose.z, yaw: headingOf(pose), vx, vz, half: { x: this.car.spec.size.w / 2, z: this.car.spec.size.l / 2 }, flat: this.car.spec.size.h > 1.8 },
+      car: { ...this.threat(pose), vx, vz },
       loose: this.thrown(),
     });
+  }
+
+  private threat(at: Pose): Omit<CarThreat, "vx" | "vz"> {
+    const { size } = this.car.spec;
+    return { x: at.x, z: at.z, yaw: headingOf(at), half: { x: size.w / 2, z: size.l / 2 }, flat: size.h > 1.8 };
   }
 
   /** Kendaraan warga yang sedang meluncur bebas juga bisa menabrak orang. */
@@ -899,7 +926,10 @@ export class GameSession {
     if (this.traffic) this.traffic.step(FIXED_DT, this.focus());
     else this.signals.advance(FIXED_DT);
     player.beforeStep(FIXED_DT, this.input.readWalk(this.walk), this.footCamera.yaw);
-    this.people.beforeStep(FIXED_DT);
+    this.people.beforeStep(FIXED_DT, () => {
+      const v = this.car.body.linvel();
+      return [{ ...this.threat(this.car.current), vx: v.x, vz: v.z }, ...this.thrown()];
+    });
     this.options.stepWorld(FIXED_DT);
     this.people.afterStep(FIXED_DT);
     this.car.afterStep();

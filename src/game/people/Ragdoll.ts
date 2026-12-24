@@ -172,6 +172,32 @@ export class Ragdoll {
     }
   }
 
+  /**
+   * Badan yang tergeletak tidak bertumbukan dengan kendaraan supaya mobil tidak
+   * terganjal. Sebagai gantinya ia tersapu ke samping dan tidak pernah terlindas.
+   */
+  sweep(car: { x: number; z: number; yaw: number; vx: number; vz: number; half: { x: number; z: number } }): void {
+    if (!this.live || !this.low) return;
+    const [sin, cos] = [Math.sin(car.yaw), Math.cos(car.yaw)];
+    const reach = Math.hypot(car.half.x, car.half.z) + 1.2;
+    const hip = this.bodies[0].translation();
+    if (Math.hypot(hip.x - car.x, hip.z - car.z) > reach) return;
+    const side = cos * (hip.x - car.x) - sin * (hip.z - car.z) >= 0 ? 1 : -1;
+    const ahead = sin * car.vx + cos * car.vz;
+    for (const b of this.bodies) {
+      const p = b.translation();
+      const across = cos * (p.x - car.x) - sin * (p.z - car.z);
+      const along = sin * (p.x - car.x) + cos * (p.z - car.z);
+      if (Math.abs(across) > car.half.x + 0.12 || Math.abs(along) > car.half.z + 0.12 || p.y > 1.5) continue;
+      const v = b.linvel();
+      // Di depan moncong badan ikut terdorong selaju mobil; di bagian lain cukup keluar ke samping.
+      const nose = along * Math.sign(ahead || 1) > car.half.z * 0.55;
+      const out = side * (2.6 + Math.min(3, Math.abs(ahead) * 0.3));
+      const keep = nose ? 1.04 : 0.7;
+      b.setLinvel({ x: car.vx * keep + cos * out, y: Math.max(v.y, -1), z: car.vz * keep - sin * out }, true);
+    }
+  }
+
   afterStep(dt: number): void {
     if (!this.live) return;
     this.previous.set(this.pose);

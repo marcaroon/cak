@@ -379,7 +379,7 @@ export class CityLight {
   }
 
   /** Lampu depan dan belakang satu kendaraan. `long` memperpanjang sorot pemain. */
-  vehicle(x: number, y: number, z: number, yaw: number, size: { w: number; l: number; z: number }, bike: boolean, brake: boolean, long = 1): void {
+  vehicle(x: number, y: number, z: number, yaw: number, size: { w: number; l: number; z: number }, bike: boolean, brake: boolean, long = 1, out = 0): void {
     const dx = Math.sin(yaw);
     const dz = Math.cos(yaw);
     const nose = size.z + size.l / 2;
@@ -393,8 +393,9 @@ export class CityLight {
     const height = size.l > 7 ? 0.85 : 0.68;
     for (const s of bike ? [0] : [1, -1]) {
       const [ox, oz] = [dz * side * s, -dx * side * s];
-      this.movingGlow.add(x + dx * nose + ox, y + (bike ? 0.86 : height), z + dz * nose + oz, bike ? 0.5 : 0.62, HEAD.r, HEAD.g, HEAD.b, 1.1, dx, dz);
-      this.movingGlow.add(x + dx * tail + ox, y + (bike ? 0.72 : height + 0.12), z + dz * tail + oz, brake ? 0.55 : 0.36, TAIL.r, TAIL.g, TAIL.b, brake ? 1.3 : 0.5, -dx, -dz);
+      const [front, rear] = s < 0 ? [2, 8] : [1, 4];
+      if (!(out & front)) this.movingGlow.add(x + dx * nose + ox, y + (bike ? 0.86 : height), z + dz * nose + oz, bike ? 0.5 : 0.62, HEAD.r, HEAD.g, HEAD.b, 1.1, dx, dz);
+      if (!(out & rear)) this.movingGlow.add(x + dx * tail + ox, y + (bike ? 0.72 : height + 0.12), z + dz * tail + oz, brake ? 0.55 : 0.36, TAIL.r, TAIL.g, TAIL.b, brake ? 1.3 : 0.5, -dx, -dz);
     }
   }
 

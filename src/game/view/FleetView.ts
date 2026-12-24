@@ -3,7 +3,9 @@ import { interpolate } from "../core/GameSession";
 import type { Actor, Traffic } from "../traffic/Traffic";
 import { SPECS } from "../vehicle/config";
 import type { Pose } from "../vehicle/VehicleSim";
+import type { Dent } from "../vehicle/Damage";
 import type { Visibility } from "../world/Visibility";
+import { DENT_HEAD, DENT_SCAR } from "./dents";
 import { helmetOf, jacketOf, paintOf } from "./paints";
 
 /** Batas pemakaian model rapat; sesudahnya versi ringan dengan roda sederhana. */
@@ -31,18 +33,24 @@ const VERTEX_HEAD = /* glsl */ `
 attribute vec3 aPaint;
 attribute vec3 aExtra;
 attribute vec3 aSignal;
+attribute vec4 aDent;
+attribute vec3 aPush;
 varying vec3 vPaint;
 varying vec3 vExtra;
 varying vec3 vSignal;
 varying vec2 vPart;
-varying float vSide;
+varying vec3 vPlace;
+varying vec4 vDent;
+varying vec3 vPush;
 `;
 const FRAGMENT_HEAD = /* glsl */ `
 varying vec3 vPaint;
 varying vec3 vExtra;
 varying vec3 vSignal;
 varying vec2 vPart;
-varying float vSide;
+varying vec3 vPlace;
+varying vec4 vDent;
+varying vec3 vPush;
 `;
 
 /**
@@ -57,28 +65,37 @@ function fleetMaterial(): THREE.MeshPhysicalMaterial {
     shader.vertexShader = (VERTEX_HEAD + shader.vertexShader).replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
-      vPaint = aPaint; vExtra = aExtra; vSignal = aSignal; vPart = vec2(uv.x, 1.0 - uv.y); vSide = position.x;`,
+      vPaint = aPaint; vExtra = aExtra; vSignal = aSignal; vPart = vec2(uv.x, 1.0 - uv.y); vPlace = position; vDent = aDent; vPush = aPush;
+      if (aDent.w > 0.0 && vPart.x < 0.5) {
+        float far = distance(position, aDent.xyz) / aDent.w;
+        transformed.xz += aPush.xy * aPush.z * 0.5 * pow(max(0.0, 1.0 - far * far), 2.0);
+      }`,
     );
-    shader.fragmentShader = (FRAGMENT_HEAD + shader.fragmentShader)
+    shader.fragmentShader = (FRAGMENT_HEAD + DENT_HEAD + shader.fragmentShader)
       .replace(
         "#include <color_fragment>",
         `float part = floor(vPart.x + 0.5);
         diffuseColor.rgb *= vColor.rgb;
         if (part == 0.0) diffuseColor.rgb *= vPaint;
         if (part == 7.0) diffuseColor.rgb = vExtra;
-        bool sheen = part == 2.0;`,
+        bool sheen = part == 2.0;
+        float sink = 0.0;
+        float scar = 0.0;
+        if (vDent.w > 0.0) dentAt(vPlace, vDent, vPush, sink, scar);`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = sheen ? 0.09 : clamp(vPart.y, 0.05, 1.0);")
+      .replace("#include <roughnessmap_fragment>", `float roughnessFactor = sheen ? 0.09 : clamp(vPart.y, 0.05, 1.0);
+        if (sink > 0.0 && part == 0.0) {${DENT_SCAR}}`)
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = sheen ? 0.35 : (part == 0.0 && vPart.y < 0.5 ? 0.38 : 0.0);")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (vDent.w > 0.0) normal = dentNormal(-vViewPosition, normal, sink, faceDirection);")
       // Hanya cat bodi dan helm yang berpernis; kain, karet, dan plastik tetap kusam.
-      .replace("#include <clearcoat_normal_fragment_begin>", "#include <clearcoat_normal_fragment_begin>\nfloat lacquer = part == 0.0 && vPart.y < 0.5 || part == 7.0 ? 1.0 : 0.0;")
+      .replace("#include <clearcoat_normal_fragment_begin>", "#include <clearcoat_normal_fragment_begin>\nfloat lacquer = part == 0.0 && vPart.y < 0.5 || part == 7.0 ? 1.0 - scar : 0.0;\nif (vDent.w > 0.0) clearcoatNormal = normal;")
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.clearcoat *= lacquer;")
       .replace(
         "#include <emissivemap_fragment>",
-        `float awake = step(-0.5, vSignal.x);
+        `float awake = step(-0.5, vSignal.x) * step(sink, 0.012);
         if (part == 3.0) totalEmissiveRadiance += vec3(1.0, 0.93, 0.78) * awake * (0.3 + uNight * 6.0);
         else if (part == 4.0) totalEmissiveRadiance += vec3(1.0, 0.05, 0.025) * awake * (0.08 + uNight * 1.3 + vSignal.x * 3.2);
-        else if (part == 5.0) totalEmissiveRadiance += vec3(1.0, 0.42, 0.04) * (vSide > 0.0 ? vSignal.y : vSignal.z) * 3.4;
+        else if (part == 5.0) totalEmissiveRadiance += vec3(1.0, 0.42, 0.04) * step(sink, 0.012) * (vPlace.x > 0.0 ? vSignal.y : vSignal.z) * 3.4;
         else if (part == 6.0) totalEmissiveRadiance += vec3(1.0, 0.62, 0.22) * awake * (0.35 + uNight * 2.2);`,
       );
   };
@@ -92,6 +109,11 @@ class Batch {
   private readonly paint: THREE.InstancedBufferAttribute;
   private readonly extra: THREE.InstancedBufferAttribute;
   private readonly signal: THREE.InstancedBufferAttribute;
+  private readonly dent: THREE.InstancedBufferAttribute;
+  private readonly push: THREE.InstancedBufferAttribute;
+  /** Banyaknya kendaraan penyok di daftar ini, sekarang dan pada frame sebelumnya. */
+  private hurt = 0;
+  private wasHurt = 0;
 
   constructor(source: THREE.BufferGeometry, material: THREE.Material, capacity: number, shadow: boolean) {
     const g = source.clone();
@@ -101,6 +123,10 @@ class Batch {
     g.setAttribute("aPaint", this.paint);
     g.setAttribute("aExtra", this.extra);
     g.setAttribute("aSignal", this.signal);
+    this.dent = instanced(capacity, 4);
+    this.push = instanced(capacity);
+    g.setAttribute("aDent", this.dent);
+    g.setAttribute("aPush", this.push);
     this.mesh = new THREE.InstancedMesh(g, material, capacity);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
@@ -111,15 +137,22 @@ class Batch {
 
   begin(): void {
     this.mesh.count = 0;
+    this.wasHurt = this.hurt;
+    this.hurt = 0;
   }
 
-  add(matrix: THREE.Matrix4, paint: THREE.Color, extra: THREE.Color, brake: number, left: number, right: number): void {
+  add(matrix: THREE.Matrix4, paint: THREE.Color, extra: THREE.Color, brake: number, left: number, right: number, dent: Dent | null = null): void {
     const i = this.mesh.count;
     if (i >= this.mesh.instanceMatrix.count) return;
     this.mesh.setMatrixAt(i, matrix);
     paint.toArray(this.paint.array, i * 3);
     extra.toArray(this.extra.array, i * 3);
     this.signal.setXYZ(i, brake, left, right);
+    if (dent) {
+      this.dent.setXYZW(i, dent.x, dent.y, dent.z, dent.radius);
+      this.push.setXYZ(i, dent.nx, dent.nz, dent.depth);
+      this.hurt++;
+    } else this.dent.setW(i, 0);
     this.mesh.count = i + 1;
   }
 
@@ -127,7 +160,9 @@ class Batch {
     const n = this.mesh.count;
     this.mesh.visible = n > 0;
     if (!n) return;
-    for (const [a, size] of [[this.mesh.instanceMatrix, 16], [this.paint, 3], [this.extra, 3], [this.signal, 3]] as const) {
+    for (const [a, size] of [[this.mesh.instanceMatrix, 16], [this.paint, 3], [this.extra, 3], [this.signal, 3], [this.dent, 4], [this.push, 3]] as const) {
+      // Penyok jarang ada; datanya hanya dikirim selama ada yang penyok dan sekali sesudahnya.
+      if ((a === this.dent || a === this.push) && !this.hurt && !this.wasHurt) continue;
       a.clearUpdateRanges();
       a.addUpdateRange(0, n * size);
       a.needsUpdate = true;
@@ -140,7 +175,7 @@ class Batch {
   }
 }
 
-const instanced = (capacity: number) => new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
+const instanced = (capacity: number, size = 3) => new THREE.InstancedBufferAttribute(new Float32Array(capacity * size), size).setUsage(THREE.DynamicDrawUsage);
 
 /** Roda sangat sederhana untuk jarak jauh: ban hitam dan pelek abu-abu. */
 function plainWheel(): THREE.BufferGeometry {
@@ -248,7 +283,7 @@ export class FleetView {
     const suffix = near ? "" : "_far";
     // Nilai negatif mematikan semua lampu kendaraan yang parkir.
     const brake = a.state === "parked" ? -1 : a.braking ? 1 : 0;
-    this.batches.get(a.kind + suffix)!.add(base, c.paint, c.helmet, brake, a.blink > 0 ? flash : 0, a.blink < 0 ? flash : 0);
+    this.batches.get(a.kind + suffix)!.add(base, c.paint, c.helmet, brake, a.blink > 0 ? flash : 0, a.blink < 0 ? flash : 0, a.dent);
     if (a.rider && !ridden(a)) this.batches.get((a.rider === 1 ? "rider_m" : "rider_f") + suffix)!.add(base, c.jacket, c.helmet, 0, 0, 0);
     const wheels = this.batches.get(near ? (bike ? "motorwheel" : "wheel") : "wheel_far")!;
     const thick = near ? 1 : bike ? 0.55 : 1;

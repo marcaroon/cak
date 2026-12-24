@@ -226,8 +226,15 @@ export class Pedestrians {
   }
 
   /** Badan yang sedang jatuh ikut dalam langkah fisika. */
-  beforeStep(dt: number): void {
-    for (const c of this.list) c.fall?.beforeStep(dt);
+  /** `cars` hanya dihitung bila ada yang sedang tergeletak. */
+  beforeStep(dt: number, cars: () => CarThreat[]): void {
+    let around: CarThreat[] | null = null;
+    for (const { fall } of this.list) {
+      if (!fall?.live) continue;
+      around ??= cars();
+      for (const car of around) fall.sweep({ ...car, half: car.half ?? HALF_CAR });
+      fall.beforeStep(dt);
+    }
   }
 
   afterStep(dt: number): void {

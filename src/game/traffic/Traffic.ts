@@ -3,6 +3,7 @@ import { FEET_RAY_GROUPS } from "../core/collisionGroups";
 import type { GraphFile } from "../geo/mapTypes";
 import type { RoadGraph } from "../geo/roadGraph";
 import { SPECS, type VehicleKind } from "../vehicle/config";
+import type { Dent } from "../vehicle/Damage";
 import type { Pose } from "../vehicle/VehicleSim";
 import { ActorBodies } from "./ActorBodies";
 import { LaneNet, type Connector, type Lane, type Link } from "./LaneNet";
@@ -34,6 +35,8 @@ export interface Actor {
   rest: number;
   /** Pengemudinya sedang turun; kendaraan menunggu. */
   vacant: boolean;
+  /** Bekas tabrakan paling dalam, dalam koordinat kendaraan ini. */
+  dent: Dent | null;
 }
 
 /** Kendaraan warga yang baru saja ditabrak pemain. */
@@ -371,7 +374,7 @@ export class Traffic {
       id: this.nextId++, kind, state: "drive", previous: newPose(), current: newPose(), yaw: Math.atan2(p.dx, p.dz), speed: link.speed * 0.6, steer: 0, spin: 0, braking: false, blink: 0, seed,
       rider: kind === "motor" ? (this.random() < 0.68 ? 1 : 2) : 0, pieces: [{ path: lane.path, base: 0, lane, connector: null }], s, shift: 0, want: 0,
       habit: kind === "motor" ? this.random() * 0.9 : 0, cruise: (kind === "bus" ? 0.82 : kind === "motor" ? 1.02 : 0.92) + this.random() * 0.22, lean: 0, think: this.random() * THINK,
-      gap: NONE, gapSpeed: 0, gapPlayer: false, stop: NONE, limit: 20, waited: 0, slowed: 0, patience: 2.5 + this.random() * 2, cross: 0, rest: 0, vacant: false, rise: 0, from: newPose(), ended: false,
+      gap: NONE, gapSpeed: 0, gapPlayer: false, stop: NONE, limit: 20, waited: 0, slowed: 0, patience: 2.5 + this.random() * 2, cross: 0, rest: 0, vacant: false, dent: null, rise: 0, from: newPose(), ended: false,
     };
     this.plan(m);
     this.place(m, 0);
@@ -817,7 +820,7 @@ export class Traffic {
       const r = this.rest[i];
       if (this.shown.has(i) || !this.options.ready(r.x, r.z)) continue;
       const seed = ((i * 2654435761) >>> 0) / 2 ** 32;
-      const a: Actor = { id: -1000 - i, kind: r.kind, state: "parked", previous: newPose(), current: newPose(), yaw: r.yaw, speed: 0, steer: 0, spin: 0, braking: false, blink: 0, seed, rider: 0, rest: 0, vacant: false };
+      const a: Actor = { id: -1000 - i, kind: r.kind, state: "parked", previous: newPose(), current: newPose(), yaw: r.yaw, speed: 0, steer: 0, spin: 0, braking: false, blink: 0, seed, rider: 0, rest: 0, vacant: false, dent: null };
       Object.assign(a.current, { x: r.x, y: this.ground(r.x, r.z), z: r.z });
       // Motor bertumpu pada standar samping di kiri, setang ikut menoleh.
       setTurn(a.current, r.yaw, r.kind === "motor" ? -0.15 : 0);

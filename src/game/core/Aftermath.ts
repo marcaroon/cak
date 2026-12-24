@@ -5,7 +5,7 @@ import { saveBodywork } from "../progress/bodywork";
 import type { Actor, Crash } from "../traffic/Traffic";
 import { SPECS } from "../vehicle/config";
 import { headingOf } from "../vehicle/ChaseCamera";
-import { touchPoint } from "../vehicle/Damage";
+import { bruise, shatters, touchPoint, type BodySize, type Dent } from "../vehicle/Damage";
 import type { GameSession } from "./GameSession";
 
 /** Laju benturan yang melempar pengendara motor, dan yang membuat sopir turun. */
@@ -15,15 +15,29 @@ const CREWS = 4;
 /** Umpatan hanya terbaca bila orangnya sedekat ini. */
 const EARSHOT = 22;
 
-/** Benturan untuk percikan, pecahan, dan penyok. Arah `n` menuju badan pemain. */
+/** Benturan untuk percikan dan pecahan. Arah `n` menuju badan pemain. */
 export interface Blow {
   x: number;
   y: number;
   z: number;
+  /** Tinggi jalan di bawahnya. */
+  floor: number;
   nx: number;
   nz: number;
   strength: number;
+  /** Kecepatan mobil pemain, yang ikut membawa serpihannya. */
+  vx: number;
+  vz: number;
+  /** Kendaraan warga yang ditabrak; null untuk tembok, tiang, dan kendaraan sendiri. */
   actor: Actor | null;
+  /** Lampu yang baru pecah pada benturan ini, dari kedua kendaraan. */
+  glass: ("front" | "rear")[];
+}
+
+/** Lampu yang pecah oleh penyok ini. */
+function lampsOf(size: BodySize, dent: Dent): ("front" | "rear")[] {
+  const at = (front: 1 | -1) => shatters(size, dent, front, 1) || shatters(size, dent, front, -1);
+  return [...(at(1) ? (["front"] as const) : []), ...(at(-1) ? (["rear"] as const) : [])];
 }
 
 interface Crew {
@@ -55,7 +69,7 @@ export class Aftermath {
     const { traffic } = this.session;
     const crashes = traffic?.crashes.splice(0) ?? [];
     this.spare = Math.max(0, this.spare - dt);
-    this.strike(crashes[0]?.actor ?? null);
+    this.strike();
     for (const crash of crashes) {
       const { actor, speed } = crash;
       if (actor.rider && speed > THROWN) this.unseat(actor, crash.vx, crash.vz, speed);
@@ -78,32 +92,70 @@ export class Aftermath {
   }
 
   /** Bekas di bodi mobil pemain, percikan, dan guncangan kamera. */
-  private strike(actor: Actor | null): void {
+  private strike(): void {
     const { car, garage, world, camera, player } = this.session;
-    if (car.impact < 0.75 || this.spare > 0) return;
+    if (car.impact < 0.3 || this.spare > 0) return;
     const { blow, impact } = car;
     const n = Math.hypot(blow.x, blow.z) || 1;
     const [nx, nz] = [blow.x / n, blow.z / n];
     const c = car.current;
     const { size } = car.spec;
     const at = touchPoint(world, car.body) ?? { x: c.x - nx * size.w * 0.6, y: c.y + 0.1, z: c.z - nz * size.w * 0.6 };
-    this.blows.push({ ...at, nx, nz, strength: impact, actor });
+    const actor = this.struck(at);
+    // Gesekan pelan ke tembok tidak berbekas; motor yang ringan tetap terasa walau mobilnya hampir tidak tertahan.
+    if (!actor && impact < 0.75) return;
     if (player.driving) camera.jolt(impact);
+    const theirs = actor ? Math.min(11, (impact * car.spec.mass) / SPECS[actor.kind].mass) : 0;
+    const mine = Math.max(impact, theirs * 0.42);
+    const glass: Blow["glass"] = [];
+    if (actor) {
+      const { size: s } = SPECS[actor.kind];
+      const [asin, acos] = [Math.sin(actor.yaw), Math.cos(actor.yaw)];
+      const [ax, az] = [at.x - actor.current.x, at.z - actor.current.z];
+      const fresh = bruise(s, actor.dent, acos * ax - asin * az, at.y - actor.current.y, asin * ax + acos * az, asin * nz - acos * nx, -asin * nx - acos * nz, theirs);
+      if (fresh && fresh !== actor.dent) glass.push(...lampsOf(s, fresh));
+      actor.dent = fresh;
+    }
+    const v = car.body.linvel();
+    this.blows.push({ ...at, floor: c.y - car.ride, nx, nz, strength: impact, vx: v.x, vz: v.z, actor, glass });
+    // Tanpa penampil, misalnya di tes, daftar ini tidak boleh tumbuh terus.
+    if (this.blows.length > 12) this.blows.shift();
     const yaw = headingOf(c);
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
     const [dx, dz] = [at.x - c.x, at.z - c.z];
     const ride = garage.active;
-    const dent = ride.damage.add(cos * dx - sin * dz, at.y - c.y + car.ride, sin * dx + cos * dz, cos * nx - sin * nz, sin * nx + cos * nz, impact);
+    const whole = ([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).filter(([front, side]) => !ride.damage.broken(front, side));
+    const dent = ride.damage.add(cos * dx - sin * dz, at.y - c.y + car.ride, sin * dx + cos * dz, cos * nx - sin * nz, sin * nx + cos * nz, mine);
     if (!dent) return;
+    for (const [front, side] of whole) if (ride.damage.broken(front, side)) glass.push(front === 1 ? "front" : "rear");
     this.spare = 0.1;
     if (ride.seed === null) saveBodywork(car.spec.kind, ride.damage.toJSON());
+  }
+
+  /** Kendaraan warga yang disentuh di titik ini. */
+  private struck(at: { x: number; z: number }): Actor | null {
+    const { traffic } = this.session;
+    for (const list of [traffic?.movers ?? [], traffic?.parked ?? []]) {
+      for (const a of list) {
+        if (a.state !== "loose") continue;
+        const { size } = SPECS[a.kind];
+        const [dx, dz] = [at.x - a.current.x, at.z - a.current.z];
+        const across = Math.cos(a.yaw) * dx - Math.sin(a.yaw) * dz;
+        const along = Math.sin(a.yaw) * dx + Math.cos(a.yaw) * dz - size.z;
+        if (Math.abs(across) < size.w / 2 + 0.3 && Math.abs(along) < size.l / 2 + 0.3) return a;
+      }
+    }
+    return null;
   }
 
   /** Lempar pengendara dari motornya. */
   private unseat(actor: Actor, vx: number, vz: number, speed: number): void {
     const { rider, current: c } = actor;
-    const heft = Math.min(1, 9 / Math.max(1, Math.hypot(vx, vz)));
-    this.dispatch(actor, c.x, c.z, "rider", rider, { vx: vx * heft * 0.75, vy: Math.min(2.6, 1 + speed * 0.1), vz: vz * heft * 0.75, y: 0.45 });
+    const heft = 0.8 * Math.min(1, 9 / Math.max(1, Math.hypot(vx, vz)));
+    // Terlempar serong ke samping motornya, bukan lurus di depan mobil yang menabrak.
+    const side = (actor.seed < 0.5 ? 1 : -1) * (1.2 + speed * 0.12);
+    const [sx, sz] = [Math.cos(actor.yaw) * side, -Math.sin(actor.yaw) * side];
+    this.dispatch(actor, c.x, c.z, "rider", rider, { vx: vx * heft + sx, vy: Math.min(2.6, 1 + speed * 0.1), vz: vz * heft + sz, y: 0.45 });
   }
 
   /** Sopir turun lewat pintu kanan untuk memeriksa mobilnya. */

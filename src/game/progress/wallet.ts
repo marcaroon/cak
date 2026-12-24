@@ -27,6 +27,8 @@ interface Wallet {
   paid: Partial<Record<Item, number>>;
   paint: Paint;
   delivered: PurchaseKind | null;
+  /** Jumlah ongkos perbaikan bodi selama ini; tidak ada bila belum pernah. */
+  repairs?: number;
 }
 
 export function isVehicle(item: string): item is PurchaseKind {
@@ -51,6 +53,7 @@ export function readWallet(): Wallet {
     }
     if (paints.includes(data.paint) && wallet.paid[data.paint] !== undefined) wallet.paint = data.paint;
     if (data.delivered && vehicles.includes(data.delivered) && wallet.paid[data.delivered]) wallet.delivered = data.delivered;
+    if (data.repairs !== undefined && Number.isSafeInteger(data.repairs) && data.repairs > 0) wallet.repairs = data.repairs;
   } catch {
     // Catatan rusak atau akses penyimpanan ditolak. Pendapatan tetap terpisah.
   }
@@ -58,7 +61,7 @@ export function readWallet(): Wallet {
 }
 
 export function balance(wallet: Wallet): number {
-  const spent = Object.values(wallet.paid).reduce((sum, amount) => sum + amount, 0);
+  const spent = Object.values(wallet.paid).reduce((sum, amount) => sum + amount, wallet.repairs ?? 0);
   return Math.max(0, readLedger().earned - spent);
 }
 
@@ -80,6 +83,14 @@ export function purchase(item: Item): Wallet | null {
     wallet.paid[item] = cost;
   }
   if (!isVehicle(item)) wallet.paint = item;
+  return save(wallet) ? wallet : null;
+}
+
+/** Bayar ongkos perbaikan. Null bila saldonya kurang atau tidak bisa dicatat. */
+export function payRepair(cost: number): Wallet | null {
+  const wallet = readWallet();
+  if (balance(wallet) < cost) return null;
+  wallet.repairs = (wallet.repairs ?? 0) + cost;
   return save(wallet) ? wallet : null;
 }
 

@@ -13,16 +13,40 @@ export interface Dent {
 }
 
 /** Penyok yang diingat; benturan baru di tempat yang sama memperdalam yang lama. */
-const MOST = 14;
+export const MOST_DENTS = 12;
 const DEEPEST = 0.17;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+export interface BodySize {
+  w: number;
+  h: number;
+  l: number;
+  z: number;
+}
+
+/** Penyok ini cukup dalam dan cukup dekat untuk memecahkan lampu di satu sudut. */
+export function shatters(size: BodySize, d: Dent, front: 1 | -1, side: 1 | -1): boolean {
+  return d.depth > 0.045 && Math.hypot(d.x - side * size.w * 0.36, d.z - size.z - (front * size.l) / 2) < d.radius + 0.12;
+}
+
+/** Lampu pecah sebagai bilangan bit: 1 kiri depan, 2 kanan depan, 4 kiri belakang, 8 kanan belakang. */
+export function lampsOut(size: BodySize, dents: readonly Dent[]): number {
+  let out = 0;
+  for (const d of dents) {
+    if (shatters(size, d, 1, 1)) out |= 1;
+    if (shatters(size, d, 1, -1)) out |= 2;
+    if (shatters(size, d, -1, 1)) out |= 4;
+    if (shatters(size, d, -1, -1)) out |= 8;
+  }
+  return out;
+}
 
 /** Bekas tabrakan satu kendaraan. `version` berubah setiap ada bekas baru atau setelah diperbaiki. */
 export class Damage {
   readonly dents: Dent[] = [];
   version = 0;
 
-  constructor(private readonly size: { w: number; h: number; l: number; z: number }) {}
+  constructor(private readonly size: BodySize) {}
 
   /** Catat benturan di titik lokal. `strength` adalah perubahan kecepatan, m/detik. */
   add(x: number, y: number, z: number, nx: number, nz: number, strength: number): Dent | null {
@@ -41,9 +65,15 @@ export class Damage {
       return old;
     }
     const dent = { ...at, nx: nx / n, nz: nz / n, depth, radius };
-    if (this.dents.length >= MOST) this.dents.splice(this.dents.reduce((least, d, i, all) => (d.depth < all[least].depth ? i : least), 0), 1);
+    if (this.dents.length >= MOST_DENTS) this.dents.splice(this.dents.reduce((least, d, i, all) => (d.depth < all[least].depth ? i : least), 0), 1);
     this.dents.push(dent);
     return dent;
+  }
+
+  /** Bekas yang sudah ada sebelum kendaraannya dipinjam. */
+  keep(dent: Dent): void {
+    this.dents.push(dent);
+    this.version++;
   }
 
   repair(): void {
@@ -60,9 +90,7 @@ export class Damage {
 
   /** Lampu di sudut ini pecah. `front` 1 depan, -1 belakang; `side` 1 kiri, -1 kanan. */
   broken(front: 1 | -1, side: 1 | -1): boolean {
-    const { size } = this;
-    const [lx, lz] = [side * size.w * 0.36, size.z + (front * size.l) / 2];
-    return this.dents.some((d) => d.depth > 0.05 && Math.hypot(d.x - lx, d.z - lz) < d.radius + 0.12);
+    return this.dents.some((d) => shatters(this.size, d, front, side));
   }
 
   toJSON(): number[][] {
@@ -72,13 +100,19 @@ export class Damage {
   load(saved: unknown): void {
     if (!Array.isArray(saved)) return;
     const { size } = this;
-    for (const row of saved.slice(0, MOST)) {
+    for (const row of saved.slice(0, MOST_DENTS)) {
       if (!Array.isArray(row) || row.length !== 7 || !row.every(Number.isFinite)) continue;
       const [x, y, z, nx, nz, depth, radius] = row as number[];
       this.dents.push({ x: clamp(x, -size.w / 2, size.w / 2), y: clamp(y, 0, size.h), z: clamp(z, -size.l, size.l), nx, nz, depth: clamp(depth, 0, DEEPEST), radius: clamp(radius, 0.1, 0.62) });
     }
     if (this.dents.length) this.version++;
   }
+}
+
+/** Bekas tunggal di kendaraan warga: benturan yang lebih keras menggantikan yang lama. */
+export function bruise(size: BodySize, old: Dent | null, x: number, y: number, z: number, nx: number, nz: number, strength: number): Dent | null {
+  const fresh = new Damage(size).add(x, y, z, nx, nz, strength);
+  return fresh && (!old || fresh.depth > old.depth) ? fresh : old;
 }
 
 /** Titik sentuh rata-rata badan ini dengan apa pun selain permukaan jalan, di ruang dunia. */

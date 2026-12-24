@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { rideHeight, type VehicleSpec } from "../vehicle/config";
+import { MOST_DENTS, type Damage } from "../vehicle/Damage";
 import type { Pose, WheelState } from "../vehicle/VehicleSim";
+import { DENT_HEAD, DENT_SCAR, dentUniforms, press, type DentUniforms, type Panel } from "./dents";
+
+const NOWHERE = new THREE.Vector3();
 
 function parts(source: THREE.Object3D): { body: THREE.Object3D; wheel: THREE.Object3D } {
   const body = source.getObjectByName("Body");
@@ -9,8 +13,28 @@ function parts(source: THREE.Object3D): { body: THREE.Object3D; wheel: THREE.Obj
   return { body, wheel };
 }
 
+/** Lampu yang pecah mati per sisi; satu mesh memuat lampu kiri dan kanan. */
+function lamp(source: THREE.MeshStandardMaterial, broken: { value: THREE.Vector2 }): THREE.MeshStandardMaterial {
+  const m = source.clone();
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uBroken = broken;
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vLamp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLamp = position.xy;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vLamp;\nuniform vec2 uBroken;")
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        float gone = vLamp.x < 0.0 ? uBroken.x : uBroken.y;
+        totalEmissiveRadiance *= 1.0 - gone;
+        // Retakan bersilang di atas rumah lampu yang gelap.
+        vec2 bent = vLamp + 0.02 * sin(vLamp.yx * vec2(41.0, 57.0));
+        vec3 crack = abs(fract(vec3(bent.x * 6.0 + bent.y * 13.0, bent.y * 9.0 - bent.x * 11.0, bent.x * 15.0 + bent.y * 4.0) + 0.3) - 0.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03) + 0.4 * (1.0 - smoothstep(0.0, 0.05, min(crack.x, min(crack.y, crack.z)))), gone);`);
+  };
+  m.customProgramCacheKey = () => "lamp";
+  return m;
+}
+
 /** Cat mobil berlapis pernis bening: warna di bawah, pantulan tajam di atasnya. */
-function finish(source: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+function finish(source: THREE.MeshStandardMaterial, dents: DentUniforms): THREE.MeshStandardMaterial {
   if (source.name === "glass") {
     const glass = source.clone();
     glass.envMapIntensity = 1.5;
@@ -30,8 +54,14 @@ function finish(source: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
   THREE.MeshStandardMaterial.prototype.copy.call(paint, source);
   Object.assign(paint, { metalness: 0.42, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.15 });
   paint.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, dents);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPaintPos;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaintPos = position;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPaintPos;").replace("#include <roughnessmap_fragment>", PAINT_WEAR);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec3 vPaintPos;\nuniform int uDents;\nuniform vec4 uDentSpot[${MOST_DENTS}];\nuniform vec3 uDentPush[${MOST_DENTS}];\n${DENT_HEAD}`)
+      .replace("#include <roughnessmap_fragment>", PAINT_WEAR)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (uDents > 0) normal = dentNormal(-vViewPosition, normal, sink, faceDirection);")
+      .replace("#include <clearcoat_normal_fragment_begin>", "#include <clearcoat_normal_fragment_begin>\nif (uDents > 0) clearcoatNormal = normal;")
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - scar;");
   };
   paint.customProgramCacheKey = () => "paint";
   return paint;
@@ -39,6 +69,10 @@ function finish(source: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
 
 /** Debu jalan menempel di bagian bawah bodi dan membuatnya lebih kusam. */
 const PAINT_WEAR = /* glsl */ `#include <roughnessmap_fragment>
+float sink = 0.0;
+float scar = 0.0;
+for (int i = 0; i < uDents; i++) dentAt(vPaintPos, uDentSpot[i], uDentPush[i], sink, scar);
+if (uDents > 0) {${DENT_SCAR}}
 {
   float dust = smoothstep(0.62, 0.2, vPaintPos.y) * (0.55 + 0.45 * sin(vPaintPos.z * 7.0) * sin(vPaintPos.x * 5.0 + vPaintPos.y * 23.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.175, 0.14), dust * 0.3);
@@ -60,6 +94,11 @@ export class CarModel {
   private readonly paintwork: THREE.MeshStandardMaterial[] = [];
   private color = "";
   private readonly owned: THREE.Material[] = [];
+  /** Bodi dan pintu, berikut bentuk aslinya. */
+  private readonly panels: (Panel & { source: THREE.BufferGeometry })[] = [];
+  /** 1 bila lampunya pecah: x sisi kiri, y sisi kanan. */
+  private readonly broken = { front: { value: new THREE.Vector2() }, rear: { value: new THREE.Vector2() } };
+  private damaged = 0;
   private readonly door: THREE.Object3D | null;
   private readonly helm: THREE.Object3D | null;
   private readonly ride: number;
@@ -78,6 +117,8 @@ export class CarModel {
     this.door = this.attach(source, "Door");
     this.helm = this.attach(source, "Helm");
     this.helmet = source.getObjectByName("Helmet")?.clone() ?? null;
+    const bodywork = new Set<THREE.Object3D>();
+    for (const part of [shell, this.door]) part?.traverse((o) => bodywork.add(o));
     const W = spec.wheel;
     const corners: [boolean, number][] = spec.bike ? [[true, 0], [false, 0]] : [[true, 1], [true, -1], [false, 1], [false, -1]];
     for (const [front, side] of corners) {
@@ -101,7 +142,13 @@ export class CarModel {
         }
         o.castShadow = true;
         o.receiveShadow = true;
-        const m = finish(o.material as THREE.MeshStandardMaterial);
+        const original = o.material as THREE.MeshStandardMaterial;
+        const dents = dentUniforms();
+        const m = original.name === "headlight" ? lamp(original, this.broken.front) : original.name === "taillight" ? lamp(original, this.broken.rear) : finish(original, dents);
+        if (bodywork.has(o)) {
+          const hinged = this.door !== null && (o === this.door || o.parent === this.door);
+          this.panels.push({ mesh: o, source: o.geometry, origin: hinged ? this.door!.position : NOWHERE, uniforms: m.name === "paint" ? dents : null });
+        }
         this.owned.push(m);
         o.material = m;
         if (m.name === "paint") this.paintwork.push(m);
@@ -134,6 +181,15 @@ export class CarModel {
     holder.add(part);
     this.frame.add(holder);
     return part;
+  }
+
+  /** Samakan bodi dengan bekas tabrakannya; hanya bekerja bila ada yang berubah. */
+  setDamage(damage: Damage): void {
+    if (this.damaged === damage.version) return;
+    this.damaged = damage.version;
+    for (const panel of this.panels) press(panel, panel.source, damage.dents);
+    this.broken.front.value.set(+damage.broken(1, 1), +damage.broken(1, -1));
+    this.broken.rear.value.set(+damage.broken(-1, 1), +damage.broken(-1, -1));
   }
 
   /** 0 tertutup, 1 terbuka lebar. Engsel berada di depan pintu kanan. */
@@ -198,6 +254,7 @@ export class CarModel {
 
   dispose(): void {
     for (const m of this.owned) m.dispose();
+    for (const { mesh, source } of this.panels) if (mesh.geometry !== source) mesh.geometry.dispose();
     this.root.removeFromParent();
     this.helmet?.removeFromParent();
   }

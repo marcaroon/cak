@@ -79,6 +79,7 @@ export function SettingsForm({ onDone }: { onDone: () => void }) {
       <Toggle label="Layar bersih" hint="Tanpa minimap, kecepatan, jam, nama jalan, dan petunjuk." checked={s.cleanScreen} onChange={(cleanScreen) => s.set({ cleanScreen })} />
       <Toggle label="Panduan GPS" hint="Garis rute di jalan dan peta saat Kejar Waktu atau narik." checked={s.gps} onChange={(gps) => s.set({ gps })} />
       <Toggle label="Bayangan rekor" hint="Mobil transparan dari waktu terbaikmu." checked={s.ghost} onChange={(ghost) => s.set({ ghost })} />
+      <Toggle label="Guncangan kamera" hint="Saat kendaraan menabrak." checked={s.shake} onChange={(shake) => s.set({ shake })} />
       <Toggle label="Tampilkan FPS" checked={s.showFps} onChange={(showFps) => s.set({ showFps })} />
       <div className="rows border-t border-white/15 pt-2">
         <button type="button" className="row" onClick={onDone}><Icon name="back" />Selesai</button>

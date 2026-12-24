@@ -12,6 +12,7 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
   const [message, setMessage] = useState("");
   const models = useGame((s) => s.garageModels);
   const money = balance(wallet);
+  const repair = session.repairCost;
 
   useEffect(() => {
     const { showroom, garage } = session;
@@ -28,6 +29,12 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
     }
     setWallet(next);
     setMessage(isVehicle(item) ? `${VEHICLES[item].name} dibeli. Pilih Datangkan untuk membawanya ke tepi jalan.` : `Cat ${PAINTS[next.paint].name.toLowerCase()} terpasang.`);
+  }
+
+  function mend() {
+    const next = session.repair();
+    setWallet(next ?? readWallet());
+    setMessage(next ? "Bodi sudah mulus lagi." : "Gagal menyimpan. Periksa saldo dan penyimpanan browser.");
   }
 
   const colors = paints.map((id) => {
@@ -47,6 +54,12 @@ export function GarageMenu({ session, onBack }: { session: GameSession; onBack: 
       <div>
         <Swatches label="Cat" items={colors} value={wallet.paint} onPick={buy} />
         <div className="rows mt-2">
+          {repair > 0 && (
+            <button type="button" className="row" disabled={repair > money} aria-label="Perbaiki bodi" onClick={mend}>
+              Ketok magic
+              <span className="value">{repair > money ? `Kurang ${formatRupiah(repair - money)}` : `Perbaiki ${formatRupiah(repair)}`}</span>
+            </button>
+          )}
           {(["hatchback", ...vehicles] as const).map((id) => {
             const name = id === "hatchback" ? "Suro" : VEHICLES[id].name;
             const owned = id === "hatchback" || wallet.paid[id] !== undefined;
