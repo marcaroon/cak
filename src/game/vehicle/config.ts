@@ -4,7 +4,7 @@
  * Naikkan `VEHICLE_CONFIG_ID` setiap kali angka yang memengaruhi waktu tempuh
  * berubah, supaya rekor dan ghost lama tidak dibandingkan dengan mobil baru.
  */
-export const VEHICLE_CONFIG_ID = "hatch-2";
+export const VEHICLE_CONFIG_ID = "hatch-3";
 
 export const FIXED_DT = 1 / 60;
 
@@ -35,8 +35,8 @@ export interface VehicleSpec {
   chassis: { body: Box; cabin: Box; friction: number; restitution: number };
   wheel: { radius: number; width: number; trackFront: number; trackRear: number; frontZ: number; rearZ: number; mountY: number };
   suspension: { restLength: number; maxTravel: number; stiffness: number; compression: number; relaxation: number; maxForce: number; rollInfluence: number };
-  tire: { gripFront: number; gripRear: number; peakSlip: number; slideSlip: number; slideGrip: number; handbrakeGrip: number };
-  steering: { maxAngle: number; lateralTarget: number; minAngle: number; turnRate: number; tapRate: number; returnRate: number; counterSteer: number };
+  tire: { gripFront: number; gripRear: number; peakSlip: number; slideSlip: number; slideGrip: number; handbrakeGrip: number; cornering: number };
+  steering: { maxAngle: number; lateralTarget: number; minAngle: number; turnRate: number; tapRate: number; returnRate: number; counterSteer: number; easeOff: number; scrub: number };
   engine: {
     idleRpm: number;
     redlineRpm: number;
@@ -121,20 +121,26 @@ export const VEHICLE: VehicleSpec = {
     /** Sisa grip saat meluncur, proporsi dari puncak. */
     slideGrip: 0.8,
     handbrakeGrip: 0.56,
+    /** Pengali grip ke samping. Lebih dari satu supaya tikungan kota cukup tajam tanpa membuat rem dan gas ikut lengket. */
+    cornering: 1.65,
   },
 
   steering: {
     maxAngle: 0.61,
     /** Percepatan lateral yang dipakai untuk membatasi sudut di kecepatan tinggi. */
-    lateralTarget: 11.5,
+    lateralTarget: 21,
     minAngle: 0.035,
     /** Kecepatan setir bergerak menuju target, radian per detik. */
-    turnRate: 2.1,
+    turnRate: 4.6,
     /** Proporsi laju itu saat setir baru mulai bergerak dari tengah. */
-    tapRate: 0.45,
-    returnRate: 4.6,
+    tapRate: 0.3,
+    returnRate: 5.2,
     /** Bantuan setir lawan saat bagian belakang bergeser, 0 sampai 1. */
     counterSteer: 0.45,
+    /** Gas yang diabaikan saat setir ditahan penuh, supaya mobil tidak makin kencang dan melebar di tikungan. */
+    easeOff: 0.95,
+    /** Perlambatan saat setir ditahan penuh, m/detik². */
+    scrub: 4.2,
   },
 
   engine: {
@@ -208,7 +214,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     inertia: { x: 2000, y: 2150, z: 680 },
     chassis: { body: { x: 0.8, y: 0.3, z: 2.1, offsetY: -0.02, offsetZ: 0 }, cabin: { x: 0.64, y: 0.33, z: 1.35, offsetY: 0.6, offsetZ: -0.4 } },
     wheel: { frontZ: 1.42, rearZ: -1.38 },
-    steering: { lateralTarget: 10.4 },
+    steering: { lateralTarget: 19.5 },
     engine: { peakTorque: 215, finalDrive: 4.3 },
     aero: { drag: 0.5 },
     camera: { distance: 1.05, height: 1.05 },
@@ -223,7 +229,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     chassis: { body: { x: 0.74, y: 0.3, z: 1.82, offsetY: 0.02, offsetZ: 0 }, cabin: { x: 0.66, y: 0.42, z: 1.45, offsetY: 0.7, offsetZ: -0.2 } },
     wheel: { radius: 0.275, trackFront: 0.66, trackRear: 0.66, frontZ: 1.22, rearZ: -1.05 },
     tire: { gripFront: 0.98, gripRear: 1.06 },
-    steering: { lateralTarget: 9 },
+    steering: { lateralTarget: 18 },
     engine: { peakTorque: 138, finalDrive: 4.6, gears: [3.7, 2.1, 1.38, 1.0, 0.85] },
     aero: { drag: 0.62 },
     drive: "rear",
@@ -243,7 +249,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     chassis: { body: { x: 0.8, y: 0.32, z: 2.08, offsetY: 0.02, offsetZ: -0.03 }, cabin: { x: 0.68, y: 0.42, z: 0.75, offsetY: 0.74, offsetZ: 1.05 } },
     wheel: { radius: 0.315, trackFront: 0.71, trackRear: 0.71, frontZ: 1.38, rearZ: -1.3 },
     tire: { gripFront: 1, gripRear: 1.07 },
-    steering: { lateralTarget: 9.6 },
+    steering: { lateralTarget: 18.5 },
     engine: { peakTorque: 190, finalDrive: 4.5 },
     aero: { drag: 0.6 },
     drive: "rear",
@@ -264,7 +270,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     wheel: { radius: 0.48, width: 0.3, trackFront: 1.02, trackRear: 1.02, frontZ: 2.72, rearZ: -2.55 },
     suspension: { restLength: 0.4, maxForce: 110_000 },
     tire: { gripFront: 0.86, gripRear: 0.95 },
-    steering: { maxAngle: 0.78, lateralTarget: 6, turnRate: 1.5, returnRate: 2.4 },
+    steering: { maxAngle: 0.82, lateralTarget: 9, turnRate: 2.4, returnRate: 2.8, scrub: 2.4 },
     engine: { idleRpm: 600, redlineRpm: 2500, peakTorque: 940, torqueCurve: DIESEL, gears: [4.9, 2.85, 1.75, 1.2, 0.9], reverseGear: 4.6, finalDrive: 4.8, shiftTime: 0.35, coastBrake: 4200, maxReverseSpeed: 4 },
     brakes: { maxDeceleration: 0.72 },
     aero: { drag: 3.4, downforce: 0 },
@@ -286,9 +292,9 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     chassis: { body: { x: 0.26, y: 0.3, z: 0.86, offsetY: 0.02, offsetZ: 0 }, cabin: { x: 0.2, y: 0.3, z: 0.3, offsetY: 0.55, offsetZ: -0.2 } },
     wheel: { radius: 0.285, width: 0.09, trackFront: 0, trackRear: 0, frontZ: 0.64, rearZ: -0.62 },
     suspension: { stiffness: 46, compression: 4.6, relaxation: 5.4, maxForce: 6000, rollInfluence: 0 },
-    tire: { gripFront: 1.06, gripRear: 1.12, handbrakeGrip: 0.62 },
+    tire: { gripFront: 1.06, gripRear: 1.12, handbrakeGrip: 0.62, cornering: 1.55 },
     // Jarak rodanya pendek: sudut kecil saja sudah melewati batas ban di 50 km/jam ke atas.
-    steering: { maxAngle: 0.62, lateralTarget: 8.4, minAngle: 0.006, turnRate: 2.2, returnRate: 4.6, counterSteer: 0.25 },
+    steering: { maxAngle: 0.62, lateralTarget: 14, minAngle: 0.006, turnRate: 3.6, tapRate: 0.2, returnRate: 6, counterSteer: 0.25, easeOff: 0.75, scrub: 0.4 },
     engine: { idleRpm: 1600, redlineRpm: 9000, peakTorque: 10.6, torqueCurve: CVT, gears: [2.5, 1.9, 1.45, 1.12, 0.86], reverseGear: 1.2, finalDrive: 10.6, shiftTime: 0.05, coastBrake: 95, maxReverseSpeed: 1.6 },
     brakes: { maxDeceleration: 0.92, frontBias: 0.6 },
     aero: { drag: 0.34, downforce: 0 },

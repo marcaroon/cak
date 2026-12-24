@@ -56,7 +56,9 @@ export function gripCurve(slip: number, tire = VEHICLE.tire): number {
 export function steeringLimit(speed: number, spec: VehicleSpec = VEHICLE, grip = 1): number {
   const { steering, wheel } = spec;
   const v2 = Math.max(speed * speed, 0.01);
-  return clamp(Math.atan(((wheel.frontZ - wheel.rearZ) * steering.lateralTarget * grip) / v2) + steering.minAngle, steering.minAngle, steering.maxAngle);
+  // Di kota belokan harus tajam; di jalan cepat permintaannya dikurangi supaya mobil tetap tenang.
+  const calm = 1 - 0.35 * smoothstep(13, 26, Math.abs(speed));
+  return clamp(Math.atan(((wheel.frontZ - wheel.rearZ) * steering.lateralTarget * calm * grip) / v2) + steering.minAngle, steering.minAngle, steering.maxAngle);
 }
 
 /** Arah hadap (sin, cos) untuk quaternion yang memutar +Z menuju (dx, dz). */
@@ -95,6 +97,9 @@ export class VehicleSim {
 
   private readonly controller: RAPIER.DynamicRayCastVehicleController;
   private reverseHold = 0;
+  /** Lama setir ditahan ke satu sisi, detik. */
+  private pressed = 0;
+  private pressedSide = 0;
   private lastVelocity = { x: 0, y: 0, z: 0 };
   /** Perubahan kecepatan mendatar terbesar pada langkah terakhir akibat benturan. */
   impact = 0;
@@ -183,7 +188,7 @@ export class VehicleSim {
     this.body.resetTorques(true);
     this.drivetrain.reset();
     this.speed = this.steer = this.throttle = this.brake = this.driftAngle = this.impact = this.lean = 0;
-    this.reverseHold = 0;
+    this.reverseHold = this.pressed = this.pressedSide = 0;
     this.upright = 1;
     this.lastVelocity = { x: 0, y: 0, z: 0 };
     for (const w of this.wheels) {
@@ -209,7 +214,14 @@ export class VehicleSim {
     const lateral = dot(vel, left);
     this.driftAngle = Math.hypot(this.speed, lateral) > 2 ? Math.atan2(lateral, Math.abs(this.speed)) : 0;
 
-    const { drive, brakeForce } = this.pedals(dt, input);
+    const pedals = this.pedals(dt, input);
+    const { steering, mass } = this.spec;
+    // Menahan setir penuh berarti ingin belok sekarang: gas dikurangi dan mobil melambat sendiri sampai laju tikungan.
+    const held = input.steer * this.steer > 0 ? clamp(Math.abs(this.steer) / steeringLimit(this.speed, this.spec), 0, 1) * Math.abs(input.steer) : 0;
+    // Di jalan cepat orang hanya mengikuti lengkungan, jadi bantuannya memudar.
+    const bite = held * held * smoothstep(5.5, 9.5, this.speed) * (1 - 0.7 * smoothstep(15, 25, this.speed));
+    const drive = pedals.drive > 0 ? pedals.drive * (1 - steering.easeOff * bite) : pedals.drive;
+    const brakeForce = pedals.brakeForce + steering.scrub * mass * bite;
     this.updateSteering(dt, input.steer, input.handbrake);
     this.applyTires(dt, drive, brakeForce, input.handbrake);
 
@@ -300,8 +312,10 @@ export class VehicleSim {
     const centering = Math.abs(target) < Math.abs(this.steer) || Math.sign(target) !== Math.sign(this.steer);
     // Di kecepatan tinggi sudut penuh jauh lebih kecil, jadi lajunya ikut diperkecil.
     const scale = clamp(limit / STEERING.maxAngle, 0.1, 1);
-    // Tombol hanya punya tekan dan lepas: ketukan singkat menggeser sedikit, tahan untuk belok penuh.
-    const ease = centering ? 1 : STEERING.tapRate + (1.15 - STEERING.tapRate) * Math.min(1, (2 * Math.abs(this.steer)) / limit);
+    // Tombol hanya punya tekan dan lepas: ketukan singkat menggeser sedikit, ditahan langsung menggigit.
+    this.pressed = steerInput !== 0 && Math.sign(steerInput) === this.pressedSide ? this.pressed + dt : 0;
+    this.pressedSide = Math.sign(steerInput);
+    const ease = centering ? 1 : STEERING.tapRate + (1 - STEERING.tapRate) * smoothstep(0.05, 0.15, this.pressed);
     const rate = centering ? STEERING.returnRate * (0.35 + 0.65 * scale) : STEERING.turnRate * (0.16 + 0.84 * scale) * ease;
     this.steer = approach(this.steer, target, rate * dt);
 
@@ -352,11 +366,12 @@ export class VehicleSim {
       const locked = handbrake && !w.front;
       const grip = locked ? TIRE.handbrakeGrip : w.front ? TIRE.gripFront : TIRE.gripRear;
       const maxForce = grip * wetness * load;
+      const hug = locked ? 1 : TIRE.cornering;
       // Gaya yang menghentikan gerak roda dalam satu langkah; mencegah osilasi di kecepatan rendah.
       const stopMass = load / GRAVITY / dt;
 
       const slipAngle = Math.atan2(vLat, Math.abs(vLong) + 0.6);
-      let fLat = -Math.sign(vLat) * Math.min(maxForce * gripCurve(slipAngle, TIRE), Math.abs(vLat) * stopMass * 0.75);
+      let fLat = -Math.sign(vLat) * Math.min(maxForce * hug * gripCurve(slipAngle, TIRE), Math.abs(vLat) * stopMass * 0.75);
 
       let fLong = 0;
       if (w.front === (driven === "front")) fLong += drive / perAxle;
@@ -366,11 +381,11 @@ export class VehicleSim {
       // Kontrol traksi dan ABS sederhana.
       fLong = clamp(fLong, -maxForce * 0.98, maxForce * 0.94);
 
-      const total = Math.hypot(fLong, fLat);
+      const total = Math.hypot(fLong, fLat / hug);
       if (total > maxForce && total > 0) {
         // Sisakan kendali: gaya lateral diprioritaskan sedikit di atas gaya memanjang.
-        const latKeep = Math.min(Math.abs(fLat), maxForce * 0.88);
-        fLat = Math.sign(fLat) * latKeep;
+        const latKeep = Math.min(Math.abs(fLat) / hug, maxForce * 0.88);
+        fLat = Math.sign(fLat) * latKeep * hug;
         fLong = Math.sign(fLong) * Math.min(Math.abs(fLong), Math.sqrt(Math.max(0, maxForce * maxForce - latKeep * latKeep)));
       }
 

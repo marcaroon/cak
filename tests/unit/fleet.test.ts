@@ -57,6 +57,31 @@ describe.each(Object.keys(SPECS) as VehicleKind[])("fisika %s", (kind) => {
   });
 });
 
+/** Panjang jalan yang terpakai untuk berbelok 90 derajat sambil gas tetap ditahan, meter. Simpang jalan kampung selebar 6 m. */
+const CORNER: Record<VehicleKind, number> = { hatchback: 9, mpv: 9, angkot: 10, pickup: 10, bus: 14, motor: 11 };
+
+describe("belok di simpang kota", () => {
+  it.each(Object.keys(SPECS) as VehicleKind[])("%s masuk belokan 90 derajat dari 40 km/jam tanpa berhenti", async (kind) => {
+    const t = await createTestTrack(SPECS[kind]);
+    t.until(() => kmh(t.car.speed) >= 40, { forward: 1 });
+    const from = t.car.current.z;
+    const before = headingOf(t.car.current);
+    let ahead = 0;
+    const time = t.until(() => {
+      ahead = Math.max(ahead, t.car.current.z - from);
+      return headingOf(t.car.current) - before > Math.PI / 2;
+    }, { forward: 1, steer: 1 }, 5);
+    if (process.env.TELEMETRY) console.log(kind, { ahead: ahead.toFixed(1), time: time.toFixed(2), out: kmh(t.car.speed).toFixed(0) });
+    expect(time).toBeLessThan(2.6);
+    expect(ahead).toBeLessThan(CORNER[kind]);
+    expect(kmh(t.car.speed)).toBeGreaterThan(15);
+    // Keluar tikungan harus langsung lurus lagi, bukan melintir.
+    t.run(0.8, { forward: 1 });
+    expect(Math.abs(t.car.body.angvel().y)).toBeLessThan(0.08);
+    expect(t.car.upright).toBeGreaterThan(0.97);
+  });
+});
+
 describe("motor", () => {
   it.each([[40, 0], [50, 0], [80, 0], [40, 1], [50, 1], [80, 1]])("belok ditahan pada %i km/jam (basah %i) tidak melintir, dan lurus lagi begitu dilepas", async (speed, wet) => {
     const t = await createTestTrack(SPECS.motor);
