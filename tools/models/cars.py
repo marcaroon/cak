@@ -501,7 +501,7 @@ def flatbed(full=True):
     parts = [box("bed", (0, mid, 0.76), (w * 2, length, 0.07), trim), box("frame", (0, mid + 0.1, 0.52), (0.78, length + 0.4, 0.14), trim), box("head", (0, y0 - 0.02, 1.02), (w * 2, 0.05, 0.50), paint, bevel, 1), box("gate", (0, y1 + 0.02, 0.98), (w * 2, 0.05, 0.40), paint, bevel, 1)]
     for s in (1, -1):
         parts.append(box("panel", (s * w, mid, 0.98), (0.05, length, 0.40), paint, bevel, 1))
-        parts += lamp_block(s * 0.62, y1 - 0.012, 0.66, 0.36, 0.10, full)
+        parts += truck_lamp(s, full)
         parts.append(box("guard", (s * 0.72, S.axles[1], 0.70), (0.24, 0.80, 0.03), trim))
         parts.append(box("mudflap", (s * 0.70, S.axles[1] - 0.44, 0.36), (0.22, 0.014, 0.30), trim))
         for i in range(4):
@@ -525,6 +525,12 @@ def lamp_block(x, y, z, w, h, full):
     return parts
 
 
+def truck_lamp(s, full):
+    if S.load == "flatbed":
+        return lamp_block(s * 0.62, S.bed_end + 0.008, 0.66, 0.36, 0.10, full)
+    return lamp_block(s * 0.74, S.bed_end + 0.01, 0.74, 0.40, 0.11, full)
+
+
 def truck_body(full=True):
     """Rangka, tangki, dan bak atau boks truk ringan."""
     paint, trim, metal = M["paint"], M["trim"], M["rim"]
@@ -542,7 +548,7 @@ def truck_body(full=True):
         parts.append(box("mudflap", (s * 0.76, S.axles[1] - 0.56, 0.52), (0.44, 0.016, 0.44), trim))
         parts.append(box("rail", (s * 0.93, 0.05, 0.62), (0.03, 1.30, 0.07), metal))
         parts.append(box("rail2", (s * 0.93, 0.05, 0.80), (0.03, 1.30, 0.07), metal))
-        parts += lamp_block(s * 0.74, y1 - 0.01, 0.74, 0.40, 0.11, full)
+        parts += truck_lamp(s, full)
         for y in (0.7, -1.0, -2.7):
             parts.append(box("marker", (s * (w + 0.008), y, 0.97), (0.012, 0.09, 0.035), M["amber"]))
     parts.append(box("under", (0, y1 + 0.02, 0.50), (1.70, 0.06, 0.09), metal))
@@ -740,7 +746,14 @@ def lite(name):
     smooth_by_angle(car, 42)
     car.data.validate()
     encode(car, name)
-    far = far_copy(car, 1000 if S.half > 0.9 else 750)
+    # Kotak lampu belakang truk terlalu kecil untuk diringankan; dipasang lagi utuh sesudahnya.
+    truck = S.kind != "city" and S.tails is None
+    far = far_copy(car, 1000 if S.half > 0.9 else 750, (4,) if truck else ())
+    if truck:
+        lamps = join([truck_lamp(s, False)[1] for s in (1, -1)], "lamps")
+        apply_transform(lamps)
+        far = join([far, encode(lamps, "lamps")], f"{name}_far")
+        far.data.name = far.name
     turner = helm(12, 4)
     inner = join([*cabin(False), turner], "inner")
     apply_transform(inner)

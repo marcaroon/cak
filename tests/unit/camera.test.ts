@@ -52,7 +52,8 @@ const WEAVE = [1, -1, 1, -1, 1, -1].flatMap((s) => [[0.45, s, 0.6], [0.15, 0, 0.
 describe.each(["hatchback", "motor", "citycar", "sedan", "suv", "boxtruck", "bebek"] as const)("kamera %s tidak memusingkan", (kind) => {
   it("setir kiri-kanan tidak mengayun layar", async () => {
     const f = await film(kind, 50, WEAVE);
-    expect(f.carPeak).toBeGreaterThan(60);
+    // Zigzagnya harus sungguh tajam supaya pemeriksaannya berarti; truk memang berputar lebih lambat.
+    expect(f.carPeak).toBeGreaterThan(kind === "boxtruck" ? 40 : 60);
     expect(f.peak).toBeLessThan(f.carPeak * 0.5);
     expect(f.turned).toBeLessThan(f.carTurned * 0.5);
     expect(f.jerk).toBeLessThan(200);

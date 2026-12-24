@@ -603,8 +603,8 @@ def encode(ob, name):
     return ob
 
 
-def far_copy(ob, triangles):
-    """Salinan sangat ringan untuk jarak jauh; warna dan kelas permukaan ikut dipertahankan."""
+def far_copy(ob, triangles, drop=()):
+    """Salinan sangat ringan untuk jarak jauh; warna dan kelas permukaan ikut dipertahankan. Kelas `drop` dibuang."""
     copy = ob.copy()
     copy.data = ob.data.copy()
     bpy.context.scene.collection.objects.link(copy)
@@ -612,7 +612,7 @@ def far_copy(ob, triangles):
     bm = bmesh.new()
     bm.from_mesh(copy.data)
     uv = bm.loops.layers.uv.active
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.loops[0][uv].uv.x >= 9.5], context="FACES")
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.loops[0][uv].uv.x >= 9.5 or round(f.loops[0][uv].uv.x) in drop], context="FACES")
     bm.to_mesh(copy.data)
     bm.free()
     activate(copy)
