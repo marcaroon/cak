@@ -55,9 +55,9 @@ export interface Surroundings {
   offRoad: (x: number, z: number) => { gap: number; dx: number; dz: number } | null;
 }
 
-/** Kepekatan, gelapnya, dan banyaknya asap per detik saat menarik gas. */
+/** Kepekatan, terangnya, dan banyaknya asap per detik saat menarik gas. Aspal sekitar 0,3, jadi asapnya harus lebih terang (bensin) atau lebih gelap (solar) supaya terlihat. */
 const SMOKE: Record<VehicleKind, readonly [veil: number, tone: number, rate: number]> = {
-  hatchback: [0.1, 0.6, 1.2], mpv: [0.1, 0.6, 1.2], angkot: [0.3, 0.3, 4], pickup: [0.38, 0.22, 5], bus: [0.55, 0.13, 12], motor: [0.13, 0.62, 1.6],
+  hatchback: [0.1, 0.8, 1.2], mpv: [0.1, 0.8, 1.2], angkot: [0.36, 0.8, 5], pickup: [0.4, 0.09, 6], bus: [0.36, 0.09, 12], motor: [0.14, 0.8, 1.6],
 };
 const LITTER = [["#8a7a2c", "#6f5a24", "#93732f", "#5f6a2a"], ["#e6a5bd", "#f0c3cf", "#d98aa8", "#8a7a2c"]];
 
@@ -272,7 +272,7 @@ export class Ambience {
           vec4 pool = poolAt(p.xz) * uNight;
           vec3 tone = mix(vec3(1.0, 0.86, 0.68), vec3(1.0), aLook.w) * aLook.y;
           vLight = tone * (uSky + pool.rgb * 0.4 + vec3(1.0, 0.94, 0.82) * pool.a * 0.35);
-          vVeil = aLook.z * smoothstep(0.0, 0.1, age) * (1.0 - age) * (1.0 - age) * smoothstep(0.8, 2.4, length(cameraPosition - p));
+          vVeil = aLook.z * smoothstep(0.0, 0.1, age) * pow(1.0 - age, 1.3) * smoothstep(0.8, 2.4, length(cameraPosition - p));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: `
