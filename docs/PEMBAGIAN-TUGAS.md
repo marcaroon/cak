@@ -39,7 +39,7 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K15 | Kegiatan dan gerak warga | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
-| K17 | Ukuran jalan, taman, dan detail kecil | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K17 | Ukuran jalan, taman, dan detail kecil | Claude | Disetujui pemilik | diperiksa di cabang sendiri; penggabungan menunggu pemilik |
 | C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
 
 **Arahan pemilik, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu. Fokusnya tampilan dan UI/UX. K3, K5, K6, dan K7 tetap boleh dilanjutkan; C4, C5, C7, dan K4 ditahan. Di hari yang sama pemilik menyetujui satu pengecualian, yaitu paket 1 "Kota Bereaksi" (K11). Paket 2 sampai 4 di `docs/ROADMAP.md` belum disetujui.
