@@ -1,5 +1,5 @@
 {
-  "mapVersion": "2026.12.23-4-k12",
+  "mapVersion": "2026.12.25-1",
   "snapshot": "2026-12-23T03:33:21Z",
   "checks": [
     {
@@ -56,7 +56,7 @@
     {
       "check": "Luas semua permukaan vs luas area impor (%)",
       "pass": true,
-      "value": 0.0,
+      "value": 0.002,
       "criterion": "< 0,5 % (tanpa celah atau tumpang tindih)"
     },
     {
@@ -75,12 +75,12 @@
       "check": "Gedung yang tingginya hanya taksiran (%)",
       "pass": true,
       "value": {
-        "taksiran": 3.24,
+        "taksiran": 3.22,
         "satellite": 10783,
         "landmark": 36,
         "height": 25,
         "levels": 11,
-        "estimate": 364
+        "estimate": 361
       },
       "criterion": "< 10 %"
     },
@@ -107,6 +107,12 @@
       "pass": true,
       "value": 0,
       "criterion": "0"
+    },
+    {
+      "check": "Rumah, tembok, motor, atau perabot di jalur jalan gang",
+      "pass": true,
+      "value": 0,
+      "criterion": "0, dengan 1,2 m di tengah gang selalu bebas"
     },
     {
       "check": "Kendaraan parkir di atas aspal",
@@ -143,14 +149,14 @@
     }
   ],
   "counts": {
-    "segitiga": 70560,
-    "gedung": 11219,
-    "trees": 1343,
-    "lamps": 1348,
-    "signs": 84,
-    "furniture": 4801,
-    "pagar": 1278,
-    "parkir": 2435,
+    "segitiga": 111450,
+    "gedung": 15318,
+    "trees": 2276,
+    "lamps": 1578,
+    "signs": 102,
+    "furniture": 12143,
+    "pagar": 25301,
+    "parkir": 4713,
     "lampu lalu lintas": 23
   },
   "absoluteAccuracy": {
