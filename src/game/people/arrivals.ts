@@ -188,7 +188,7 @@ export class Arrivals {
       // Mulai pada saat yang berbeda-beda, supaya tidak semuanya bergerak bersamaan.
       c.busy = random() * 6;
       const { role } = post;
-      if (role === "guard" || role === "parking" || role === "ojek") c.outfit = role === "guard" && CITIZENS[c.look].guard ? null : role;
+      if (role === "guard" || role === "parking" || role === "ojek") c.outfit = role;
       list.push(c);
       if (role === "seller") this.customers(this.stalls.open(c));
     }

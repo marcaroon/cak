@@ -12,18 +12,18 @@ export interface CastMember {
 
 /** Warga yang berjalan di trotoar; dimuat berurutan setelah permainan dimulai. */
 export const CITIZENS: readonly CastMember[] = [
-  { id: "m1", sex: "m", suits: ["school", "pupil", "jog"] },
+  { id: "m1", sex: "m", suits: ["school", "pupil", "jog", "hangout"] },
   { id: "f1", sex: "f", suits: ["school", "pupil", "hangout"] },
   { id: "m2", sex: "m", suits: ["school", "pupil", "hangout"] },
-  { id: "f2", sex: "f", suits: ["school", "pupil", "hangout"] },
+  { id: "f2", sex: "f", suits: ["hangout", "sightsee"] },
   { id: "m3", sex: "m", suits: ["mosque", "work", "home"] },
   { id: "f3", sex: "f", suits: ["market", "shopped"] },
   { id: "m4", sex: "m", suits: ["mosque", "work", "home"] },
   { id: "f4", sex: "f", suits: ["mosque", "market", "shopped"] },
-  { id: "m5", sex: "m", suits: ["work", "home", "lunch", "mosque"] },
+  { id: "m5", sex: "m", suits: ["work", "home", "lunch", "mosque", "school", "pupil"] },
   { id: "f5", sex: "f", suits: ["work", "home", "lunch"] },
   { id: "m6", sex: "m", suits: ["jog", "hangout"] },
-  { id: "f6", sex: "f", suits: ["work", "home", "lunch", "market"] },
+  { id: "f6", sex: "f", suits: ["work", "home", "lunch", "market", "school", "pupil"] },
   { id: "m7", sex: "m", guard: true },
 ];
 

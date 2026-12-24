@@ -1,19 +1,11 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { ActingLibrary } from "./acting";
 import { readGait, type Gait } from "./gait";
 import { MotionLibrary, type MotionSet, type Sex } from "./motion";
 
 const BASE = "/models/people";
-/** Warga yang berjalan di trotoar; dimuat setelah permainan dimulai. */
-export const CITIZENS: readonly { id: string; sex: Sex }[] = [
-  { id: "m1", sex: "m" }, { id: "f1", sex: "f" }, { id: "m2", sex: "m" }, { id: "f2", sex: "f" }, { id: "m3", sex: "m" }, { id: "f3", sex: "f" }, { id: "m4", sex: "m" },
-];
-
-/** Wajah pengendara atau sopir; tetap sama setiap kali orangnya terlihat. `sex` 1 laki-laki, 2 perempuan. */
-export function riderLook(seed: number, sex: 1 | 2): number {
-  const fitting = CITIZENS.map((_, i) => i).filter((i) => (CITIZENS[i].sex === "m") === (sex === 1));
-  return fitting[Math.floor(((seed * 613.7) % 1) * fitting.length)];
-}
+export { CITIZENS, riderLook } from "./cast";
 
 export interface PersonModel {
   scene: THREE.Group;
@@ -39,6 +31,15 @@ export function loadMotions(): Promise<MotionLibrary> {
     const response = await fetch(`${BASE}/clips.bin`);
     if (!response.ok) throw new Error(String(response.status));
     return new MotionLibrary(await response.arrayBuffer());
+  });
+}
+
+/** Gerakan kegiatan warga; dimuat sesudah permainan berjalan. */
+export function loadActing(): Promise<ActingLibrary> {
+  return retry("gerakan warga", async () => {
+    const response = await fetch(`${BASE}/clips-warga.bin`);
+    if (!response.ok) throw new Error(String(response.status));
+    return new ActingLibrary(await response.arrayBuffer());
   });
 }
 
