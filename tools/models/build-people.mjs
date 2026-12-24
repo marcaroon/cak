@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const source = path.join(here, "source", "rocketbox");
+const source = path.join(process.env.MODEL_SOURCE || path.join(here, "source"), "rocketbox");
 if (!existsSync(source)) {
   console.error("Sumber Rocketbox belum ada di tools/models/source/rocketbox. Daftar berkasnya ada di docs/CREDITS.md.");
   process.exit(2);

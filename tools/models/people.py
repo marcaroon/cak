@@ -11,6 +11,7 @@ Hasil klip: rotasi lokal tiap tulang, berlaku untuk semua avatar karena
 seluruh Rocketbox memakai susunan tulang Biped yang sama.
 """
 import json
+import os
 import struct
 import sys
 from pathlib import Path
@@ -21,7 +22,8 @@ import numpy as np
 from common import MODELS, ROOT, activate, reset
 from mathutils import Matrix, Vector
 
-SOURCE = ROOT / "tools" / "models" / "source" / "rocketbox"
+# Worktree tidak memuat sumbernya; MODEL_SOURCE menunjuk ke folder source di tempat kerja utama.
+SOURCE = Path(os.environ.get("MODEL_SOURCE") or ROOT / "tools" / "models" / "source") / "rocketbox"
 OUT = MODELS / "people"
 CELLS = ("body", "head", "opacity")
 # Blender Z atas, depan -Y menjadi glTF Y atas, depan +Z.

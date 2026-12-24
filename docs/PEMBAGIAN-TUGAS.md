@@ -34,12 +34,12 @@ Status: `siap`, `dikerjakan`, `diperiksa`, `selesai`, atau `menunggu …`.
 | K9 | Semua menu dan layar mengikuti gaya GTA VI, panduan tampilan untuk kedua agen | Claude | C6, permintaan pemilik | selesai |
 | K10 | Tampilan lebih realistis: langit, cahaya, gedung, jalan, kendaraan, orang, dan tombol sentuh | Claude | Permintaan pemilik | selesai |
 | K11 | Kota Bereaksi: orang bisa tertabrak dan marah, tabrakan berbekas, benda jalan bisa roboh; ditambah lampu kendaraan dan belokan | Claude | Persetujuan pemilik | diperiksa; rasa setir dan suaranya menunggu pemilik |
-| K12 | Lokasi asli dan tinggi gedung | Claude | Persetujuan pemilik | menunggu pemilik |
-| K13 | Kampung dan gang | Claude | Persetujuan pemilik | menunggu pemilik |
-| K14 | Ragam dan detail kendaraan | Claude | Persetujuan pemilik | menunggu pemilik |
-| K15 | Kegiatan dan gerak warga | Claude | K14 selesai, izin mengunduh gerakan | menunggu pemilik |
-| K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | K15 menyiapkan gerakan | menunggu pemilik |
-| K17 | Ukuran jalan, taman, dan detail kecil | Claude | K12 selesai | menunggu pemilik |
+| K12 | Lokasi asli dan tinggi gedung | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K13 | Kampung dan gang | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K14 | Ragam dan detail kendaraan | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K15 | Kegiatan dan gerak warga | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K16 | Gerak dan interaksi pemain saat berjalan kaki | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
+| K17 | Ukuran jalan, taman, dan detail kecil | Claude | Disetujui pemilik | dikerjakan di sesi sendiri |
 | C7 | Tilang penuh: denda rupiah dan polisi lalu lintas | Codex | Keputusan pemilik tentang arah ini | menunggu pemilik |
 
 **Arahan pemilik, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu. Fokusnya tampilan dan UI/UX. K3, K5, K6, dan K7 tetap boleh dilanjutkan; C4, C5, C7, dan K4 ditahan. Di hari yang sama pemilik menyetujui satu pengecualian, yaitu paket 1 "Kota Bereaksi" (K11). Paket 2 sampai 4 di `docs/ROADMAP.md` belum disetujui.
@@ -89,7 +89,7 @@ Yang tetap harus bergiliran:
 | Port tes | Playwright memakai ulang server pada port terpilih. Pakai `E2E_PORT` yang berbeda tiap worktree, bawaan 3100 |
 | Port 3000 | Dipakai server pengembangan. Bila sudah terisi, pakai port lain; jangan mematikan server yang bukan milikmu |
 | Folder `.next` | Di folder yang sama, jangan menjalankan `npm run build` saat pihak lain sedang menguji |
-| Tes browser, build, Blender | Jalankan lewat `node tools/giliran.mjs <perintah>`, supaya sesi di worktree lain menunggu gilirannya |
+| Semua tes, build, Blender | Jalankan lewat `node tools/giliran.mjs <perintah>`, supaya sesi di worktree lain menunggu gilirannya |
 | GPU | Ukur performa hanya saat tidak ada tes browser atau render lain, karena angkanya akan salah |
 
 ## Syarat selesai

@@ -1,6 +1,6 @@
 # Rencana peningkatan K12 sampai K17
 
-Ditulis 24 Desember 2026 dari permintaan pemilik: kota semirip mungkin dengan Surabaya asli, kendaraan dan warga lebih beragam, dan jalan kaki yang lebih hidup. **Status: usulan, menunggu persetujuan pemilik.** Wilayah peta tidak bertambah.
+Ditulis 24 Desember 2026 dari permintaan pemilik: kota semirip mungkin dengan Surabaya asli, kendaraan dan warga lebih beragam, dan jalan kaki yang lebih hidup. **Status: disetujui pemilik pada 24 Desember 2026.** Keenam sesi berjalan bersamaan, dan semua tesnya bergantian. Wilayah peta tidak bertambah.
 
 ## Keadaan sekarang, hasil pemeriksaan
 
@@ -95,23 +95,44 @@ Cabang `claude/k17-ukuran-detail`.
 Berkas: `roads.py`, `surfaces.py`, `markings.py`, `props.py`, `furniture.ts`, `propGeometry.ts`, `surfaceTextures.ts`.
 Selesai bila: semua ukuran di tabel punya sumber atau ditandai taksiran, `map:validate` lulus, dan 60 FPS tetap tercapai.
 
-## Urutan
+## Pembagian berkas
 
-| Gelombang | Sesi | Alasan |
-| --- | --- | --- |
-| 1 | K12, K13, K14 | Pemandangan kota lebih dulu. Berkasnya terpisah |
-| 2 | K15, K16, K17 | K17 melanjutkan data peta K12. Gerakan untuk K15 dan K16 disiapkan sekali di depan |
+Keenam sesi berjalan bersamaan, jadi setiap berkas punya satu pemegang. Di berkas milik sesi lain, ubah hanya baris yang benar-benar perlu, dan catat di laporan akhir.
 
-Laptop pengembangan punya 4 inti dan RAM 16 GB, dengan sekitar 5 GB kosong saat diperiksa. Tes browser sudah pernah gagal karena berjalan bersamaan dengan tes unit. Karena itu disarankan paling banyak tiga sesi sekaligus.
+| Sesi | Pemegang |
+| --- | --- |
+| K12 | `tools/map/sbymap/buildings.py`, bagian `landmarks` dan `facades` di `config.json`, `tools/models/facades.py`, `facade_kit.py`, `landmarks.py`, `Landmarks.ts`, lapisan fasad selain rumah |
+| K13 | `tools/map/sbymap/yards.py`, `yardProps.ts`, berkas baru `alleys.py` dan `alleyProps.ts`, lapisan fasad rumah |
+| K14 | `tools/models/cars.py`, `carkit.py`, `motor.py`, `src/game/vehicle`, `src/game/traffic`, `FleetView.ts`, `RiderView.ts`, `CarModel.ts`, `paints.ts` |
+| K15 | `Pedestrians.ts`, `SidewalkNet.ts`, `temper.ts`, `CrowdView.ts`, `PhoneView.ts`, `clips.bin`, dan model warga |
+| K16 | `OnFoot.ts`, `Walker.ts`, `FootCamera.ts`, `PlayerView.ts`, `PersonRig.ts`, `Footing.ts`, berkas baru `src/game/people/acts` dan `clips-player.bin`, `InputManager.ts`, petunjuk interaksi di HUD |
+| K17 | `tools/map/sbymap/roads.py`, `surfaces.py`, `markings.py`, `props.py`, `furniture.ts`, `propGeometry.ts`, `surfaceTextures.ts`, `SignalView.ts` |
+
+- Berkas yang dipakai bersama: `GameSession.ts`, `GameWorld.tsx`, `chunkGeometry.ts`, `layers.ts`, `materials.ts`, `facadeTextures.ts`, dan `tools/models/people.py`. Tulis logika baru di berkas sendiri, lalu panggil dengan sesedikit mungkin baris.
+- Nomor lapisan dan jenis perabot baru ditambahkan di ujung. Bila dua sesi memakai nomor yang sama, sesi yang digabung belakangan menggeser miliknya.
+- K15 dan K16 menyimpan gerakan di berkas klip yang berbeda, supaya tidak saling menimpa.
+
+## Tes bergantian
+
+Pemilik meminta tes dijalankan bergantian dan berurutan. Laptop pengembangan punya 4 inti dan RAM 16 GB, dan tes browser pernah gagal karena berjalan bersamaan dengan tes lain.
+
+- **Semua** tes, percobaan di browser, `build`, `perf`, pembangunan peta, Blender, dan `npm ci` dijalankan lewat `node tools/giliran.mjs <perintah>`. Antreannya berlaku untuk semua worktree, urut menurut waktu mendaftar.
+- Gabungkan pemeriksaan ringan dalam satu giliran, misalnya `node tools/giliran.mjs "npm run lint && npm run typecheck && npm test"`.
+- Jangan menahan antrean: server pengembangan yang dibiarkan menyala tidak boleh dijalankan di dalam giliran. Percobaan di browser memakai skrip yang menyalakan server, memotret, lalu mematikannya.
+- Selama mengerjakan, jalankan tes yang terkait saja. Rangkaian lengkap, termasuk tes browser, dijalankan di akhir.
+- Menunggu giliran bisa lama. Jalankan di latar belakang, dan lanjutkan menulis kode sambil menunggu.
+- `node tools/giliran.mjs --daftar` menunjukkan siapa yang berjalan dan menunggu.
 
 ## Aturan untuk semua sesi
 
-- Satu sesi, satu worktree, satu cabang dari `master` terbaru. Penggabungan satu per satu setelah pemilik setuju. Jangan push.
-- Perintah berat dijalankan bergiliran: `node tools/giliran.mjs npm run test:e2e`, begitu juga `build`, `perf`, dan `models:build`.
-- Port tes: K12 memakai `E2E_PORT` 3112, K13 memakai 3113, dan seterusnya.
-- Worktree baru tidak memuat `tools/map/.venv` dan `tools/models/source`. Pakai yang ada di folder utama lewat alamat lengkapnya, dan jangan mengubah isinya.
-- K12, K13, dan K17 sama-sama membangun ulang `public/maps`. Bila bentrok saat digabung, jalankan `npm run map:build` lagi; jangan menggabungkan berkasnya dengan tangan. Nomor versi ditentukan saat penggabungan.
-- Setiap peningkatan dicatat di `tools/map/expansion/<id>.json`, supaya masuk daftar kerja perluasan peta.
+- Satu sesi, satu worktree, satu cabang dari `master`. Commit hanya di cabang sendiri. Penggabungan satu per satu setelah pemilik setuju. Jangan push.
+- Port tes: K12 memakai `E2E_PORT=3112`, K13 memakai 3113, dan seterusnya sampai 3117. Port 3000 milik pemilik.
+- Worktree baru tidak memuat sumber besar. Pakai yang ada di folder utama, dan jangan mengubah atau menghapus isinya:
+  - Peta: `D:/Personal/Project/surabaya-drive/tools/map/.venv/Scripts/python.exe tools/map/build_map.py`
+  - Orang: `MODEL_SOURCE=D:/Personal/Project/surabaya-drive/tools/models/source` sebelum perintah Blender
+- K12, K13, dan K17 sama-sama membangun ulang `public/maps`. Pakai versi `<versi lama>-k12`, `-k13`, dan `-k17` di cabang masing-masing. Saat penggabungan, peta dibangun ulang dengan satu nomor baru; berkasnya tidak digabung dengan tangan.
+- Setiap peningkatan dicatat di `tools/map/expansion/<id>.json`, misalnya `k12.json`, supaya masuk daftar kerja perluasan peta. `docs/PERLUASAN-PETA.md` dibuat ulang saat penggabungan.
+- Papan tugas, `HANDOFF.md`, dan `VALIDATION.md` hanya ditambah di bagian sesinya sendiri.
 - Google Street View tidak dipakai. Rujukannya foto berlisensi terbuka dan data yang bisa disebut sumbernya.
 - Merek usaha tetap rekaan. Nama gedung dan tempat umum boleh asli.
 

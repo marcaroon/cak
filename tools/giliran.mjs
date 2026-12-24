@@ -1,18 +1,20 @@
 /**
- * Menjalankan satu perintah berat pada satu waktu di komputer ini, dari worktree
- * mana pun. Tes browser, build, Blender, dan ukur FPS saling mengganggu bila
- * berjalan bersamaan: hasilnya gagal karena lambat, bukan karena kodenya salah.
+ * Antrean untuk tes dan perintah berat, dipakai bersama oleh semua worktree di
+ * komputer ini. Hanya satu yang berjalan, urut menurut waktu mendaftar. Bila
+ * berjalan bersamaan, tes browser gagal karena lambat, bukan karena kodenya salah.
  *
  *   node tools/giliran.mjs npm run test:e2e
+ *   node tools/giliran.mjs --daftar          siapa yang berjalan dan menunggu
  */
-import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const LOCK = process.env.GILIRAN ?? join(tmpdir(), "surabaya-drive-giliran");
-const command = process.argv.slice(2).join(" ");
-if (!command) throw new Error("Tulis perintahnya, misalnya: node tools/giliran.mjs npm run test:e2e");
+const HOME = process.env.GILIRAN ?? join(tmpdir(), "surabaya-drive-giliran");
+const QUEUE = join(HOME, "antre");
+const LOCK = join(HOME, "berjalan");
+mkdirSync(QUEUE, { recursive: true });
 
 const alive = (pid) => {
   try {
@@ -22,15 +24,57 @@ const alive = (pid) => {
     return error.code === "EPERM";
   }
 };
-
-/** null bila kunci baru saja dibuat dan pemiliknya belum tertulis. */
-const owner = () => {
+const read = (file) => {
   try {
-    return JSON.parse(readFileSync(join(LOCK, "pemilik.json"), "utf8"));
+    return JSON.parse(readFileSync(file, "utf8"));
   } catch {
     return null;
   }
 };
+const describe = (t) => `${t.command} di ${t.folder}`;
+
+/** Nomor antrean yang pemiliknya masih hidup, terlama di depan. */
+function waiting() {
+  const list = [];
+  for (const name of readdirSync(QUEUE).sort()) {
+    const ticket = read(join(QUEUE, name));
+    if (ticket && alive(ticket.pid)) list.push({ name, ...ticket });
+    else if (ticket) rmSync(join(QUEUE, name), { force: true });
+  }
+  return list;
+}
+
+const command = process.argv.slice(2).join(" ");
+if (!command) throw new Error("Tulis perintahnya, misalnya: node tools/giliran.mjs npm run test:e2e");
+if (command === "--daftar") {
+  const now = read(join(LOCK, "pemilik.json"));
+  console.log(now && alive(now.pid) ? `Berjalan: ${describe(now)}` : "Tidak ada yang berjalan.");
+  waiting().forEach((t, i) => console.log(`${i + 1}. ${describe(t)}`));
+  process.exit(0);
+}
+
+const me = { pid: process.pid, command, folder: process.cwd() };
+const ticket = `${Date.now()}-${String(process.pid).padStart(7, "0")}.json`;
+writeFileSync(join(QUEUE, `${ticket}.tmp`), JSON.stringify(me));
+renameSync(join(QUEUE, `${ticket}.tmp`), join(QUEUE, ticket));
+
+let child = null;
+const stop = () => {
+  // Di Windows, mematikan shell saja meninggalkan server dan Chrome miliknya.
+  if (!child?.pid) return;
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" });
+  else child.kill("SIGTERM");
+};
+process.on("exit", () => {
+  rmSync(join(QUEUE, ticket), { force: true });
+  if (read(join(LOCK, "pemilik.json"))?.pid === process.pid) rmSync(LOCK, { recursive: true, force: true });
+});
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, () => {
+    stop();
+    process.exit(130);
+  });
+}
 
 function take() {
   try {
@@ -38,35 +82,28 @@ function take() {
   } catch {
     return false;
   }
-  writeFileSync(join(LOCK, "pemilik.json"), JSON.stringify({ pid: process.pid, command, folder: process.cwd() }));
+  writeFileSync(join(LOCK, "pemilik.json"), JSON.stringify(me));
   return true;
 }
 
 let told = "";
 let blank = 0;
-while (!take()) {
-  const now = owner();
+for (;;) {
+  const now = read(join(LOCK, "pemilik.json"));
+  const ahead = waiting().findIndex((t) => t.name === ticket);
+  if (ahead === 0 && take()) break;
+  // Kunci tanpa pemilik baru saja dibuat, atau pembuatnya mati sebelum sempat menulis namanya.
   blank = now ? 0 : blank + 1;
-  if ((now && !alive(now.pid)) || blank > 10) {
-    // Pemiliknya sudah mati. Pindahkan dulu, supaya hanya satu yang membersihkan.
-    try {
-      const old = `${LOCK}-${process.pid}`;
-      renameSync(LOCK, old);
-      rmSync(old, { recursive: true, force: true });
-    } catch {
-      // Sudah dibersihkan proses lain.
-    }
+  if (ahead === 0 && ((now && !alive(now.pid)) || blank > 10)) {
+    rmSync(LOCK, { recursive: true, force: true });
+    blank = 0;
     continue;
   }
-  const line = now ? `Menunggu giliran: ${now.command} di ${now.folder}` : "";
-  if (line && line !== told) console.log((told = line));
+  const line = `Menunggu giliran, ${Math.max(0, ahead)} di depan. Sedang berjalan: ${now ? describe(now) : "-"}`;
+  if (line !== told) console.log((told = line));
   await new Promise((r) => setTimeout(r, 1000));
 }
+rmSync(join(QUEUE, ticket), { force: true });
 
-const release = () => {
-  if (owner()?.pid === process.pid) rmSync(LOCK, { recursive: true, force: true });
-};
-process.on("exit", release);
-const child = spawn(command, { stdio: "inherit", shell: true });
-for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
+child = spawn(command, { stdio: "inherit", shell: true });
 child.on("exit", (code) => process.exit(code ?? 1));

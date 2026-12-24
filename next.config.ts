@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   reactStrictMode: false, // Mount ganda di mode dev membuat dua world fisika.
   poweredByHeader: false,
+  // Worktree berada di dalam folder utama, jadi Next bisa salah memilih folder induknya.
+  turbopack: { root: __dirname },
   async headers() {
     return [
       {
