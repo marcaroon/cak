@@ -78,6 +78,65 @@ describe("laju", () => {
   });
 });
 
+describe("tepi trotoar", () => {
+  /** Trotoar di peta: selembar permukaan 14 cm di atas aspal, tanpa muka tegak, tepinya di z = 0. */
+  const pavement = () => {
+    const y = yard();
+    const sheet = new Float32Array([-9, 0.14, 0, 9, 0.14, 0, 9, 0.14, 9, -9, 0.14, 9]);
+    y.world.createCollider(RAPIER.ColliderDesc.trimesh(sheet, new Uint32Array([0, 1, 2, 0, 2, 3]), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setCollisionGroups(GROUND_GROUPS));
+    y.world.step();
+    return y;
+  };
+
+  // Dulu badan yang bertumpu di bibir trotoar dianggap melayang: laju jatuhnya menumpuk dan menahan langkahnya.
+  it("naik dari jarak, arah, dan laju berapa pun tanpa tersangkut atau tampak jatuh", () => {
+    const { world, walker } = pavement();
+    const failed: string[] = [];
+    for (const back of [0.02, 0.06, 0.1, 0.14, 0.18, 0.22, 0.26, 0.4]) for (const heading of [-0.9, 0, 0.5]) for (const size of [0.45, 0.7, 1]) for (const facing of [heading, heading + 2.6]) {
+      walker.place(0, 0, -back, facing);
+      let fell = false;
+      for (let i = 0; i < 240; i++) {
+        walker.beforeStep(FIXED_DT, { ...STILL, y: size }, heading);
+        world.step();
+        walker.afterStep();
+        fell ||= walker.airborne;
+      }
+      const { y, z } = walker.current;
+      if (fell || z < 0.4 || Math.abs(y - 0.14) > 0.01) failed.push(`${back} m, arah ${heading}, laju ${size}, hadap ${facing}: z ${z.toFixed(2)}, y ${y.toFixed(3)}${fell ? ", jatuh" : ""}`);
+    }
+    expect(failed).toEqual([]);
+  });
+
+  it("turun pelan tidak tampak jatuh", () => {
+    const { walker, step } = pavement();
+    walker.place(0, 0.14, 0.5, Math.PI);
+    let fell = false;
+    for (let i = 0; i < 240; i++) step({ ...STILL, y: -0.45 }, FIXED_DT, () => (fell ||= walker.airborne));
+    expect(walker.current.z).toBeLessThan(-0.5);
+    expect(walker.current.y).toBeCloseTo(0, 2);
+    expect(fell).toBe(false);
+  });
+
+  it("melompat ke tembok tidak dianggap menapak di udara", () => {
+    const { walker, step, block } = yard();
+    block(0, 2, 1.4, 4, 2, 1);
+    let top = 0;
+    step({ ...AHEAD, jump: true }, 0.7, () => {
+      top = Math.max(top, walker.current.y);
+      if (walker.current.y > 0.05) expect(walker.grounded).toBe(false);
+    });
+    expect(top).toBeGreaterThan(0.4);
+  });
+
+  it("menyusuri kerb tidak menaikinya", () => {
+    const { walker, step } = pavement();
+    walker.place(-3, 0, -0.3, Math.PI / 2);
+    for (let i = 0; i < 180; i++) step({ ...STILL, x: -1, y: 0.1 }, FIXED_DT);
+    expect(walker.current.x).toBeGreaterThan(0);
+    expect(walker.current.y).toBeLessThan(0.02);
+  });
+});
+
 describe("melangkahi pagar", () => {
   it.each([["pagar hidup sambil berjalan", 1.15, AHEAD, 1], ["teralis sambil berlari", 1.5, RUN, 0.45], ["pot rendah", 0.5, AHEAD, 1]] as const)("%s", (_, height, input, seconds) => {
     const { walker, step, fence } = yard();

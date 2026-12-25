@@ -30,8 +30,10 @@ const DRIFT = 0.045;
 const PUSH = { walk: 6, run: 9, sprint: 5, brake: 6.5, brakeRun: 10 };
 /** Naik tangga lebih pelan: laju yang tersisa per meter naik, dan paling sedikit sebesar ini. */
 const CLIMB = { slow: 0.75, least: 0.6, over: 0.7 };
-/** Anak tangga setinggi ini masih dinaiki sekali langkah; badan maju `reach` sambil naik `rate` m/detik. */
-const STAIR = { high: 0.33, reach: 0.1, rate: 1.9 };
+/** Anak tangga setinggi `low` sampai `high` dinaiki sekali langkah; badan maju `reach` sambil naik `rate` m/detik. */
+const STAIR = { low: 0.005, high: 0.33, reach: 0.1, rate: 1.9 };
+/** Bagian langkah yang harus mengarah ke rintangan sebelum dianggap hendak dinaiki; di bawahnya hanya menyusuri. */
+const GRAZE = 0.3;
 /** Putaran badan: laju tertinggi (rad/detik) dan percepatannya. */
 const TURN = { still: 7.5, moving: 5.6, face: 4.2, push: 55 };
 
@@ -166,8 +168,10 @@ export class Walker {
     this.controller.computeColliderMovement(this.collider, wish, undefined, PERSON_GROUPS);
     const m = this.controller.computedMovement();
     const p = this.body.translation();
-    if (this.grounded && top > 0 && Math.hypot(m.x, m.z) < Math.hypot(wish.x, wish.z) * 0.5) {
-      this.stair = this.riser(p, yaw);
+    if (this.grounded && top > 0) {
+      const into = this.against(p, wish, m);
+      this.stair = into && this.riser(p, into.x, into.z);
+      if (!this.stair && Math.hypot(m.x, m.z) < Math.hypot(wish.x, wish.z) * 0.5) this.stair = this.riser(p, Math.sin(yaw), Math.cos(yaw));
       if (this.stair) {
         this.stepStair(dt, this.stair);
         return;
@@ -184,7 +188,10 @@ export class Walker {
       if (gap < 0 || (gap < DRIFT && this.vy <= 0)) next.y -= gap;
     }
     this.body.setNextKinematicTranslation(next);
-    const onGround = this.controller.computedGrounded();
+    // Di bibir trotoar Rapier menjawab melayang, padahal badan tertahan di sana. Bila dipercaya,
+    // laju jatuhnya terus menumpuk di tempat dan menghapus gerak maju.
+    const held = this.vy < 0 && m.y > wish.y * 0.4;
+    const onGround = held || this.controller.computedGrounded();
     this.airTime = onGround ? 0 : this.airTime + dt;
     if (this.vy > 0 && m.y < wish.y * 0.4) this.vy = 0;
     this.grounded = onGround && this.vy <= 0;
@@ -203,19 +210,43 @@ export class Walker {
     this.climb = Math.min(0.9, Math.max(-0.9, this.climb));
   }
 
-  /** Anak tangga yang menahan kaki. Pengendali bawaan hanya menaikinya bila lajunya cukup kencang. */
-  private riser(p: RAPIER.Vector, yaw: number): Walker["stair"] {
-    const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)];
+  /**
+   * Arah ke rintangan yang menahan langkah; null bila bebas atau hanya menyerempet. Saat melangkah
+   * serong, titik searah badan masih jatuh di aspal walaupun kakinya sudah menyentuh kerb.
+   */
+  private against(p: RAPIER.Vector, wish: RAPIER.Vector, m: RAPIER.Vector): { x: number; z: number } | null {
+    let most = Math.hypot(wish.x, wish.z) * GRAZE;
+    let into: { x: number; z: number } | null = null;
+    for (let i = 0; i < this.controller.numComputedCollisions(); i++) {
+      const hit = this.controller.computedCollision(i);
+      if (!hit) continue;
+      const x = hit.witness1.x - hit.translationDeltaApplied.x - p.x;
+      const z = hit.witness1.z - hit.translationDeltaApplied.z - p.z;
+      const far = Math.hypot(x, z);
+      // Sentuhan dengan lantai di bawah kaki. Normalnya sering keliru, jadi yang dipakai letak titiknya.
+      if (far < 0.05) continue;
+      const push = (x * wish.x + z * wish.z) / far;
+      if (push <= most || (x * m.x + z * m.z) / far > push * 0.5) continue;
+      most = push;
+      into = { x: x / far, z: z / far };
+    }
+    return into;
+  }
+
+  /** Anak tangga yang menahan kaki di arah ini. Pengendali bawaan hanya menaikinya bila lajunya cukup kencang. */
+  private riser(p: RAPIER.Vector, dx: number, dz: number): Walker["stair"] {
     const feet = p.y - WALK.height / 2 - SKIN;
     const ahead = WALK.radius + 0.06;
     this.ray.origin = { x: p.x + dx * ahead, y: feet + STAIR.high + 0.02, z: p.z + dz * ahead };
-    const hit = this.world.castRay(this.ray, STAIR.high, true, undefined, FEET_RAY_GROUPS);
+    const hit = this.world.castRay(this.ray, STAIR.high + 0.02 - STAIR.low, true, undefined, FEET_RAY_GROUPS);
     if (!hit || hit.timeOfImpact < 0.005) return null;
     const rise = STAIR.high + 0.02 - hit.timeOfImpact;
     const to = { x: p.x + dx * STAIR.reach, y: p.y + rise + 0.01, z: p.z + dz * STAIR.reach };
     const space = new this.rapier.Capsule(HALF, WALK.radius - 0.01);
     if (this.world.intersectionWithShape(to, { x: 0, y: 0, z: 0, w: 1 }, space, undefined, PERSON_GROUPS, this.collider)) return null;
-    return { from: { ...p }, to, time: 0, seconds: rise / (STAIR.rate + this.speed * 0.3) };
+    // Sisa naik yang hanya satu atau dua sentimeter tidak boleh menyentak badan ke depan.
+    const seconds = Math.max(rise / (STAIR.rate + this.speed * 0.3), STAIR.reach / (WALK.walk + this.speed * 0.3));
+    return { from: { ...p }, to, time: 0, seconds };
   }
 
   private stepStair(dt: number, stair: NonNullable<Walker["stair"]>): void {

@@ -105,6 +105,7 @@ Yang tetap harus bergiliran:
 
 Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
 
+- 25 Desember 2026, perbaikan, Claude: pemain tidak lagi tersangkut di tepi kerb. Hanya `Walker.ts` dan tesnya yang berubah; tidak ada berkas Codex yang tersentuh.
 - 24 Desember 2026, K15, Claude: warga punya urusan menurut jam dan tempat, bekerja, antre, berombongan, menyeberang, berpayung, dan berteduh. Yang perlu diketahui tugas lain:
   - `Pedestrians.ts` dipecah. Perilaku baru ditambah di berkas kegiatannya: `routine.ts` (urusan), `workers.ts` dan `workplaces.ts` (pekerja), `stalls.ts` (antrean), `bands.ts` (rombongan), `crossing.ts`, `shelter.ts`, dan `strolling.ts`. Reaksi K11 ada di `upset.ts`.
   - `CitizenRig.ts` memperluas `PersonRig.ts` milik K16 tanpa mengubahnya. Gerakan warga ada di `clips-warga.bin`.
