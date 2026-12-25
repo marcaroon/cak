@@ -191,7 +191,8 @@ export class PersonRig {
       if (this.transit.update(dt, speed, footed.turn, footed.wish, this.footing.support(at), this.footing.spread(at), this.footing.planted())) this.phase = 0;
     } else this.transit.reset();
     const { step } = this.transit;
-    if (footed && this.striding && !wasStriding && this.moving < 0.3 && !step) this.phase = this.model.gait.start[this.footing.support(at)];
+    // Klip mulai menyerahkan langkahnya sendiri; sesudah berputar, langkah disamakan dengan kaki yang menopang.
+    if (footed && this.striding && !wasStriding && this.moving < 0.3 && (!step || step.kind === "turn")) this.phase = this.model.gait.start[this.footing.support(at)];
     this.update(dt, speed);
     this.settle();
     const planted = footed !== null && this.seated < 0.02 && !this.airborne;

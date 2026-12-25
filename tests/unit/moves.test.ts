@@ -1,6 +1,6 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { GROUND_GROUPS, WALL_GROUPS } from "@/game/core/collisionGroups";
 import type { PersonModel } from "@/game/people/models";
 import { vaultPose } from "@/game/people/acts/poses";
@@ -180,15 +180,19 @@ describe("mulai, berhenti, dan berbalik", () => {
   });
 
   const quarter = Math.PI / 2;
-  it.each<[string, string[], [number, WalkInput, number][]]>([
+  it.each<[string, string[], [number, WalkInput, number][], number?]>([
     ["berjalan", ["walkStart", "walkStop"], [[0.5, STILL, 0], [2.1, AHEAD, 0], [1.4, STILL, 0]]],
     ["berlari", ["runStart", "runStop"], [[0.5, STILL, 0], [2.3, RUN, 0], [1.6, STILL, 0]]],
     ["berhenti di langkah lain", ["walkStart", "walkStop"], [[0.5, STILL, 0], [1.75, AHEAD, 0], [1.4, STILL, 0]]],
     ["berputar seperempat lalu berjalan", ["turnLeft90"], [[0.5, STILL, 0], [1.8, AHEAD, quarter]]],
+    // Awal langkah yang dulu membuat kakinya meluncur 37 cm sesudah berputar.
+    ["berputar lalu berjalan dari awal langkah terburuk", ["turnLeft90"], [[0.5, STILL, 0], [1.8, AHEAD, quarter]], 0.8],
     ["berbalik lalu berjalan", ["turnRight180"], [[0.5, STILL, 0], [1.8, AHEAD, -Math.PI * 0.97]]],
-  ])("%s memakai klipnya sendiri tanpa meluncur", (_, names, parts) => {
+  ])("%s memakai klipnya sendiri tanpa meluncur", (_, names, parts, start) => {
     const { world, walker } = yard();
+    const chance = start === undefined ? null : vi.spyOn(Math, "random").mockReturnValue(start);
     const rig = new PersonRig(model);
+    chance?.mockRestore();
     const used = new Set<string>();
     const [at, last] = [new THREE.Vector3(), [new THREE.Vector3(), new THREE.Vector3()]];
     let [slide, sink, jerk, first] = [0, 0, 0, true];
