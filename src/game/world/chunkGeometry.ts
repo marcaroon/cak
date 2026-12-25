@@ -128,7 +128,7 @@ export function buildChunkGeometry(data: ChunkData, waterLevel: number): ChunkGe
     id: data.id,
     origin: data.origin,
     surfaceCells: partition(surfaceMesh),
-    buildingCells: partition(buildingMesh),
+    buildingCells: partition(buildingMesh, buildings.details),
     surfaces: surfaceMesh,
     buildings: buildingMesh,
     occluders: Float32Array.from(occluders),

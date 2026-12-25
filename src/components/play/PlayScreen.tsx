@@ -7,6 +7,7 @@ import { ASSET_PARTS, hasWebGL2, loadAssets, type GameAssets } from "@/game/core
 import type { GameSession } from "@/game/core/GameSession";
 import { FIXED_DT } from "@/game/vehicle/config";
 import { GameWorld } from "@/game/view/GameWorld";
+import { dropPaint, facadePixels, paintAhead } from "@/game/world/paintJobs";
 import { QUALITY, resolution } from "@/game/world/quality";
 import { INITIAL_GAME, useGame, type GameMode } from "@/stores/gameStore";
 import { useSettings } from "@/stores/settingsStore";
@@ -46,6 +47,7 @@ function PlayAttempt({ mode, onRetry }: { mode: GameMode; onRetry: () => void })
     useGame.setState({ ...INITIAL_GAME, mode, loading: { done: 0, total: ASSET_PARTS, label: "Mengambil peta Surabaya" } });
     void (async () => {
       await useSettings.persist.rehydrate();
+      if (!cancelled) paintAhead(facadePixels(useSettings.getState().quality !== "low"));
       let done = 0;
       try {
         const loaded = await loadAssets(() => {
@@ -59,6 +61,7 @@ function PlayAttempt({ mode, onRetry }: { mode: GameMode; onRetry: () => void })
     })();
     return () => {
       cancelled = true;
+      dropPaint();
     };
   }, [mode]);
 

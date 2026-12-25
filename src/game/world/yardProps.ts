@@ -281,10 +281,14 @@ export function addYardItem(p: Stand, kind: number, seed: number, half: number, 
   return false;
 }
 
+/** Isi gang setinggi lutut atau setipis kabel: tidak digambar dari jauh. */
+const SMALL_STRIPS = new Set<number>([FENCE.plants, FENCE.cable, FENCE.drain]);
+
 /** Pagar persil: teralis di atas tembok rendah, tembok penuh, atau pagar hidup. */
 export function addFences(mesh: MeshBuilder, data: ChunkData, block: (ax: number, az: number, bx: number, bz: number, height: number) => void): void {
   for (const [kind, tone, ...at] of data.fences) {
     const [ax, az, bx, bz] = at.map((v) => v * CM);
+    mesh.fine = SMALL_STRIPS.has(kind);
     if (kind !== FENCE.palace && addAlleyStrip(mesh, kind, tone, ax, az, bx, bz, at.slice(4), block)) continue;
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.3) continue;
@@ -321,6 +325,8 @@ export function addFences(mesh: MeshBuilder, data: ChunkData, block: (ax: number
     bar(len / 2, 0.27, len / 2, 0.27, 0.085, paint, FACADE.blank);
     const steel: Rgb = tone < 0.4 ? IRON : tone < 0.7 ? [228, 228, 222] : [44, 92, 74];
     for (const y of [0.66, 1.3]) bar(len / 2, y, len / 2, 0.016, 0.014, steel, FACADE.metal);
+    // Jeruji 2 cm lebih tipis daripada sepiksel sejak beberapa puluh meter.
+    mesh.fine = true;
     const count = Math.floor(len / 0.17);
     for (let i = 1; i < count; i++) {
       const t = (i / count) * len;
@@ -334,6 +340,7 @@ export function addFences(mesh: MeshBuilder, data: ChunkData, block: (ax: number
       }
     }
   }
+  mesh.fine = false;
   mesh.seed = 0;
 }
 

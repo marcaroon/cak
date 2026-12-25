@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { CityLight } from "./CityLight";
 import { FACADE, LIT, SURFACE } from "./layers";
 import { createCityTextures } from "./cityTextures";
+import { facadePixels } from "./paintJobs";
 import { createFoliageTexture, createStreetSignAtlas, type StreetSignAtlas } from "./textures";
 
 const VERTEX_HEAD = /* glsl */ `
@@ -407,7 +408,7 @@ export interface WorldMaterials {
 /** `sharp` memakai tekstur dinding 512 px; tanpa itu 256 px untuk perangkat lemah. */
 export function createWorldMaterials(streetNames: string[], anisotropy: number, city: CityLight, sharp = true): WorldMaterials {
   const time = { value: 0 };
-  const painted = createCityTextures(anisotropy, sharp ? 512 : 256);
+  const painted = createCityTextures(anisotropy, facadePixels(sharp));
   const signs = createStreetSignAtlas(streetNames, anisotropy);
   const materials = {
     surface: layeredMaterial("surface", painted.surface, painted.noise),

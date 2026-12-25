@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { MapManifest } from "../geo/mapTypes";
 import type { ChunkRequest, ChunkResponse } from "./chunk.worker";
 import { readCells, type Cell } from "./cells";
-import { createChunkColliders } from "./chunkColliders";
+import { createChunkSurfaces, createPole } from "./chunkColliders";
 import type { FixedLights } from "./CityLight";
 import type { ChunkGeometry } from "./chunkGeometry";
 import { chunkDistance, planChunks, type ChunkRect, type Focus } from "./chunkPlan";
@@ -15,7 +15,7 @@ import type { MeshArrays } from "./meshBuilder";
 import { LooseProps, type Plot } from "./LooseProps";
 import { PARK_PLATE, PLATE } from "./layers";
 import { LOOSE } from "./looseKinds";
-import { meshAttributes } from "./meshAttributes";
+import { meshAttributes, uploadOnce } from "./meshAttributes";
 import type { PropGeometries } from "./propGeometry";
 import type { SkyShade } from "./SkyShade";
 import { planting, Scatter, type Planting } from "./Scatter";
@@ -25,6 +25,14 @@ type Rapier = typeof RAPIER;
 
 const COLLIDER_IN = 110;
 const COLLIDER_OUT = 230;
+/**
+ * Satu chunk punya sampai 1.600 tiang, dan setiap tiang menambah kerja fisika di tiap
+ * langkah. Cukup yang ada di dekat pemain: warga paling jauh berjarak 92 m.
+ */
+const POLE_IN = 100;
+const POLE_OUT = 120;
+/** Pindah sejauh ini di antara dua rencana berarti dipindahkan, bukan berkendara. */
+const JUMP = 25;
 /** Pohon lebih jauh dari ini memakai versi ringan. */
 const TREE_LOD = 110;
 /** Gedung sampai jarak ini masuk peta bayangan yang rinci; yang lebih jauh dibayangi SkyShade. */
@@ -33,10 +41,19 @@ const MAX_PROPS = 1500;
 const REPLAN_MS = 200;
 const RETRY_MS = 6000;
 const MAX_IN_FLIGHT = 4;
+/** Pot, jeruji, kursi, dan benda kecil lain digambar sampai sejauh bagian jarak pandang ini. */
+const FINE_SHARE = 0.25;
+/** Satu titik peta bayangan sekitar 10 cm, jadi bayangan benda kecil hanya digambar di sekitar pemain. */
+const FINE_SHADOW = 16;
+const NONE = { index: new Uint32Array(0), uv: new Float32Array(0), tint: new Uint8Array(0) };
 
 /** Satu petak 64 m: mesh sendiri di atas buffer chunk yang sama. */
 interface Patch {
   mesh: THREE.Mesh;
+  /** Bagian indeks milik petak ini; `coarse` bila benda kecilnya ditinggalkan. */
+  start: number;
+  count: number;
+  coarse: number;
   x0: number;
   z0: number;
   x1: number;
@@ -45,6 +62,8 @@ interface Patch {
   casts: boolean;
   /** Tidak terlihat, tetapi bayangannya mungkin terlihat. */
   shadowOnly: boolean;
+  /** Cukup dekat sehingga benda kecilnya ikut membuat bayangan. */
+  close: boolean;
 }
 
 interface LiveChunk {
@@ -52,7 +71,7 @@ interface LiveChunk {
   geometry: ChunkGeometry;
   group: THREE.Group;
   colliders: RAPIER.Collider[] | null;
-  /** Collider tiap tiang, dan nomor tiang yang bendanya sudah roboh. */
+  /** Collider tiang yang dekat, dan nomor tiang yang bendanya sudah roboh. */
   posts: Map<number, RAPIER.Collider>;
   gone: Set<number>;
   plot: Plot;
@@ -92,6 +111,11 @@ export class ChunkStreamer {
   failed: string | null = null;
   /** Bertambah setiap kali ada chunk masuk atau keluar. */
   version = 0;
+  /**
+   * Layar pemuatan: minta semua chunk awal sekaligus. Saat itu thread utama sibuk
+   * menyusun shader, jadi permintaan yang menunggu giliran membuat worker menganggur.
+   */
+  loading = true;
 
   /** Gerobak, kursi, pot, dan benda lain yang roboh saat ditabrak. */
   readonly loose: LooseProps;
@@ -105,6 +129,7 @@ export class ChunkStreamer {
   private nextWorker = 0;
   private wanted: string[] = [];
   private planAt = -Infinity;
+  private planned = { x: Infinity, z: Infinity };
   private readonly trees: Scatter[];
   private readonly lamps: Scatter[];
   private drawn = 0;
@@ -138,7 +163,7 @@ export class ChunkStreamer {
   /** `drawn` dari `total` petak kota digambar pada frame terakhir. */
   get stats(): { live: number; pending: number; colliders: number; drawn: number; total: number } {
     let colliders = 0;
-    for (const c of this.live.values()) colliders += c.colliders?.length ?? 0;
+    for (const c of this.live.values()) colliders += (c.colliders?.length ?? 0) + c.posts.size;
     return { live: this.live.size, pending: this.pending.size + this.arrived.length, colliders, drawn: this.drawn, total: this.total };
   }
 
@@ -230,8 +255,9 @@ export class ChunkStreamer {
   }
 
   update(focus: Focus, now: number): void {
-    if (now - this.planAt >= REPLAN_MS) {
+    if (now - this.planAt >= REPLAN_MS || Math.hypot(focus.x - this.planned.x, focus.z - this.planned.z) > JUMP) {
       this.planAt = now;
+      this.planned = { x: focus.x, z: focus.z };
       this.plan(focus, now);
     }
     const next = this.arrived.shift();
@@ -248,6 +274,7 @@ export class ChunkStreamer {
     view.finish();
     this.drawn = this.total = 0;
     const scatters = [...this.trees, ...this.lamps];
+    const fine = this.viewDistance * FINE_SHARE * view.power;
     for (const s of scatters) {
       s.shadows = reach > 0;
       s.begin();
@@ -261,10 +288,14 @@ export class ChunkStreamer {
       for (const o of c.extras) o.visible = seen;
       for (const p of c.patches) {
         const visible = seen && view.box(p.x0, p.z0, p.x1, p.z1, p.top);
-        const casts = shades && p.casts && boxDistance(p, x, z) < SHADOW_RANGE;
+        const d = boxDistance(p, x, z);
+        const casts = shades && p.casts && d < SHADOW_RANGE;
+        const count = d < fine ? p.count : p.coarse;
+        p.mesh.geometry.setDrawRange(p.start, count);
         p.mesh.castShadow = casts;
-        p.mesh.visible = visible || casts;
+        p.mesh.visible = (visible || casts) && count > 0;
         p.shadowOnly = !visible;
+        p.close = d < FINE_SHADOW;
         if (visible) this.drawn++;
       }
       c.trees.forEach((p, i) => p && this.trees[i].add(p, view, x, z, reach));
@@ -278,7 +309,7 @@ export class ChunkStreamer {
     this.wanted = load;
     for (const id of this.live.keys()) if (!keep.has(id)) this.unload(id);
     for (const id of load) {
-      if (this.pending.size >= MAX_IN_FLIGHT) break;
+      if (!this.loading && this.pending.size >= MAX_IN_FLIGHT) break;
       if (this.live.has(id) || this.pending.has(id) || this.arrived.some((g) => g.id === id)) continue;
       if ((this.retryAt.get(id) ?? 0) > now) continue;
       this.request(id);
@@ -360,15 +391,34 @@ export class ChunkStreamer {
     const d = Math.min(here, ahead);
     if (!chunk.colliders && d < COLLIDER_IN) this.addColliders(chunk);
     else if (chunk.colliders && here > COLLIDER_OUT) this.removeColliders(chunk);
+    if (chunk.colliders) this.plant(chunk, focus);
+  }
+
+  /** Pasang penghalang tiang yang mendekat, lepas yang menjauh. */
+  private plant(chunk: LiveChunk, { x, z }: Focus): void {
+    const { rapier, world } = this.options;
+    const { geometry, posts, gone } = chunk;
+    const { poles, origin } = geometry;
+    for (let i = 0; i < poles.length / 4; i++) {
+      const d = Math.hypot(poles[i * 4] + origin[0] - x, poles[i * 4 + 1] + origin[1] - z);
+      if (d < POLE_IN) {
+        if (!posts.has(i) && !gone.has(i)) posts.set(i, createPole(rapier, world, geometry, i));
+      } else if (d > POLE_OUT) {
+        const post = posts.get(i);
+        if (!post) continue;
+        posts.delete(i);
+        world.removeCollider(post, false);
+      }
+    }
   }
 
   private addColliders(chunk: LiveChunk): void {
-    chunk.colliders = createChunkColliders(this.options.rapier, this.options.world, chunk.geometry, chunk.gone, chunk.posts);
+    chunk.colliders = createChunkSurfaces(this.options.rapier, this.options.world, chunk.geometry);
     this.loose.add(chunk.plot);
   }
 
   private removeColliders(chunk: LiveChunk): void {
-    for (const c of chunk.colliders ?? []) this.options.world.removeCollider(c, false);
+    for (const c of [...(chunk.colliders ?? []), ...chunk.posts.values()]) this.options.world.removeCollider(c, false);
     chunk.colliders = null;
     chunk.posts.clear();
     this.loose.remove(chunk.plot);
@@ -381,7 +431,6 @@ export class ChunkStreamer {
       const post = chunk.posts.get(i);
       if (!post) continue;
       chunk.posts.delete(i);
-      chunk.colliders?.splice(chunk.colliders.indexOf(post), 1);
       this.options.world.removeCollider(post, true);
     }
   }
@@ -402,7 +451,7 @@ export class ChunkStreamer {
       [p.x0, p.z0, p.x1, p.z1, p.top] = [Math.min(p.x0, x - reach), Math.min(p.z0, z - reach), Math.max(p.x1, x + reach), Math.max(p.z1, z + reach), Math.max(p.top, top)];
       [chunk.x0, chunk.z0, chunk.x1, chunk.z1, chunk.top] = [Math.min(chunk.x0, p.x0), Math.min(chunk.z0, p.z0), Math.max(chunk.x1, p.x1), Math.max(chunk.z1, p.z1), Math.max(chunk.top, p.top)];
       const [ox, oz] = chunk.geometry.origin;
-      p.mesh.geometry.boundingSphere = sphereOf({ start: 0, count: 0, x0: p.x0 - ox, y0: 0, z0: p.z0 - oz, x1: p.x1 - ox, y1: p.top, z1: p.z1 - oz });
+      p.mesh.geometry.boundingSphere = sphereOf({ x0: p.x0 - ox, y0: 0, z0: p.z0 - oz, x1: p.x1 - ox, y1: p.top, z1: p.z1 - oz });
     }
   }
 
@@ -441,7 +490,13 @@ export class ChunkStreamer {
     if (!m.index.length) return;
     const [ox, oz] = chunk.geometry.origin;
     const attributes = meshAttributes(m);
-    const index = new THREE.BufferAttribute(m.position.length / 3 < 65536 ? Uint16Array.from(m.index) : m.index, 1);
+    const index = uploadOnce(new THREE.BufferAttribute(m.position.length / 3 < 65536 ? new Uint16Array(m.index) : m.index, 1));
+    // Posisi dan arah gedung tetap disimpan: benda yang roboh mengubahnya.
+    for (const a of casts ? [attributes.uv, attributes.tint] : [attributes.position, attributes.uv, attributes.tint]) uploadOnce(a);
+    // Hanya atributnya yang memegang larik ini, supaya memorinya benar-benar lepas sesudah diunggah.
+    m.index = NONE.index;
+    m.uv = NONE.uv;
+    m.tint = NONE.tint;
     for (const cell of readCells(cells)) {
       const g = new THREE.BufferGeometry();
       for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a);
@@ -453,10 +508,19 @@ export class ChunkStreamer {
       mesh.matrixAutoUpdate = false;
       mesh.receiveShadow = true;
       mesh.renderOrder = order;
-      const patch: Patch = { mesh, x0: cell.x0 + ox, z0: cell.z0 + oz, x1: cell.x1 + ox, z1: cell.z1 + oz, top: cell.y1, casts, shadowOnly: false };
+      const patch: Patch = { mesh, start: cell.start, count: cell.count, coarse: cell.coarse, x0: cell.x0 + ox, z0: cell.z0 + oz, x1: cell.x1 + ox, z1: cell.z1 + oz, top: cell.y1, casts, shadowOnly: false, close: true };
       // Peta bayangan digambar lebih dulu tanpa memanggil ini, jadi hanya gambar utamanya yang dikosongkan.
-      mesh.onBeforeRender = () => g.setDrawRange(cell.start, patch.shadowOnly ? -1 : cell.count);
-      mesh.onAfterRender = () => g.setDrawRange(cell.start, cell.count);
+      let drawn = 0;
+      mesh.onBeforeRender = () => {
+        drawn = g.drawRange.count;
+        if (patch.shadowOnly) g.setDrawRange(cell.start, -1);
+      };
+      mesh.onAfterRender = () => g.setDrawRange(cell.start, drawn);
+      mesh.onBeforeShadow = () => {
+        drawn = g.drawRange.count;
+        if (!patch.close) g.setDrawRange(cell.start, cell.coarse);
+      };
+      mesh.onAfterShadow = () => g.setDrawRange(cell.start, drawn);
       chunk.patches.push(patch);
       chunk.group.add(mesh);
       chunk.x0 = Math.min(chunk.x0, patch.x0);
@@ -503,7 +567,7 @@ export class ChunkStreamer {
   }
 }
 
-function sphereOf(c: Cell): THREE.Sphere {
+function sphereOf(c: Omit<Cell, "start" | "count" | "coarse">): THREE.Sphere {
   const box = new THREE.Box3(new THREE.Vector3(c.x0, c.y0, c.z0), new THREE.Vector3(c.x1, c.y1, c.z1));
   return box.getBoundingSphere(new THREE.Sphere());
 }

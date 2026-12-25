@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { RoadGraph } from "@/game/geo/roadGraph";
 import { CELL, partition, readCells } from "@/game/world/cells";
+import { FENCE } from "@/game/world/layers";
 import { buildChunkGeometry } from "@/game/world/chunkGeometry";
 import { Visibility } from "@/game/world/Visibility";
 import { chunk, graphFile, manifest } from "./realMap";
@@ -73,6 +74,31 @@ describe("petak kota", () => {
     partition(copy);
     expect([...copy.index].sort((a, b) => a - b)).toEqual([...g.surfaces.index].sort((a, b) => a - b));
     expect(CELL * 4).toBe(manifest.chunkSize);
+  });
+
+  it("menaruh benda kecil di ujung petak, sehingga gedung tetap utuh saat dilihat dari jauh", () => {
+    const data = chunk("0_-1");
+    const sum = (d: ReturnType<typeof chunk>) => {
+      let [all, coarse] = [0, 0];
+      for (const c of readCells(buildChunkGeometry(d, manifest.waterLevel).buildingCells)) {
+        expect(c.coarse).toBeLessThanOrEqual(c.count);
+        all += c.count;
+        coarse += c.coarse;
+      }
+      return { all, coarse };
+    };
+    const bare = { ...data, furniture: [], fences: [] };
+    const plain = sum(bare);
+    expect(plain.coarse).toBe(plain.all);
+    // Deretan pot hilang seluruhnya dari jauh; tembok dan seng tidak.
+    const strips = (kinds: number[]) => sum({ ...bare, fences: data.fences.filter((f) => kinds.includes(f[0])) });
+    const [pots, walls] = [strips([FENCE.plants]), strips([FENCE.wall, FENCE.zinc])];
+    expect(pots.all).toBeGreaterThan(plain.all);
+    expect(pots.coarse).toBe(plain.all);
+    expect(walls.all).toBeGreaterThan(plain.all);
+    expect(walls.coarse).toBe(walls.all);
+    const whole = sum(data);
+    expect(whole.coarse / whole.all).toBeLessThan(0.6);
   });
 
   it("tidak pernah menyembunyikan gedung yang terlihat dari jalan, dan benar-benar menghemat", () => {

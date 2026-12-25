@@ -220,9 +220,15 @@ function porch(p: Stand, len: number, deep: number, door: number, character: num
       p.box(front, sill / 2, c, 0.06, sill / 2, (a - b) / 2, style < 0.4 ? tile : CREAM, style < 0.4 ? FACADE.tiles : FACADE.blank);
       p.box(front, sill + 0.02, c, 0.085, 0.022, (a - b) / 2 + 0.02, tile, FACADE.blank);
     }
-    railing(p, front, a - 0.03, b + 0.03, sill + 0.03, top, steel, character === CHARACTER.old ? 0.18 : 0.15);
+    p.mesh.detail(() => railing(p, front, a - 0.03, b + 0.03, sill + 0.03, top, steel, character === CHARACTER.old ? 0.18 : 0.15));
     block(front, a, b, top);
   }
+  p.mesh.detail(() => porchThings(p, len, deep, mid, gate, front, top, steel, character, seed));
+}
+
+/** Pintu pagar, kursi, pot, dan sangkar: baru terlihat dari dekat. */
+function porchThings(p: Stand, len: number, deep: number, mid: number, gate: number, front: number, top: number, steel: Rgb, character: number, seed: number): void {
+  const [left, right] = [len / 2, -len / 2];
   // Daun pintu pagar terlipat ke samping.
   const ajar = pick(seed, 14);
   if (ajar < 0.7) railing(p, front + 0.035, mid + gate / 2, mid + gate / 2 - gate * (ajar < 0.4 ? 0.34 : 0.96), 0.14, top, steel, 0.09);

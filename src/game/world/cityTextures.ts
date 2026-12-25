@@ -1,9 +1,6 @@
 import * as THREE from "three";
 import { FACADE, FACADE_LAYERS, SURFACE_LAYERS } from "./layers";
-import type { PaintKind, PaintRequest, PaintResponse } from "./paint.worker";
-
-const NOISE_SIZE = 256;
-const SURFACE_SIZE = 512;
+import { NOISE_SIZE, SURFACE_SIZE, takePaint } from "./paintJobs";
 
 export interface CityTextures {
   surface: THREE.DataArrayTexture;
@@ -23,70 +20,35 @@ function repeating<T extends THREE.Texture>(t: T, anisotropy: number): T {
   return t;
 }
 
-/**
- * Tekstur jalan, dinding, dan derau. Menggambarnya butuh beberapa detik, jadi
- * dikerjakan di dua worker selama peta dan fisika disiapkan. Bila worker tidak
- * bisa memakai canvas, gambarnya dibuat di sini.
- */
+/** Tekstur jalan, dinding, dan derau, dilukis dua worker (paintJobs.ts). */
 export function createCityTextures(anisotropy: number, facadeSize: number): CityTextures {
   const surface = repeating(new THREE.DataArrayTexture(null, SURFACE_SIZE, SURFACE_SIZE, SURFACE_LAYERS), anisotropy);
   const facade = repeating(new THREE.DataArrayTexture(null, facadeSize, facadeSize, FACADE_LAYERS), anisotropy);
   surface.colorSpace = facade.colorSpace = THREE.SRGBColorSpace;
   const noise = repeating(new THREE.DataTexture(null, NOISE_SIZE, NOISE_SIZE), 1);
-  const targets: Record<PaintKind, { texture: THREE.DataArrayTexture | THREE.DataTexture; size: number }> = {
-    surface: { texture: surface, size: SURFACE_SIZE }, facade: { texture: facade, size: facadeSize }, homes: { texture: facade, size: facadeSize }, noise: { texture: noise, size: NOISE_SIZE },
-  };
+  const jobs = takePaint(facadeSize);
   let closed = false;
-  const workers: Worker[] = [];
-  const parts: { facade?: Uint8Array<ArrayBuffer>; homes?: Uint8Array<ArrayBuffer> } = {};
-  const fill = (kind: PaintKind, data: Uint8Array<ArrayBuffer>) => {
+  const fill = (texture: THREE.DataArrayTexture | THREE.DataTexture, data: Uint8Array) => {
     if (closed) return;
-    if (kind === "facade" || kind === "homes") {
-      // Dua worker mengisi satu tekstur; dikirim ke kartu grafis sekali saja, setelah keduanya sampai.
-      parts[kind] = data;
-      if (!parts.facade || !parts.homes) return;
-      parts.facade.set(parts.homes, FACADE.homeDoor * facadeSize * facadeSize * 4);
-      data = parts.facade;
-    }
-    (targets[kind].texture.image as { data: Uint8Array | null }).data = data;
-    targets[kind].texture.needsUpdate = true;
+    (texture.image as { data: Uint8Array | null }).data = data;
+    texture.needsUpdate = true;
   };
-  const here = async (kind: PaintKind) => {
-    const { paintFacades, paintHomes } = await import("./facadeTextures");
-    const { paintSurfaces } = await import("./surfaceTextures");
-    const { paintNoise } = await import("./pen");
-    fill(kind, { surface: paintSurfaces, facade: paintFacades, homes: paintHomes, noise: paintNoise }[kind](targets[kind].size));
-  };
-  const paint = (kinds: PaintKind[]) =>
-    new Promise<void>((resolve, reject) => {
-      const worker = new Worker(new URL("./paint.worker.ts", import.meta.url), { type: "module" });
-      workers.push(worker);
-      const left = new Set(kinds);
-      const settle = (kind: PaintKind) => {
-        left.delete(kind);
-        if (left.size) return;
-        worker.terminate();
-        resolve();
-      };
-      worker.onmessage = ({ data }: MessageEvent<PaintResponse>) => {
-        if ("data" in data) {
-          fill(data.kind, data.data);
-          settle(data.kind);
-        } else here(data.kind).then(() => settle(data.kind), reject);
-      };
-      worker.onerror = () => {
-        worker.terminate();
-        Promise.all([...left].map(here)).then(() => resolve(), reject);
-      };
-      for (const kind of kinds) worker.postMessage({ kind, size: targets[kind].size } satisfies PaintRequest);
-    });
+  const { done } = jobs;
   return {
     surface, facade, noise,
-    ready: Promise.all([paint(["facade"]), paint(["surface", "noise", "homes"])]).then(() => undefined),
+    ready: Promise.all([
+      done.surface.then((data) => fill(surface, data)),
+      done.noise.then((data) => fill(noise, data)),
+      // Dua worker mengisi satu tekstur; dikirim ke kartu grafis sekali saja, setelah keduanya sampai.
+      Promise.all([done.facade, done.homes]).then(([data, homes]) => {
+        data.set(homes, FACADE.homeDoor * facadeSize * facadeSize * 4);
+        fill(facade, data);
+      }),
+    ]).then(() => undefined),
     dispose() {
       closed = true;
-      for (const w of workers) w.terminate();
-      for (const { texture } of Object.values(targets)) texture.dispose();
+      jobs.cancel();
+      for (const texture of [surface, facade, noise]) texture.dispose();
     },
   };
 }

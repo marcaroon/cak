@@ -12,3 +12,17 @@ export function meshAttributes(m: MeshArrays): Record<string, THREE.BufferAttrib
     tint: new THREE.BufferAttribute(m.tint, 4, true),
   };
 }
+
+/**
+ * Lepas salinan di RAM begitu larik ini diunggah ke kartu grafis. Hanya untuk data
+ * yang tidak pernah diubah atau dibaca lagi. Bila konteks WebGL hilang, halaman
+ * dimuat ulang, jadi salinannya memang tidak diperlukan.
+ */
+export function uploadOnce<T extends THREE.BufferAttribute | THREE.InterleavedBufferAttribute>(attribute: T): T {
+  if (attribute instanceof THREE.BufferAttribute) {
+    attribute.onUpload(function (this: THREE.BufferAttribute) {
+      this.array = this.array.slice(0, 0) as THREE.TypedArray;
+    });
+  }
+  return attribute;
+}

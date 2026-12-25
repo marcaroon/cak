@@ -1,12 +1,11 @@
 # Serah terima
 
-**Tanggal:** 24 Desember 2026
-**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), tampilan bergaya GTA VI di semua menu (K9), kegiatan warga (K3), penyetelan berkendara dan ponsel (K5, K6), tampilan yang lebih realistis (K10), rekaman suara (K7), dan kota yang bereaksi terhadap tabrakan (K11). Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
+**Tanggal:** 25 Desember 2026
+**Tahap:** MVP selesai, ditambah turun dari mobil, warga, lalu lintas, motor dan kendaraan pinjaman, jam dan cuaca sungguhan, detail jalan, narik, suara kota, Garasi, gerak orang (K2), detail kota (K8), Layar bersih (C2), pilihan jawaban warga (C3), karakter serta pakaian pemain (C6), tampilan bergaya GTA VI di semua menu (K9), kegiatan warga (K3), penyetelan berkendara dan ponsel (K5, K6), tampilan yang lebih realistis (K10), rekaman suara (K7), kota yang bereaksi terhadap tabrakan (K11), serta enam peningkatan K12 sampai K17: lokasi asli dan tinggi gedung, kampung dan gang, ragam kendaraan, kegiatan warga, gerak pemain, dan ukuran jalan serta taman. Bisa dimainkan secara lokal. Kelima tahap di bagian 10 `docs/PROMPT-PUTAR-KOTA.md` sudah dikerjakan.
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
 **Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan. Sesudah itu pemilik menyetujui paket 1 "Kota Bereaksi" (K11), termasuk orang yang bisa tertabrak dan jatuh. **Tanpa darah dan tanpa kematian.** Paket 2 sampai 4 di `docs/ROADMAP.md` masih usulan.
-**Permintaan berikutnya:** K12 sampai K17 di `docs/RENCANA-PENINGKATAN.md`, disetujui pemilik, dikerjakan enam sesi di cabang masing-masing dengan tes bergantian. K16 selesai diperiksa di `claude/k16-pemain-44259f` dan belum digabung. Naik becak aktif sendiri setelah jenis `becak` dari K14 ada di `SPECS`, tetapi perlu dicoba dan difoto saat itu.
-**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, K7, dan K11 sudah digabung ke `master`. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
-**K15 (24 Desember 2026):** warga punya urusan, pekerjaan, dan rombongan. Ada di `claude/k15-warga-2ebf6b`, belum digabung ke `master`.
+**Peningkatan K12 sampai K17** disetujui pemilik dan digabung pada 25 Desember 2026. Rencananya di `docs/RENCANA-PENINGKATAN.md`, hasilnya di `docs/VALIDATION.md`. Belum ada permintaan berikutnya.
+**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, K7, K11, dan K12 sampai K17 sudah digabung ke `master`. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama proyek di dokumen itu sudah diganti pemilik menjadi **Surabaya Drive**.
@@ -92,9 +91,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 
 ## Lokasi asli dan tinggi gedung (K12)
 
-Ada di cabang `claude/k12-lokasi-asli-006c46`, belum digabung ke `master`. Bagian ini berlaku untuk cabang itu; angka di bagian Peta di bawah masih milik `master`.
-
-- **Urutan sumber tinggi:** angka yang dicari satu per satu, tag `height` OSM, satelit Google Open Buildings 2.5D, jumlah lantai OSM, lalu taksiran. Tersisa 364 dari 11.219 gedung (3,24%) yang ditaksir.
+- **Urutan sumber tinggi:** angka yang dicari satu per satu, tag `height` OSM, satelit Google Open Buildings 2.5D, jumlah lantai OSM, lalu taksiran. Tersisa 361 dari 11.216 gedung (3,22%) yang ditaksir.
 - Data satelit jenuh di sekitar 95 m, jadi menara yang lebih tinggi harus punya sumber lain.
 - **Tempat khas:** Tunjungan Plaza, Grahadi, Balai Kota dan Taman Surya, Balai Pemuda, Bambu Runcing, Pasar Genteng, BG Junction, JW Marriott, dan Masjid Peneleh.
 - **Belum dimodelkan:** Pasar Blauran, Pasar Tunjungan, Tunjungan Electronic Centre, DoubleTree, Kantor Pos, dan sisa sisi barat Tunjungan. Foto rujukan berlisensi terbukanya belum ditemukan. Gedungnya tetap ada, dengan tinggi dari data dan bentuk umum.
@@ -102,17 +99,16 @@ Ada di cabang `claude/k12-lokasi-asli-006c46`, belum digabung ke `master`. Bagia
 
 ## Peta
 
-- Snapshot OSM 2026-12-23T03:33:21Z, versi peta `2026.12.23-4`, origin 691787 E 9197584 N (EPSG:32749).
-- Cabang K17 memakai peta sementara `2026.12.23-4-k17` dengan lebar trotoar per jalan di `streets` pada `config.json`. Saat digabung, naikkan nomornya dan bangun ulang.
+- Snapshot OSM 2026-12-23T03:33:21Z, versi peta `2026.12.25-1`, origin 691787 E 9197584 N (EPSG:32749).
 - Diimpor 4,02 km², dapat dimainkan 2,83 km² dengan 24,2 km jalan inti.
 - Akurasi absolut belum terverifikasi.
-- Perkiraan: tinggi 10.826 dari 11.107 gedung, lebar sebagian jalan, waktu lampu merah, dan semua trotoar, marka, pohon, perabot jalan, serta lampu jalan. Medan datar. Aturannya di `docs/MAP-DATA.md`.
+- Perkiraan: tinggi 361 dari 11.216 gedung, isi kampung dan gang, lebar sebagian jalan, waktu lampu merah, dan semua trotoar, marka, pohon, perabot jalan, serta lampu jalan. Medan datar. Aturannya di `docs/MAP-DATA.md`.
 
 ## Keputusan dan alasannya
 
 - **World Rapier dilangkahkan manual**, satu langkah 1/60 detik per langkah simulasi. Dengan begitu mobil, checkpoint, dan rekaman ghost selalu sinkron pada FPS berapa pun.
 - **React hanya menerima ringkasan 10 kali per detik.** Keadaan per frame ada di `GameSession`.
-- **Geometri dibentuk di Web Worker dari data ringkas**, bukan GLB per chunk. Peta jadi 1,24 MB dengan gzip dan tampilan bisa diubah tanpa membangun ulang peta.
+- **Geometri dibentuk di Web Worker dari data ringkas**, bukan GLB per chunk. Peta jadi 2,48 MB dengan gzip dan tampilan bisa diubah tanpa membangun ulang peta.
 - **Chunk dipecah menjadi petak 64 m yang berbagi buffer.** Tiap frame, tembok gedung membentuk garis langit per kolom layar, lalu petak, pohon, lampu, kendaraan, dan warga yang tertutup dilewati. Dihitung di CPU pada frame yang sama, jadi tidak ada benda yang terlambat muncul seperti pada occlusion query GPU. `__surabaya.view.everything = true` mematikannya untuk perbandingan.
 - **Gladi bersih shader.** Warga dan kendaraan digambar sekali di balik layar sebelum muncul (`rehearse` di `GameWorld.tsx`). Tanpa itu ada sendatan lebih dari 100 ms di detik-detik awal.
 - **Cuaca lewat server sendiri** (`/api/cuaca`) dengan cache 30 menit, karena BMKG membatasi jumlah permintaan. Kejar Waktu selalu kering supaya rekor adil.
@@ -127,6 +123,7 @@ Ada di cabang `claude/k12-lokasi-asli-006c46`, belum digabung ke `master`. Bagia
 - **Rekaman suara melapisi suara buatan kode** (`Recordings.ts`). Totalnya 0,9 MB, baru diambil setelah suara dinyalakan, dan tidak diambil bila pemain membisukan suara atau memakai mode hemat data. Bila gagal, suara buatan kode tetap terdengar. Mesin mobil tetap buatan kode karena rekaman kabinnya hanya gemuruh tanpa nada.
 - **Orang memakai Microsoft Rocketbox (MIT)**, bukan model buatan sendiri, atas permintaan pemilik. Semua avatar memakai rangka yang sama sehingga satu berkas animasi melayani semuanya.
 - **Kecepatan klip mengikuti kecepatan badan** agar kaki tidak meluncur. Waktu animasi diatur oleh `PersonRig`, bukan oleh `AnimationMixer`.
+- **Warga mencari celah sebelum melangkah** (`passage` di `strolling.ts`). Tiap 0,16 detik badan selebar 0,44 m disapukan ke depan jalurnya. Bila terhalang tiang, gerobak, atau kendaraan parkir, dipilih geseran terkecil yang bebas dan geseran itu ditahan sampai bendanya terlewati. Bila trotoarnya tertutup, ia turun selangkah ke tepi aspal.
 - **Warga bukan benda fisika.** Mereka bergerak di jalur trotoar, memakai sinar untuk tanah dan rintangan, serta selalu didorong keluar dari badan mobil. Badan fisika baru dibuat saat orangnya terlempar (`Ragdoll`), paling banyak lima sekaligus, lalu dibuang begitu ia tergeletak diam.
 - **Orang yang tergeletak tidak bertumbukan dengan kendaraan.** Ia tersapu ke samping (`Ragdoll.sweep`), jadi mobil tidak terganjal dan tidak ada yang terlindas. Semua orang bangun sendiri.
 - **Warga yang sibuk terlambat sadar.** Lama terpakunya di `FLINCH`. Orang yang waspada hampir selalu sempat menghindar; yang memegang ponsel, mengobrol, atau membelakangi mobil bisa tertabrak.
@@ -197,6 +194,7 @@ Ada di cabang `claude/k12-lokasi-asli-006c46`, belum digabung ke `master`. Bagia
 - **Fasad baru.** Tambahkan kuncinya di `facades` pada `tools/map/config.json`, bangun ulang peta, lalu buat fungsi bernama sama di `tools/models/facades.py`. `tests/unit/facades.test.ts` memeriksa letaknya terhadap denah dan jalan.
 - **`CAST` dan `CITIZENS`.** Trotoar memakai 13 model di `CAST`. `CITIZENS` hanya tujuh model yang juga bisa dipilih pemain; menambahnya membuat pilihan karakter salah.
 - **Tali ransel dibentuk dari badan tiap model.** Sinar ke badan harus melewati kepala, karena telinga dan rambut berada tepat di atas bahu.
+- **Muka gedung yang maju ke trotoar.** Lebar trotoar di peta tidak menjamin tempatnya kosong. Orang yang dimunculkan harus lolos `indoors` di `arrivals.ts`, kalau tidak ia berjalan di dalam gedung.
 - **Trotoar di sudut jalan.** Lajurnya bisa melintas di atas aspal jalan lain. Orang yang hendak berhenti harus memeriksa `SidewalkNet.astride` dahulu.
 - **Ukuran jalan.** Ubah hanya di `streetSizes.json`, lalu bangun ulang peta. Angka yang ditulis langsung di kode akan ditolak `sizes.test.ts` atau `test_sizes.py`.
 - **Taman di dalam gedung.** Halaman dalam Hotel Majapahit tercatat sebagai taman di OSM. `parks.py` melewatinya, karena isinya milik model gedung.

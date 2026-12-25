@@ -272,6 +272,12 @@ function becak(p: Stand, seed: number): void {
   p.box(0, 1.0, -0.12, 0.34, 0.018, 0.018, STEEL);
 }
 
+/** Benda setinggi pinggang ke bawah atau setipis tiang jemuran: tidak digambar dari jauh. */
+const SMALL_THINGS = new Set<number>([
+  FURNITURE.pots, FURNITURE.chairs, FURNITURE.crates, FURNITURE.drums, FURNITURE.cage, FURNITURE.weeds, FURNITURE.laundry,
+  FURNITURE.shrub, FURNITURE.bollard, FURNITURE.bin, FURNITURE.bench, FURNITURE.planter, FURNITURE.hump,
+]);
+
 /** Perabot trotoar satu chunk. `poles` menerima x, z, jari-jari, tinggi untuk collider; `props` benda yang bisa roboh, lihat looseKinds.ts. */
 export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[], shops: number[], vendors: number[], posts: number[], props: number[]): void {
   data.furniture.forEach(([xc, zc, angle, kind, half = 0, name], i) => {
@@ -298,6 +304,7 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
       props.push(first, mesh.vertexCount - first, px, pz, angle, hf, hs, pole, solids.length, what);
     };
     mesh.seed = pick(seed, 99);
+    mesh.fine = SMALL_THINGS.has(kind);
     if (addYardItem(p, kind, seed, half, shops, solid, post, loose, name) || addAlleyItem(p, kind, seed, half, shops, solid, post, loose)) return;
     switch (kind) {
       case FURNITURE.utilityPole:
@@ -356,6 +363,7 @@ export function addFurniture(mesh: MeshBuilder, data: ChunkData, poles: number[]
       }
     }
   });
+  mesh.fine = false;
   mesh.seed = 0;
   for (const [x0, z0, x1, z1] of data.wires) addWires(mesh, x0 * CM, z0 * CM, x1 * CM, z1 * CM);
 }

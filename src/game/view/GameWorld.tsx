@@ -343,6 +343,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       void rehearse(scene).catch(() => {}).then(() => {
         if (closed) return;
         begun = true;
+        streamer.loading = false;
         root.visible = true;
         session.begin();
         onReady(session);

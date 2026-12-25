@@ -5,6 +5,8 @@ const STEP = 5;
 /** Tembok lebih jauh dari LAYERS × STEP meter tidak lagi dihitung sebagai penghalang. */
 const LAYERS = 56;
 const NEAR = 0.3;
+/** Setengah tinggi pandangan pada jarak satu meter saat mengemudi (58 derajat). */
+const USUAL = Math.tan((58 * Math.PI) / 360);
 
 /**
  * Menjawab "apakah benda ini mungkin terlihat kamera?" untuk seluruh kota.
@@ -25,6 +27,8 @@ export class Visibility {
   /** Arah pandang mendatar. */
   private fx = 0;
   private fz = 1;
+  /** Seberapa besar benda tampak dibanding pandangan mengemudi biasa; lebih dari 1 saat kamera memperbesar. */
+  power = 1;
   /** Setengah lebar pandangan pada jarak satu meter. */
   private reach = 1;
   private width = 1;
@@ -35,6 +39,7 @@ export class Visibility {
     camera.updateMatrixWorld();
     const e = camera.matrixWorld.elements;
     [this.x, this.y, this.z] = [e[12], e[13], e[14]];
+    this.power = USUAL / (Math.tan((camera.fov * Math.PI) / 360) / camera.zoom);
     const flat = Math.hypot(e[8], e[10]);
     this.open = this.everything || flat < 0.3;
     if (this.open) return;
