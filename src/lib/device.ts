@@ -17,3 +17,8 @@ export async function fillPhoneScreen(): Promise<void> {
     // Ditolak browser atau pemain; permainan tetap jalan.
   }
 }
+
+/** Pemain meminta browser menghemat data, jadi jangan mengunduh sebelum diminta. */
+export function savesData(): boolean {
+  return (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ?? false;
+}

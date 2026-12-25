@@ -36,4 +36,8 @@ const models = path.join(path.dirname(runner), "../../public/models");
 const files = [path.join(models, "hatchback.glb"), ...readdirSync(path.join(models, "vehicles")).filter((f) => f.endsWith(".glb")).map((f) => path.join(models, "vehicles", f))];
 const packed = spawn(process.execPath, [path.join(path.dirname(runner), "pack-glb.mjs"), ...files], { stdio: "inherit" });
 if ((await new Promise((done) => packed.on("close", done))) !== 0) failed++;
+// Kemas semuanya supaya kecil saat diunduh. Penumpang motor justru membesar, jadi dibiarkan.
+const sent = [...["khas", "tunjungan", "siola", "majapahit"].map((name) => path.join(models, `${name}.glb`)), ...files.filter((f) => !path.basename(f).startsWith("riders"))];
+const squeezed = spawn(process.execPath, [path.join(path.dirname(runner), "squeeze-glb.mjs"), ...sent], { stdio: "inherit" });
+if ((await new Promise((done) => squeezed.on("close", done))) !== 0) failed++;
 process.exit(failed ? 1 : 0);

@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 25 Desember 2026 pada peta versi `2026.12.25-1`, sesudah K12 sampai K17 digabung.
+Dijalankan pada 25 Desember 2026 pada peta versi `2026.12.25-1`, sesudah K12 sampai K17 digabung dan waktu muat dipercepat.
 
 ## Ringkasan
 
@@ -8,11 +8,36 @@ Dijalankan pada 25 Desember 2026 pada peta versi `2026.12.25-1`, sesudah K12 sam
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 440 dari 440 lulus |
+| Tes unit (Vitest) | 466 dari 466 lulus |
 | Tes pipeline (pytest) | 43 dari 43 lulus |
 | Validasi peta | 22 dari 22 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 46 dari 47 lulus di port 3118 dengan 1 worker. Satu tes berhenti di layar muat selama 45 detik, lalu lulus saat diulang di build yang sama. Rekamannya menunjukkan komputernya tersendat: berkas 26 byte dari server lokal pun butuh 23 detik |
+| Tes browser (Playwright, Chrome 159) | 46 dari 47 lulus di port 3118 dengan 1 worker. Yang gagal lulus 5 dari 5 saat diulang; lihat "Waktu muat di koneksi lambat" |
+
+## Waktu muat di koneksi lambat
+
+Diukur di laptop pengembangan dengan Chrome 159. Build lama dan baru dijalankan bergantian lewat perantara yang membatasi seluruh unduhan, jeda 60 ms per permintaan, dengan pemampatan seperti di Vercel. Tiap angka dari satu kali muat.
+
+| Jalur | Lama | Baru |
+| --- | --- | --- |
+| 4 Mbps, dari halaman awal, sesudah 5 detik memilih mode | 21,3 detik | 10,6 detik |
+| 4 Mbps, langsung ke `/play` | 21,8 detik | 15,8 detik |
+| 25 Mbps, langsung ke `/play` | 10,7 detik | 9,4 detik |
+| Terunduh saat permainan mulai | 8,4 MB | 5,5 MB |
+
+| Yang diubah | Sebelum | Sesudah |
+| --- | --- | --- |
+| `khas.glb`: titik disimpan sebagai selisih, tekstur WebP, dan tidak lagi ditunggu | 2.284 KB, wajib | 626 KB, menyusul |
+| `tunjungan.glb` | 1.210 KB | 400 KB |
+| Mobil pemain | 209 KB | 102 KB |
+| Kendaraan lain | 64 sampai 291 KB | 38 sampai 183 KB |
+| Peta, model, dan pemain mulai diunduh | sesudah `/play` terbuka, sebagian berurutan | sejak halaman awal, bersamaan |
+
+Titik gedung bergeser paling jauh 0,5 mm dan titik kendaraan tidak bergeser. Foto enam tempat dari sudut yang sama tidak menunjukkan perbedaan pada gedungnya.
+
+**Satu tes browser gagal**, yaitu duduk di bangku dengan layar sentuh. Rekamannya menunjukkan pemain tersangkut di tepi kerb. Gerak yang sama diulang di kedua build dari titik yang sedikit diacak: build lama gagal 14 dari 789 kali, build baru 25 dari 792. Jadi bug ini sudah ada sebelumnya dan belum diperbaiki.
+
+**Akibatnya:** pengunjung yang hanya membuka halaman awal ikut mengunduh sekitar 4 MB, kecuali bila mode hemat data browsernya menyala. **Belum diuji:** versi online, karena belum diterbitkan ulang, dan ponsel fisik.
 
 ## Penggabungan K12 sampai K17
 

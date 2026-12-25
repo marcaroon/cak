@@ -3,6 +3,7 @@ import { join } from "node:path";
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { unpackModel } from "@/game/core/modelPack";
 import { RoadGraph } from "@/game/geo/roadGraph";
 import { buildChunkGeometry } from "@/game/world/chunkGeometry";
 import type { CityLight } from "@/game/world/CityLight";
@@ -18,7 +19,7 @@ interface Gltf {
   bufferViews: { byteOffset: number; byteLength: number }[];
 }
 
-const file = readFileSync(join(process.cwd(), "public", "models", "tunjungan.glb"));
+const file = Buffer.from(unpackModel(readFileSync(join(process.cwd(), "public", "models", "tunjungan.glb"))));
 const size = file.readUInt32LE(12);
 const gltf = JSON.parse(file.subarray(20, 20 + size).toString("utf8")) as Gltf;
 const blob = file.subarray(28 + size);
@@ -130,7 +131,7 @@ describe("fasad khas Tunjungan", () => {
     const facades = new THREE.Group();
     facades.add(block("varna"), block("tidak_ada_di_peta"));
     const city = { apply: () => {} } as unknown as CityLight;
-    const all = new Landmarks({ landmarks: { siola: block("siola") }, facades, icons: new THREE.Group() }, manifest, city);
+    const all = new Landmarks({ landmarks: { siola: block("siola") }, facades }, manifest, city);
     expect(all.group.children).toHaveLength(2);
     expect(all.places.map((p) => p.id)).toEqual(["siola"]);
     const [siola, varna] = all.group.children;
@@ -144,5 +145,29 @@ describe("fasad khas Tunjungan", () => {
     expect([siola.visible, varna.visible, shadow(varna), all.drawn]).toEqual([false, true, true, 0]);
     all.cull(look(true), x, z, 55);
     expect([siola.visible, shadow(siola), all.drawn]).toEqual([true, false, 2]);
+  });
+
+  it("tempat khas yang menyusul baru ditaruh sesudah shadernya siap", async () => {
+    const icons = new THREE.Group();
+    for (const name of ["grahadi", "tidak_ada_di_peta"]) {
+      const spot = new THREE.Group();
+      spot.name = name;
+      spot.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshStandardMaterial({ name: "plaster" })));
+      icons.add(spot);
+    }
+    const lit: THREE.Object3D[] = [];
+    const city = { apply: (o: THREE.Object3D) => lit.push(o) } as unknown as CityLight;
+    const all = new Landmarks({ landmarks: {}, facades: new THREE.Group() }, manifest, city);
+    let shown = -1;
+    await all.add(icons, async (models) => {
+      // Bahan harus sudah lengkap saat shadernya disusun.
+      expect(lit).toContain(models);
+      shown = all.group.children.length;
+    });
+    expect(shown).toBe(0);
+    expect(all.group.children.map((o) => o.name)).toEqual(["grahadi"]);
+    const [x, z] = manifest.icons.grahadi;
+    all.cull({ box: () => true } as unknown as Visibility, x, z, 55);
+    expect([all.group.children[0].position.toArray(), all.drawn]).toEqual([[x, 0, z], 1]);
   });
 });

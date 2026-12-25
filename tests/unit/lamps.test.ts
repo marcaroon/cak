@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { unpackModel } from "@/game/core/modelPack";
 import { FLEET, FLEET_KINDS } from "@/game/traffic/fleet";
 
 interface Gltf {
@@ -11,7 +12,7 @@ interface Gltf {
 
 /** Pembaca GLB seperlunya: cukup untuk posisi, UV, dan indeks. */
 function readGlb(path: string) {
-  const file = readFileSync(path);
+  const file = Buffer.from(unpackModel(readFileSync(path)));
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   const length = view.getUint32(12, true);
   const json = JSON.parse(file.subarray(20, 20 + length).toString("utf8")) as Gltf;

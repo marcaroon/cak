@@ -1,5 +1,8 @@
 import type * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { FIRST_MODELS, fetchFirst, modelPath } from "./firstFiles";
+import { forgetEarly, grab } from "./early";
+import { unpackModel } from "./modelPack";
 import { loadWorldMap, type WorldMap } from "../geo/mapSource";
 import { loadMotions } from "../people/models";
 import { Wardrobe } from "../progress/wardrobe";
@@ -10,14 +13,12 @@ export interface GameAssets {
   car: THREE.Group;
   landmarks: Record<string, THREE.Group>;
   facades: THREE.Group;
-  icons: THREE.Group;
   wardrobe: Wardrobe;
   motions: MotionLibrary;
 }
 
-const MODELS = { car: "hatchback", siola: "siola", majapahit: "majapahit", facades: "tunjungan", icons: "khas" } as const;
-/** Jumlah bagian yang dilaporkan `onPart`: tiga bagian peta, lima model, dan pemain. */
-export const ASSET_PARTS = 9;
+/** Jumlah bagian yang dilaporkan `onPart`: tiga bagian peta, model wajib, dan pemain. */
+export const ASSET_PARTS = 3 + Object.keys(FIRST_MODELS).length + 1;
 
 /** Model GLB dari public/models, dicoba ulang bila jaringan putus sebentar. */
 export async function loadModel(name: string): Promise<THREE.Group> {
@@ -25,7 +26,7 @@ export async function loadModel(name: string): Promise<THREE.Group> {
   let last: unknown;
   for (let i = 0; i < 3; i++) {
     try {
-      return (await loader.loadAsync(`/models/${name}.glb`)).scene;
+      return (await loader.parseAsync(unpackModel(new Uint8Array(await grab(modelPath(name)))), "")).scene;
     } catch (error) {
       last = error;
       await new Promise((r) => setTimeout(r, 300 * 2 ** i));
@@ -35,6 +36,7 @@ export async function loadModel(name: string): Promise<THREE.Group> {
 }
 
 export async function loadAssets(onPart: () => void): Promise<GameAssets> {
+  fetchFirst();
   const model = async (name: string) => {
     const scene = await loadModel(name);
     onPart();
@@ -46,8 +48,9 @@ export async function loadAssets(onPart: () => void): Promise<GameAssets> {
     onPart();
     return { motions, wardrobe };
   };
-  const [map, car, siola, majapahit, facades, icons, { motions, wardrobe }] = await Promise.all([loadWorldMap(onPart), model(MODELS.car), model(MODELS.siola), model(MODELS.majapahit), model(MODELS.facades), model(MODELS.icons), people()]);
-  return { map, car, landmarks: { siola, majapahit }, facades, icons, motions, wardrobe };
+  const [map, car, siola, majapahit, facades, { motions, wardrobe }] = await Promise.all([loadWorldMap(onPart), model(FIRST_MODELS.car), model(FIRST_MODELS.siola), model(FIRST_MODELS.majapahit), model(FIRST_MODELS.facades), people()]);
+  forgetEarly();
+  return { map, car, landmarks: { siola, majapahit }, facades, motions, wardrobe };
 }
 
 export function hasWebGL2(): boolean {

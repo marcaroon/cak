@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { unpackModel } from "@/game/core/modelPack";
 import { RoadGraph } from "@/game/geo/roadGraph";
 import { buildChunkGeometry } from "@/game/world/chunkGeometry";
 import { buildDistantSkyline } from "@/game/world/distantSkyline";
@@ -16,7 +17,7 @@ interface Gltf {
   bufferViews: { byteOffset: number }[];
 }
 
-const file = readFileSync(join(process.cwd(), "public", "models", "khas.glb"));
+const file = Buffer.from(unpackModel(readFileSync(join(process.cwd(), "public", "models", "khas.glb"))));
 const size = file.readUInt32LE(12);
 const gltf = JSON.parse(file.subarray(20, 20 + size).toString("utf8")) as Gltf;
 const blob = file.subarray(28 + size);

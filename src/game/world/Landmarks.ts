@@ -11,8 +11,6 @@ export interface LandmarkModels {
   landmarks: Record<string, THREE.Group>;
   /** Satu berkas berisi banyak fasad; nama simpul = kunci `manifest.facades`. */
   facades: THREE.Group;
-  /** Sama seperti `facades`, untuk tempat khas di luar Tunjungan; kuncinya `manifest.icons`. */
-  icons: THREE.Group;
 }
 
 interface Stand {
@@ -35,17 +33,35 @@ export class Landmarks {
    */
   private readonly shade = new THREE.MeshDepthMaterial();
 
-  constructor({ landmarks, facades, icons }: LandmarkModels, manifest: Pick<MapManifest, "landmarks" | "facades" | "icons">, city: CityLight, noise: THREE.Texture | null = null) {
+  constructor({ landmarks, facades }: LandmarkModels, private readonly manifest: Pick<MapManifest, "landmarks" | "facades" | "icons">, private readonly city: CityLight, private readonly noise: THREE.Texture | null = null) {
     for (const [id, model] of Object.entries(landmarks)) {
       const at = manifest.landmarks[id];
       if (at) this.places.push({ id, box: this.place(model.clone(), at) });
     }
-    for (const node of [...facades.children, ...icons.children]) {
-      const at = manifest.facades[node.name] ?? manifest.icons[node.name];
-      if (at) this.place(node.clone(), at);
-    }
-    finish(this.group, noise);
-    city.apply(this.group);
+    this.placeAll(facades, manifest.facades);
+    this.dress(this.group);
+  }
+
+  /**
+   * Tempat khas di luar Tunjungan, satu simpul per kunci `manifest.icons`. Berkasnya besar dan
+   * letaknya jauh dari titik awal, jadi menyusul; `ready` menyusun shadernya sebelum terlihat.
+   */
+  async add(icons: THREE.Group, ready: (icons: THREE.Group) => Promise<void>): Promise<void> {
+    this.dress(icons);
+    await ready(icons);
+    this.placeAll(icons, this.manifest.icons);
+  }
+
+  private placeAll(models: THREE.Group, places: Record<string, [number, number]>): void {
+    for (const node of models.children) if (places[node.name]) this.place(node.clone(), places[node.name]);
+  }
+
+  private dress(buildings: THREE.Object3D): void {
+    buildings.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.customDepthMaterial = this.shade;
+    });
+    finish(buildings, this.noise);
+    this.city.apply(buildings);
   }
 
   private place(object: THREE.Object3D, [x, z]: [number, number]): THREE.Box3 {
@@ -54,7 +70,6 @@ export class Landmarks {
     object.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = o.receiveShadow = true;
-      o.customDepthMaterial = this.shade;
       meshes.push(o);
     });
     const box = new THREE.Box3().setFromObject(object);

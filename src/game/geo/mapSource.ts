@@ -1,6 +1,7 @@
+import { grab, readJson } from "../core/early";
+import { chunkPath, mapFiles, mapRoot } from "./mapPaths";
 import type { ChunkData, GraphFile, MapManifest, RouteData } from "./mapTypes";
 
-const MAP_ID = "surabaya-pusat";
 const SUPPORTED_SCHEMA = 1;
 
 export interface WorldMap {
@@ -12,18 +13,11 @@ export interface WorldMap {
 
 export class MapLoadError extends Error {}
 
-export function mapRoot(): string {
-  const base = process.env.NEXT_PUBLIC_MAP_BASE_URL?.replace(/\/$/, "");
-  return `${base || "/maps"}/${MAP_ID}`;
-}
-
 async function fetchJson<T>(url: string, attempts = 3): Promise<T> {
   let last: unknown;
   for (let i = 0; i < attempts; i++) {
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return (await res.json()) as T;
+      return readJson<T>(await grab(url));
     } catch (error) {
       last = error;
       await new Promise((r) => setTimeout(r, 300 * 2 ** i));
@@ -36,20 +30,21 @@ export async function loadWorldMap(onPart: () => void): Promise<WorldMap> {
   const root = mapRoot();
   const { version } = await fetchJson<{ version: string }>(`${root}/latest.json`);
   const baseUrl = `${root}/${version}`;
+  const [manifestFile, graphFile, routesFile] = mapFiles(baseUrl);
   const track = async <T>(p: Promise<T>): Promise<T> => {
     const value = await p;
     onPart();
     return value;
   };
   const [manifest, graph, routes] = await Promise.all([
-    track(fetchJson<MapManifest>(`${baseUrl}/manifest.json`)),
-    track(fetchJson<GraphFile>(`${baseUrl}/graph.json`)),
-    track(fetchJson<RouteData[]>(`${baseUrl}/routes.json`)),
+    track(fetchJson<MapManifest>(manifestFile)),
+    track(fetchJson<GraphFile>(graphFile)),
+    track(fetchJson<RouteData[]>(routesFile)),
   ]);
   if (manifest.schema !== SUPPORTED_SCHEMA) throw new MapLoadError(`Versi skema peta ${manifest.schema} belum didukung.`);
   return { manifest, graph, routes, baseUrl };
 }
 
 export function loadChunk(baseUrl: string, id: string): Promise<ChunkData> {
-  return fetchJson<ChunkData>(`${baseUrl}/chunks/${id}.json`);
+  return fetchJson<ChunkData>(chunkPath(baseUrl, id));
 }

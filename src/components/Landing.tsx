@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { fillPhoneScreen } from "@/lib/device";
+import { useEffect, useState } from "react";
+import { fetchFirst } from "@/game/core/firstFiles";
+import { fillPhoneScreen, savesData } from "@/lib/device";
 import { Icon } from "./ui/Icon";
 import { Panel } from "./ui/Panel";
 import { SettingsForm } from "./ui/SettingsForm";
@@ -17,6 +18,15 @@ export function Landing() {
   useHydratedSettings();
   const [mode, setMode] = useState<(typeof MODES)[number]["id"]>("bebas");
   const [settings, setSettings] = useState(false);
+  // Selagi pemain memilih mode, permainan sudah mulai diunduh.
+  useEffect(() => {
+    if (savesData()) return;
+    const timer = setTimeout(() => {
+      // Kode permainan lebih dulu: pemain yang cepat menekan mulai tidak menunggu di layar kosong.
+      void import("./play/PlayScreen").catch(() => {}).then(fetchFirst);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <div className="menu-body w-[300px]">
       {/* Disembunyikan selama Pengaturan terbuka, karena menunya tembus pandang. */}

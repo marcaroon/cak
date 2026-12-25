@@ -6,7 +6,7 @@ Setiap peningkatan di peta sekarang dicatat di sini, jadi wilayah baru tidak per
 
 Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.25-1`.
 
-## Ikut otomatis (30)
+## Ikut otomatis (31)
 
 - **Jalan, arah, larangan belok, marka, lampu merah, dan GPS** (K0). Terbentuk sendiri dari data OSM wilayah baru. Lokasi: `tools/map/sbymap/roads.py, markings.py, traffic.py`.
 - **Fasad, isi toko, atap, AC, balkon, noda, dan papan nama untuk gedung biasa** (K8). Gaya dipilih dari jenis, luas, dan jumlah lantai. Lokasi: `tools/map/sbymap/buildings.py, src/game/world/facadeTextures.ts`.
@@ -38,6 +38,7 @@ Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.25
 - **Tanah kosong di depan gedung di jalan utama menjadi semen atau rumput** (K17). Lahan tanpa bangunan tetap dibiarkan kosong. Lokasi: `tidy_frontage di tools/map/sbymap/parks.py`.
 - **Tutup bak kontrol, tambalan galian, bolard di zebra cross, dan papan nama jalan kecil** (K17). Diletakkan aturan dengan acakan tetap; bukan survei. Lokasi: `tools/map/sbymap/props.py dan markings.py`.
 - **Asap knalpot, debu, daun gugur, merpati, dan genangan setelah hujan** (K17). Mengikuti pohon, kendaraan, dan cuaca di sekitar pemain. Lokasi: `src/game/view/Ambience.ts dan materials.ts`.
+- **Potongan kota di sekitar titik awal diunduh sejak halaman awal** (Muat cepat). Dipilih dari spawn dan chunks di manifest.json. Bila titik awal bisa dipilih pemain, fetchFirst harus menerima titik yang dipilih. Lokasi: `src/game/core/firstFiles.ts`.
 
 ## Perlu data wilayah (17)
 
@@ -61,12 +62,13 @@ Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.25
 - [ ] **Taman dengan jalan setapak, pohon, bangku, lampu, dan papan nama** (K17). Batas dan jalur OSM ikut otomatis. Isi `skip` untuk taman yang dibuat sendiri dan `plazas` untuk lapangan di tengah taman, lalu periksa dari foto. Lokasi: `tools/map/sbymap/parks.py dan parks di tools/map/config.json`.
 - [ ] **Pos polisi** (K17). Hanya yang tercatat di OSM sebagai amenity=police di bawah 70 m2. Tambahkan yang belum tercatat bila ada sumbernya. Lokasi: `police_posts di tools/map/sbymap/parks.py`.
 
-## Dibuat satu per satu (6)
+## Dibuat satu per satu (7)
 
 - [ ] **Bangunan yang dikenali orang dibuat dari foto rujukan berlisensi terbuka** (K1). Pilih bangunan yang menghadap jalan utama, kumpulkan foto, lalu modelkan di atas denah OSM. Lokasi: `tools/models/facades.py, landmarks.py, dan facades di tools/map/config.json`.
   - Belum dibuat khusus (39): Amaris Hotel, Aria Centra Hotel, Bisanta Bidakara Hotel, Cleo Business Hotel Walikota Mustajab, Cleo Hotel, DoubleTree by Hilton Surabaya, Grand Dafam Hotel, Grand Surabaya Hotel, Hotel 88, Hotel Bekizaar, Hotel Cendana, Hotel Ibis Basuki Rahmat, Hotel Platinum Surabaya, Hotel Tanjung Surabaya, Hotel Wyndham Surabaya, Kampi Hotel, Kantor Kecamatan Bubutan, Kantor Pemerintahan Kota Surabaya, Leedon Hotel & Suites Surabaya, MEX, Midtown Hotel, Museum Pendidikan, Nite And Day Hotel Kedungdoro, Pasar Blauran Baru, Pasar Kaliasin, Pasar Kedungsari, Pasar Tunjungan, Perpustakaan Umum, Royal Regal Hotel, Rumah Kelahiran Bung Karno, Sheraton, Surabaya Plaza, Surabaya Suites Hotel, Swiss-Belinn, The Empire Palace, Tunjungan Electronic Centre, Tunjungan Hotel, World Trade Center, Yello
 - [ ] **Keterangan sejarah dan kalimat warga tentang tempat di sekitarnya** (C3). Tulis dengan sumber sejarah yang disebutkan. Lokasi: `src/game/people/dialog.ts`.
 - [ ] **Rute Kejar Waktu** (K0). Satu rute legal per wilayah, lalu jalankan map:validate. Lokasi: `routes di tools/map/config.json`.
-- [ ] **Tempat khas di luar Jalan Tunjungan beserta menara di atas gedungnya** (K12). Tambahkan id OSM, tinggi, dan sudut hadapnya, bangun peta, lalu modelkan di atas denahnya. Menara mengikuti building:part dari OSM; tulis "masses": true bila bagiannya belum digambar di sana, supaya menara dan kakinya dibaca dari satelit. Lokasi: `icons di tools/map/config.json, tools/models/icons.py dan icons_more.py, public/models/khas.glb`.
+- [ ] **Tempat khas di luar Jalan Tunjungan beserta menara di atas gedungnya** (K12). Tambahkan id OSM, tinggi, dan sudut hadapnya, bangun peta, lalu modelkan di atas denahnya dan kemas dengan tools/models/squeeze-glb.mjs. Menara mengikuti building:part dari OSM; tulis "masses": true bila bagiannya belum digambar di sana, supaya menara dan kakinya dibaca dari satelit. Lokasi: `icons di tools/map/config.json, tools/models/icons.py dan icons_more.py, public/models/khas.glb`.
 - [ ] **Halaman tempat khas: rumput, plaza, pagar, gerbang, dan palem** (K12). Tulis ukurannya dalam arah hadap gedung. Bentuk akhirnya dipotong otomatis oleh jalan dan trotoar. Lokasi: `icons.*.grounds di tools/map/config.json, tools/map/sbymap/grounds.py`.
 - [ ] **Lihat enam gang dari tinggi mata di tiap wilayah baru** (K13). Pilih gang tua, padat, dan perumahan. Periksa rumah yang menutup halaman sekolah, masjid, atau lapangan yang sebenarnya terbuka. Lokasi: `pemain di /play`.
+- [ ] **Tempat khas di luar Tunjungan menyusul sesudah permainan mulai** (Muat cepat). Semua tempat khas masih satu berkas. Pecah menurut wilayah bila khas.glb melewati 1 MB saat dikirim, dan masukkan ke FIRST_MODELS bila letaknya terlihat jelas dari titik awal. Lokasi: `loadIcons di src/game/view/GameWorld.tsx, Landmarks.add`.

@@ -19,6 +19,7 @@ import { lampsOut } from "../vehicle/Damage";
 import { rideHeight, SPECS, VEHICLE, type VehicleKind } from "../vehicle/config";
 import { BoundaryWalls } from "../world/BoundaryWalls";
 import { ChunkStreamer } from "../world/ChunkStreamer";
+import { START_RADIUS } from "../world/chunkPlan";
 import { CityLight } from "../world/CityLight";
 import { createDistantSkyline } from "../world/distantSkyline";
 import { Landmarks } from "../world/Landmarks";
@@ -48,8 +49,6 @@ import { Showroom } from "./Showroom";
 import { SignalView } from "./SignalView";
 import { SkidMarks } from "./SkidMarks";
 
-/** Semua chunk dalam jarak ini harus siap sebelum mobil boleh jalan. */
-const START_RADIUS = 260;
 /** Urutan unduh model detail: yang paling sering terparkir lebih dulu. */
 const BORROWABLE: VehicleKind[] = ["motor", "mpv", "bebek", "citycar", "suv", "sedan", "angkot", "pickup", "boxtruck", "bus"];
 
@@ -282,6 +281,18 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
         session.modelReady(kind);
       }
     };
+    /** Tempat khas jauh dari titik awal, dan menaranya sudah tampak sebagai siluet, jadi tidak ditunggu. */
+    const loadIcons = async () => {
+      // Jaringan yang putus sebentar ditunggu, tetapi berkas yang rusak tidak diunduh terus-menerus.
+      for (const wait of [0, 15e3, 60e3]) {
+        await new Promise((r) => setTimeout(r, wait));
+        const icons = closed ? null : await loadModel("khas").catch(() => null);
+        if (closed) return;
+        if (icons) return landmarks.add(icons, rehearse);
+      }
+      throw new Error("unduhan gagal");
+    };
+    void loadIcons().catch((error: unknown) => console.warn("Tempat khas tidak dimuat:", error));
     // Benda di tangan dan lapangan disusun shadernya sejak awal supaya kemunculannya tidak menahan layar.
     const rehearseHands = () => Promise.all([rehearse(held.group), rehearse(court.group)]);
     const fleetReady = session.traffic ? loadFleet().catch((error: unknown) => console.warn("Lalu lintas tidak dimuat:", error)) : Promise.resolve();

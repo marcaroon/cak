@@ -6,7 +6,7 @@ import { readCells, type Cell } from "./cells";
 import { createChunkSurfaces, createPole } from "./chunkColliders";
 import type { FixedLights } from "./CityLight";
 import type { ChunkGeometry } from "./chunkGeometry";
-import { chunkDistance, planChunks, type ChunkRect, type Focus } from "./chunkPlan";
+import { chunkDistance, chunkRects, planChunks, type ChunkRect, type Focus } from "./chunkPlan";
 import type { WorldMaterials } from "./materials";
 import { SPOT, SPOT_FIELDS, type Spot } from "../people/acts/spots";
 import type { Post } from "../people/Pedestrians";
@@ -136,13 +136,9 @@ export class ChunkStreamer {
   private total = 0;
 
   constructor(private readonly options: StreamerOptions) {
-    const size = options.manifest.chunkSize;
     this.loose = new LooseProps(options.rapier, options.world);
     this.viewDistance = options.viewDistance;
-    this.rects = options.manifest.chunks.map((id) => {
-      const [cx, cz] = id.split("_").map(Number);
-      return { id, x0: cx * size, z0: cz * size, x1: (cx + 1) * size, z1: (cz + 1) * size };
-    });
+    this.rects = chunkRects(options.manifest);
     const { props, materials } = options;
     this.trees = props.trees.map(({ near, far }, i) => new Scatter(near, far, materials.trees[i], MAX_PROPS, TREE_LOD));
     this.lamps = props.lamps.map((g) => new Scatter(g, null, materials.lamp, MAX_PROPS, Infinity));

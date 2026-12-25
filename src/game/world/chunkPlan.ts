@@ -1,3 +1,8 @@
+import type { MapManifest } from "../geo/mapTypes";
+
+/** Semua chunk dalam jarak ini harus siap sebelum mobil boleh jalan. */
+export const START_RADIUS = 260;
+
 export interface ChunkRect {
   id: string;
   x0: number;
@@ -12,6 +17,13 @@ export interface Focus {
   /** Kecepatan dunia dalam m/s. */
   vx: number;
   vz: number;
+}
+
+export function chunkRects({ chunks, chunkSize: size }: Pick<MapManifest, "chunks" | "chunkSize">): ChunkRect[] {
+  return chunks.map((id) => {
+    const [cx, cz] = id.split("_").map(Number);
+    return { id, x0: cx * size, z0: cz * size, x1: (cx + 1) * size, z1: (cz + 1) * size };
+  });
 }
 
 /** Jarak titik ke kotak chunk; 0 bila berada di dalam. */

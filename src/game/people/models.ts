@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { grab, grabPicture } from "../core/early";
+import { PEOPLE } from "../core/firstFiles";
 import { ActingLibrary } from "./acting";
 import { readGait, type Gait } from "./gait";
 import { MotionLibrary, type MotionSet, type Sex } from "./motion";
 import { readSteps, type Step } from "./steps";
 
-const BASE = "/models/people";
 export { CITIZENS, riderLook } from "./cast";
 
 export interface PersonModel {
@@ -30,31 +31,19 @@ async function retry<T>(what: string, load: () => Promise<T>): Promise<T> {
 }
 
 export function loadMotions(): Promise<MotionLibrary> {
-  return retry("animasi", async () => {
-    const response = await fetch(`${BASE}/clips.bin`);
-    if (!response.ok) throw new Error(String(response.status));
-    return new MotionLibrary(await response.arrayBuffer());
-  });
+  return retry("animasi", async () => new MotionLibrary(await grab(`${PEOPLE}/clips.bin`)));
 }
 
 /** Gerakan kegiatan warga; dimuat sesudah permainan berjalan. */
 export function loadActing(): Promise<ActingLibrary> {
-  return retry("gerakan warga", async () => {
-    const response = await fetch(`${BASE}/clips-warga.bin`);
-    if (!response.ok) throw new Error(String(response.status));
-    return new ActingLibrary(await response.arrayBuffer());
-  });
+  return retry("gerakan warga", async () => new ActingLibrary(await grab(`${PEOPLE}/clips-warga.bin`)));
 }
 
 let forPlayer: Promise<MotionLibrary | null> | null = null;
 
 /** Gerakan khusus pemain. Tanpa berkas ini pemain tetap bisa berjalan dengan klip biasa. */
 function loadPlayerMotions(): Promise<MotionLibrary | null> {
-  return (forPlayer ??= retry("gerak pemain", async () => {
-    const response = await fetch(`${BASE}/clips-player.bin`);
-    if (!response.ok) throw new Error(String(response.status));
-    return new MotionLibrary(await response.arrayBuffer());
-  }).catch((error) => {
+  return (forPlayer ??= retry("gerak pemain", async () => new MotionLibrary(await grab(`${PEOPLE}/clips-player.bin`))).catch((error) => {
     console.warn(error);
     forPlayer = null;
     return null;
@@ -62,7 +51,8 @@ function loadPlayerMotions(): Promise<MotionLibrary | null> {
 }
 
 async function texture(name: string, color: boolean): Promise<THREE.Texture> {
-  const t = await new THREE.TextureLoader().loadAsync(`${BASE}/${name}.webp`);
+  const t = new THREE.Texture(await grabPicture(`${PEOPLE}/${name}.webp`));
+  t.needsUpdate = true;
   // UV dari GLB berasal dari kiri atas.
   t.flipY = false;
   t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -73,7 +63,7 @@ async function texture(name: string, color: boolean): Promise<THREE.Texture> {
 /** `player` menambahkan gerakan khusus pemain di atas klip warga. */
 export function loadPerson(id: string, sex: Sex, library: MotionLibrary, bump = false, player = false): Promise<PersonModel> {
   return retry(`karakter ${id}`, async () => {
-    const [gltf, map, normalMap, own] = await Promise.all([new GLTFLoader().loadAsync(`${BASE}/${id}.glb`), texture(id, true), bump ? texture(`${id}-normal`, false) : null, player ? loadPlayerMotions() : null]);
+    const [gltf, map, normalMap, own] = await Promise.all([grab(`${PEOPLE}/${id}.glb`).then((file) => new GLTFLoader().parseAsync(file, "")), texture(id, true), bump ? texture(`${id}-normal`, false) : null, player ? loadPlayerMotions() : null]);
     const material = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0, alphaTest: 0.45, side: THREE.DoubleSide, envMapIntensity: 0.9 });
     const { scene } = gltf;
     scene.traverse((o) => {

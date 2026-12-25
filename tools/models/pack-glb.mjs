@@ -35,6 +35,7 @@ function read(file) {
 
 function pack(file) {
   const { json, values, size } = read(file);
+  if (json.extras?.packed) return console.log(`${file}: sudah dikemas squeeze-glb.mjs, dilewati`);
   const chunks = [];
   let offset = 0;
   const views = [];

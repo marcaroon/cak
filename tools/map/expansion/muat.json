@@ -1,0 +1,4 @@
+[
+  { "id": "muat-awal", "task": "Muat cepat", "mode": "auto", "what": "Potongan kota di sekitar titik awal diunduh sejak halaman awal", "where": "src/game/core/firstFiles.ts", "how": "Dipilih dari spawn dan chunks di manifest.json. Bila titik awal bisa dipilih pemain, fetchFirst harus menerima titik yang dipilih." },
+  { "id": "muat-tempat-khas", "task": "Muat cepat", "mode": "hand", "what": "Tempat khas di luar Tunjungan menyusul sesudah permainan mulai", "where": "loadIcons di src/game/view/GameWorld.tsx, Landmarks.add", "how": "Semua tempat khas masih satu berkas. Pecah menurut wilayah bila khas.glb melewati 1 MB saat dikirim, dan masukkan ke FIRST_MODELS bila letaknya terlihat jelas dari titik awal." }
+]

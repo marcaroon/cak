@@ -71,6 +71,7 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama di dokumen itu sudah digan
 | Tinggi gedung dari satelit (K12) | `tools/map/fetch_heights.py`, `tools/map/sbymap/heights.py` |
 | Bentuk masjid, pasar, sekolah, bank, dan gedung umum lain (K12) | `tools/map/sbymap/uses.py`, `src/game/world/publicForms.ts` |
 | Menara yang terlihat dari seberang kota (K12) | `src/game/world/distantSkyline.ts` |
+| Unduhan awal sejak halaman depan, dan kemasan model | `src/game/core/firstFiles.ts`, `early.ts`, `modelPack.ts`, `tools/models/squeeze-glb.mjs` |
 | Pipeline peta | `tools/map/build_map.py`, `tools/map/sbymap` |
 | Model kendaraan dan orang | `tools/models` |
 
@@ -81,11 +82,11 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 440 dari 440 lulus |
+| `npm test` | 466 dari 466 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 43 dari 43 lulus |
 | `npm run map:validate` | 22 dari 22 lulus pada peta `2026.12.25-1` |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 46 dari 47 lulus (port 3118, 1 worker); satu berhenti di layar muat saat komputer tersendat, lalu lulus saat diulang |
+| `npm run test:e2e` | 46 dari 47 lulus (port 3118, 1 worker). Yang gagal, duduk dengan layar sentuh, lulus 5 dari 5 saat diulang; sebabnya bug kerb di bagian risiko |
 | `npm run perf` | Sesudah K12 sampai K17 digabung, sedang 1080p, Iris Xe: 59,88 FPS median siang dan malam hujan, sama dengan `master` sebelumnya. Jumlah frame 6 sampai 8% lebih sedikit dan resolusi otomatis satu tingkat lebih rendah. Komputernya sedang sibuk; patokan saat sepi tetap K10, P95 16,8 ms |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
@@ -96,7 +97,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - Data satelit jenuh di sekitar 95 m, jadi menara yang lebih tinggi harus punya sumber lain.
 - **Tempat khas:** Tunjungan Plaza, Grahadi, Balai Kota dan Taman Surya, Balai Pemuda, Bambu Runcing, Pasar Genteng, BG Junction, JW Marriott, dan Masjid Peneleh.
 - **Belum dimodelkan:** Pasar Blauran, Pasar Tunjungan, Tunjungan Electronic Centre, DoubleTree, Kantor Pos, dan sisa sisi barat Tunjungan. Foto rujukan berlisensi terbukanya belum ditemukan. Gedungnya tetap ada, dengan tinggi dari data dan bentuk umum.
-- `khas.glb` dibuat ulang dengan `node tools/models/run-blender.mjs icons`. `slim_glb.py` menyimpan warna titik dalam 8 bit, karena Blender selalu menulis 16 bit.
+- `khas.glb` dibuat ulang dengan `node tools/models/run-blender.mjs icons`, lalu dikemas dengan `node tools/models/squeeze-glb.mjs public/models/khas.glb`. `slim_glb.py` menyimpan warna titik dalam 8 bit, karena Blender selalu menulis 16 bit.
 
 ## Peta
 
@@ -150,6 +151,8 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Kendaraan warga membawa jenis permukaannya di UV.** Tabel kelasnya ada di komentar `fleetMaterial` (`FleetView.ts`) dan `encode` (`carkit.py`). Keduanya harus berubah bersama.
 - **Kaca kendaraan dekat digambar terpisah** dari badannya, memakai data instance yang sama, supaya sopir dan kabin terlihat. Yang jauh memakai kaca gelap biasa.
 - **Jenis yang jarang lewat diunduh sesudah permainan mulai** (`RARE` di `fleet.ts`, berkas `*-rare.glb`). Sebelum datang, `Traffic.has` membuat jalan memakai jenis yang sudah ada.
+- **Halaman awal sudah mengunduh permainan.** Kode permainan lebih dulu, lalu `fetchFirst` mengambil peta, model wajib, pemain, dan potongan kota di sekitar titik awal. Mode hemat data di browser mematikannya. Berkas baru yang wajib ada sebelum permainan mulai harus ditambahkan di `firstFiles.ts`; bila lupa, permainan tetap jalan tetapi unduhannya terlambat.
+- **Tempat khas di luar Tunjungan tidak ditunggu.** `khas.glb` menyusul lewat `Landmarks.add`. Sebelum datang, menaranya terlihat sebagai siluet dari `distantSkyline.ts`.
 - **Kendaraan parkir berganti jenis di kode, bukan di peta** (`parkedKind`), jadi peta tidak perlu dibangun ulang.
 
 - **Kegiatan warga dipilih dari peta, bukan dari daftar koordinat (K15).** `routine.ts` membaca jam, cuaca, dan tempat di `graph.json`; pekerja dibaca dari motor parkir, gerobak, hotel, dan kantor. Wilayah baru ikut otomatis. Saat jam tidak diberikan (`moment === null`), perilaku lama berlaku supaya tes lama tetap berarti.
@@ -165,7 +168,8 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - Blender di komputer ini hanya bisa dijalankan lewat `tools/models/run-blender.mjs`; dipanggil langsung, ia menggantung karena WMI.
 - Dua blok bertanda `BEGIN:nextjs` di `AGENTS.md` ditulis ulang oleh `next dev`. Aturan proyek ditulis di luar blok itu.
 - `npm run map:test` memakai Python sistem, yang di komputer ini tidak punya pytest. Pakai perintah venv di atas.
-- Permainan siap 1 sampai 3 detik lebih lambat daripada sebelum K12 sampai K17, dan unduhan awalnya 9,0 MB, sebelumnya 6,2 MB. Tes browser di laptop ini hanya bisa dipercaya dengan `--workers=1`; dengan dua browser sekaligus beberapa tes melewati batas waktu. Rinciannya di `docs/VALIDATION.md`.
+- **Pemain kadang tersangkut di tepi kerb.** Kakinya 1 sampai 5 cm di bawah trotoar dan tidak bisa naik, sehingga muncul "Tempatnya terhalang" saat hendak duduk. Terjadi pada 2 sampai 3% percobaan dari titik 1,2 m di depan bangku, juga di versi sebelum muat cepat. Belum diperbaiki; tempatnya di `Walker.ts`, dekat `riser`.
+- Waktu siap di laptop ini paling banyak dipakai kartu grafis dan prosesor, sekitar 4 sampai 5 detik sesudah unduhan selesai. Kode permainan 1,2 MB kini bagian terbesar dari unduhan wajib. Tes browser di laptop ini hanya bisa dipercaya dengan `--workers=1`; dengan dua browser sekaligus beberapa tes melewati batas waktu. Rinciannya di `docs/VALIDATION.md`.
 - **K13:** rumah pengisi, isi gang, dan watak kampung adalah taksiran, bukan survei. Watak bisa dikoreksi per nama jalan lewat `alleys.characters` di `tools/map/config.json`.
 - `public/maps` berlisensi ODbL dan harus tetap tersedia bila game dipublikasikan.
 
@@ -174,7 +178,9 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Pembersihan saat keluar permainan.** `<Physics>` membebaskan dunia fisikanya di `useEffect`, dan milik induk berjalan lebih dulu daripada milik anak. Karena itu `GameWorld` membersihkan diri di `useLayoutEffect`. Bila dipindah kembali, keluar ke halaman awal memunculkan `RuntimeError: unreachable`.
 - **Panel lampu di model.** Panel sisi cermin dulu menghadap ke dalam, jadi hanya satu lampu yang terlihat menyala. `patch()` di `carkit.py` kini membaliknya, dan `tests/unit/lamps.test.ts` menjaganya.
 - **Server yatim di Windows.** Menghentikan `npx next start` atau `npx next dev` kadang hanya mematikan pembungkusnya, dan proses `node`-nya tetap memegang port. Server `dev` yang tertinggal juga menghabiskan prosesor dan memori, sehingga tes dan FPS ikut melambat. Periksa dengan `netstat -ano` setelah menghentikannya, atau jalankan `node node_modules/next/dist/bin/next start` langsung.
-- **GLB kendaraan harus dikecilkan setelah dibuat.** `npm run models:build` memanggil `tools/models/pack-glb.mjs` di akhir. Bila satu model dibangun sendiri, jalankan skrip itu pada berkasnya. Arah permukaannya menjadi atribut berselang (`InterleavedBufferAttribute`), jadi pakai `ownGeometry` sebelum mengubahnya.
+- **GLB kendaraan harus dikecilkan setelah dibuat.** `npm run models:build` memanggil `tools/models/pack-glb.mjs` di akhir. Bila satu model dibangun sendiri, jalankan skrip itu, lalu `squeeze-glb.mjs`, pada berkasnya. Arah permukaannya menjadi atribut berselang (`InterleavedBufferAttribute`), jadi pakai `ownGeometry` sebelum mengubahnya.
+- **GLB yang dikemas tidak bisa dibuka langsung di Blender atau `GLTFLoader`.** Titiknya disimpan sebagai selisih. Di game dibuka oleh `unpackModel`, di tes juga, dan untuk Blender pakai `node tools/models/squeeze-glb.mjs --unpack berkas.glb` pada salinannya. Berkas `riders*.glb` dan orang tidak dikemas karena justru membesar atau belum didukung.
+- **Mengukur koneksi lambat.** Pembatas jaringan bawaan Chrome tidak berlaku untuk Web Worker, dan sertifikat buatan sendiri mematikan cache. Keduanya membuat hasil pengukuran salah.
 - **Nama bahan di model.** `paint` hanya untuk cat kendaraan, karena Garasi mengganti warnanya.
 - **Build lama di port tes.** Pilih `E2E_PORT` yang kosong (bawaan 3100), lalu sesuaikan `--url` untuk pengukuran. Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.
 - **Mixer tidak menulis ulang pose yang sama.** `AnimationMixer` melewati tulang yang nilainya tidak berubah, misalnya selama jeda. Tulang yang diputar sesudah klip harus terdaftar di `ADJUSTED` pada `PersonRig.ts`, kalau tidak putarannya menumpuk tiap frame.
