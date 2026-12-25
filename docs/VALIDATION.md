@@ -1,6 +1,6 @@
 # Validasi
 
-Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tugas di `master` sampai K7 dan K11.
+Dijalankan pada 25 Desember 2026 pada peta versi `2026.12.25-1`, sesudah K12 sampai K17 digabung.
 
 ## Ringkasan
 
@@ -8,15 +8,51 @@ Dijalankan pada 24 Desember 2026 pada peta versi `2026.12.23-4`, dengan semua tu
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 230 dari 230 lulus |
-| Tes pipeline (pytest) | 10 dari 10 lulus, diulang saat meninjau C2 dan C3; pipeline tidak berubah |
-| Validasi peta | 20 dari 20 lulus |
+| Tes unit (Vitest) | 439 dari 439 lulus |
+| Tes pipeline (pytest) | 43 dari 43 lulus |
+| Validasi peta | 22 dari 22 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 36 dari 36 lulus di port 3100 dengan 2 worker pada K11. Setelah kamera diubah: 33 lulus, 3 melewati batas waktu memuat karena berjalan bersamaan dengan tes unit, lalu ketiganya lulus saat diulang di build yang sama |
+| Tes browser (Playwright, Chrome 159) | 46 dari 47 lulus di port 3118 dengan 1 worker. Satu tes berhenti di layar muat selama 45 detik, lalu lulus saat diulang di build yang sama. Rekamannya menunjukkan komputernya tersendat: berkas 26 byte dari server lokal pun butuh 23 detik |
+
+## Penggabungan K12 sampai K17
+
+Keenam cabang digabung satu per satu, lalu peta dibangun ulang sekali dari gabungannya. Peta 7,29 MB, atau 2,48 MB dengan gzip.
+
+**Yang ditemukan dan diperbaiki sesudah digabung:**
+
+- **Warga menembus pohon, tempat sampah, gerobak, dan motor parkir.** Di trotoar 2 m tidak ada sisa jalur, jadi mereka berjalan lurus. Waktu di dalam benda turun dari 0,9 sampai 3,4% menjadi 0. Dalam 32 simulasi masing-masing 3 menit, berbalik arah turun dari 7.005 menjadi 175 kali, dan yang menyeberang tetap setara: 63 menjadi 59.
+- **Warga muncul di balik muka gedung di Tunjungan** lalu berjalan bolak-balik di dalamnya.
+- **Warga menunggu tanpa batas di depan pemain yang berdiri di jalurnya.** Tesnya mencatat lebih dari 12 detik di tiga tempat. Kini mereka menunggu sekitar 2 detik, lalu menyelinap lewat atau berbalik.
+- **Taman menindih halaman gedung resmi** seperti Grahadi dan Balai Kota. Halaman resminya kini didahulukan.
+- **Memori dan waktu muat membengkak.** Lihat di bawah.
+
+**Performa.** Build `master` lama dan build gabungan dijalankan bergantian di komputer yang sama, masing-masing sekali 25 detik, kualitas sedang, 1920 × 1080. Komputernya sedang dipakai program lain, jadi yang berarti adalah selisihnya, bukan angkanya.
+
+| Ukuran | Siang, lama | Siang, gabungan | Malam hujan, lama | Malam hujan, gabungan |
+| --- | --- | --- | --- | --- |
+| FPS median | 59,88 | 59,88 | 59,88 | 59,88 |
+| Waktu frame P95 | 33,3 ms | 33,4 ms | 33,5 ms | 33,6 ms |
+| Frame dalam 25 detik | 1.392 | 1.276 | 1.252 | 1.175 |
+| Resolusi otomatis di akhir | 1536 × 864 | 1344 × 756 | 1536 × 864 | 1344 × 756 |
+| Segitiga terbanyak | 487 ribu | 663 ribu | 497 ribu | 636 ribu |
+
+Gabungannya 6 sampai 8% lebih sedikit frame dan satu tingkat resolusi lebih rendah. Waktu siap dikendarai, nilai tengah dari tiga kali muat bergantian, 11,3 detik; `master` lama 10,7 detik. Pada pengukuran kelancaran di atas selisihnya sampai 2,8 detik. Unduhan awal 9,0 MB, sebelumnya 6,2 MB; tambahannya terutama model tempat khas (2,3 MB).
+
+Yang diubah supaya hasilnya setipis itu:
+
+| Perubahan | Sebelum | Sesudah |
+| --- | --- | --- |
+| Salinan mesh di RAM dilepas sesudah diunggah ke kartu grafis | 363 MB | 274 MB |
+| Mesh kota disusun langsung ke larik berukuran tetap; hasilnya sama persis | 311 ms per potongan | 155 ms |
+| Pot, jeruji, kursi, dan benda kecil lain hanya digambar dari dekat | 1,44 juta segitiga di delapan potongan | 610 ribu bila dilihat dari jauh |
+| Tekstur kota dilukis sejak peta mulai diunduh, dan potongan awal diminta sekaligus | siap 12,9 detik | 11,3 detik |
+| Tiang tabrakan hanya dipasang dalam 100 m dari pemain | 2.826 tiang di satu uji | hanya yang dekat |
+
+**Belum diuji:** ponsel fisik, dan pengukuran di komputer yang tidak terbebani.
 
 ## Ukuran jalan, taman, dan detail kecil (K17)
 
-Diperiksa di cabang K17 pada peta sementara `2026.12.23-4-k17`. Angka di bagian lain dokumen ini milik `master`.
+Diperiksa di cabang K17 pada peta sementara `2026.12.23-4-k17`, sebelum digabung.
 
 | Pemeriksaan | Hasil |
 | --- | --- |
@@ -132,7 +168,7 @@ Kesembilan tempat khas dan gedung umum dipotret di browser, lalu dibandingkan de
 
 ## Gerak dan interaksi pemain (K16)
 
-Diuji 25 Desember 2026 di cabang `claude/k16-pemain-44259f`, port 3116, belum digabung ke `master`.
+Diuji 25 Desember 2026 di cabang `claude/k16-pemain-44259f`, port 3116, sebelum digabung ke `master`.
 
 | Pemeriksaan | Hasil |
 | --- | --- |

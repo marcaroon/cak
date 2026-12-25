@@ -80,12 +80,12 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 240 dari 240 lulus (K15) |
-| `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 10 lulus saat meninjau C2 dan C3; pipeline tidak berubah sejak K8 |
-| `npm run map:validate` | 20 lulus saat K8, peta tidak berubah |
+| `npm test` | 439 dari 439 lulus |
+| `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 43 dari 43 lulus |
+| `npm run map:validate` | 22 dari 22 lulus pada peta `2026.12.25-1` |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 36 dari 36 lulus (K15, port 3115, 2 worker) |
-| `npm run perf` | K11, sedang 1080p, Iris Xe: 59,88 FPS median, setara `master` pada kondisi yang sama. P95 33 ms di keduanya karena komputer sedang sibuk; patokan saat sepi tetap K10, 16,8 ms. K15 diukur bergantian dengan `master`: sama-sama 56,5 FPS median dan P95 18,5 ms |
+| `npm run test:e2e` | 46 dari 47 lulus (port 3118, 1 worker); satu berhenti di layar muat saat komputer tersendat, lalu lulus saat diulang |
+| `npm run perf` | Sesudah K12 sampai K17 digabung, sedang 1080p, Iris Xe: 59,88 FPS median siang dan malam hujan, sama dengan `master` sebelumnya. Jumlah frame 6 sampai 8% lebih sedikit dan resolusi otomatis satu tingkat lebih rendah. Komputernya sedang sibuk; patokan saat sepi tetap K10, P95 16,8 ms |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
 
@@ -164,7 +164,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - Blender di komputer ini hanya bisa dijalankan lewat `tools/models/run-blender.mjs`; dipanggil langsung, ia menggantung karena WMI.
 - Dua blok bertanda `BEGIN:nextjs` di `AGENTS.md` ditulis ulang oleh `next dev`. Aturan proyek ditulis di luar blok itu.
 - `npm run map:test` memakai Python sistem, yang di komputer ini tidak punya pytest. Pakai perintah venv di atas.
-- **K13:** permainan siap sekitar 1,6 detik lebih lambat daripada sebelumnya, dan tes browser dengan 3 worker sering melewati batas waktu di laptop ini, di kode sebelum K13 pun begitu. Pakai `--workers=1` untuk hasil yang bisa dipercaya. Rinciannya di `docs/VALIDATION.md`.
+- Permainan siap 1 sampai 3 detik lebih lambat daripada sebelum K12 sampai K17, dan unduhan awalnya 9,0 MB, sebelumnya 6,2 MB. Tes browser di laptop ini hanya bisa dipercaya dengan `--workers=1`; dengan dua browser sekaligus beberapa tes melewati batas waktu. Rinciannya di `docs/VALIDATION.md`.
 - **K13:** rumah pengisi, isi gang, dan watak kampung adalah taksiran, bukan survei. Watak bisa dikoreksi per nama jalan lewat `alleys.characters` di `tools/map/config.json`.
 - `public/maps` berlisensi ODbL dan harus tetap tersedia bila game dipublikasikan.
 
@@ -181,6 +181,9 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Tes dan jam komputer.** Lalu lintas dan warga berkurang pukul 22.30 sampai 04.30. Tes yang menghitung jumlahnya harus mengunci waktunya lebih dahulu.
 - **Tombol sentuh.** Browser tidak mengirim `click` untuk jari kedua selama jari lain menahan gas atau tongkat. Pakai `tapping` di `src/components/play/Hud.tsx`, bukan `onClick` saja.
 - **Simulasi sentuh di tes.** `touchEnd` pada `Input.dispatchTouchEvent` diisi titik yang diangkat, bukan titik yang masih menempel.
+- **Benda kecil wajib ditandai.** Di `cells.ts`, segitiga benda kecil ditaruh di ujung tiap petak dan tidak digambar dari jauh. Perabot baru yang kecil didaftarkan di `SMALL_THINGS` atau `SMALL_STRIPS`, atau dibungkus `mesh.detail(...)`. Sebelum ada ini, pot dan jeruji memakan 58% segitiga kota.
+- **Larik mesh kota kosong sesudah diunggah.** `uploadOnce` melepas salinan di RAM, jadi `uv`, `tint`, dan `index` chunk tidak bisa dibaca lagi. Hanya posisi dan arah gedung yang tersisa, karena benda roboh mengubahnya.
+- **Tiang tabrakan hanya ada dalam 100 m dari pemain** (`plant` di `ChunkStreamer.ts`). Sinar atau sapuan yang jauh dari pemain tidak akan mengenai pohon dan lampu.
 - **Tes browser bersamaan.** Tiga browser sekaligus di kualitas sedang pernah gagal dengan `ERR_INSUFFICIENT_RESOURCES`. Karena itu `openPlay` memakai kualitas rendah.
 - **Tempat duduk pemain.** `acts/spots.ts` menghitung ulang letak kursi dari angka yang sama dengan `furniture.ts` dan `yardProps.ts`. Bila bentuk bangku, halte, gerobak, atau tenda diubah, sesuaikan juga di sana; `tests/unit/acts.test.ts` gagal bila tidak cocok.
 - **Arah hadap yang berubah di tengah putaran.** Klip berbalik mengikuti sisa putaran. Jangan mengganti tujuannya mendadak, misalnya dengan `footCamera.snap(pose)`, karena badan terlihat menghadap arah lama sesaat.

@@ -113,12 +113,12 @@ Tulis yang terbaru di atas, dengan tanggal, ID tugas, dan nama agen.
   - `Actor.kind` sekarang `FleetKind`, bukan `VehicleKind`. Ukuran dan sifat kendaraan warga dibaca dari `FLEET` di `src/game/traffic/fleet.ts`; `SPECS` hanya memuat yang bisa dikendarai.
   - Berkas di luar batas K14 yang berubah: `core/Aftermath.ts`, `core/GameSession.ts`, `view/GameWorld.tsx`, `view/PlayerView.ts` (letak kaki di motor), `view/Showroom.ts`, `world/CityLight.ts` (letak pendar lampu motor), `app/globals.css` (susunan Garasi di layar pendek), `audio/CityAudio.ts`, `audio/GameAudio.ts`, `jobs/Jobs.ts`, `progress/wallet.ts` (lima harga baru), `progress/roadside.ts`, dan `components/play/GarageMenu.tsx` (baris lebih rapat, terbuka dari atas).
 
-- 25 Desember 2026, K16, Claude: gerak dan interaksi pemain dikerjakan di `claude/k16-pemain-44259f`, belum digabung. Yang perlu diketahui Codex:
+- 25 Desember 2026, K16, Claude: gerak dan interaksi pemain dikerjakan di `claude/k16-pemain-44259f`, lalu digabung bersama K12 sampai K17. Yang perlu diketahui Codex:
   - Berkas Codex yang berubah: `Controls.tsx` (daftar tombol jalan kaki), `Hud.tsx` (petunjuk Q, P, dan Spasi, HUD disembunyikan saat memotret), `Overlays.tsx` (album di menu jeda), `TouchControls.tsx` (jongkok, tembak, tongkat ditarik jauh untuk lari kencang), dan `gameStore.ts` (`phone`, `ball`, `album`, serta kunci petunjuk baru).
   - `wallet.ts` mendapat `treats` dan `payTreat` untuk jajan dan ongkos angkot. Dompet lama tetap terbaca. `wardrobe.ts` hanya meminta klip pemain ikut dimuat.
   - Baru: `PhoneMenu.tsx`, `AlbumMenu.tsx`, `tapping.ts` (dipindahkan dari `Hud.tsx`), dan `src/game/progress/album.ts` (foto disimpan di IndexedDB perangkat, tidak dikirim ke mana pun).
-- 25 Desember 2026, K12, Claude: tinggi gedung dari satelit, garis langit jauh, bentuk gedung umum, dan sembilan tempat khas selesai di cabang `claude/k12-lokasi-asli-006c46`, belum digabung. Yang perlu diketahui saat menggabungkan:
-  - Lapisan fasad 46 ke atas (`layers.ts`) dipakai juga oleh K13 dan K17, jadi nomornya perlu diatur ulang. Pagar tempat khas memakai nomor 10.
+- 25 Desember 2026, K12, Claude: tinggi gedung dari satelit, garis langit jauh, bentuk gedung umum, dan sembilan tempat khas selesai di cabang `claude/k12-lokasi-asli-006c46`, lalu digabung bersama K12 sampai K17:
+  - Lapisan fasad 46 ke atas (`layers.ts`) dipakai juga oleh K13 dan K17; susunan gabungannya ada di `layers.ts`: papan instansi 49, lalu kampung 50 sampai 65.
   - Peta dibangun ulang dari gabungan semua cabang, tanpa akhiran `-k12`, lalu `docs/PERLUASAN-PETA.md` dibuat ulang.
   - Berkas bersama yang berubah: `GameSession.ts` (satu baris), `assets.ts` (memuat `khas.glb`), `GameWorld.tsx` (garis langit dan jarak pandang kamera), dan `CityLight.ts` (kabut menipis untuk puncak gedung tinggi).
   - Berkas Codex yang berubah hanya `src/app/kredit/page.tsx` (sumber data tinggi dan sebutan tempat khas).

@@ -6,7 +6,7 @@ Setiap peningkatan di peta sekarang dicatat di sini, jadi wilayah baru tidak per
 
 Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.25-1`.
 
-## Ikut otomatis (29)
+## Ikut otomatis (30)
 
 - **Jalan, arah, larangan belok, marka, lampu merah, dan GPS** (K0). Terbentuk sendiri dari data OSM wilayah baru. Lokasi: `tools/map/sbymap/roads.py, markings.py, traffic.py`.
 - **Fasad, isi toko, atap, AC, balkon, noda, dan papan nama untuk gedung biasa** (K8). Gaya dipilih dari jenis, luas, dan jumlah lantai. Lokasi: `tools/map/sbymap/buildings.py, src/game/world/facadeTextures.ts`.
@@ -19,6 +19,7 @@ Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.25
 - **Rumah pengisi, teras, kanopi, pagar, dan tembok penutup celah di sepanjang gang** (K13). Dibuat dari gang, jalan kecil, dan jalan setapak OSM. Letak rumah pengisi karangan yang wajar, bukan survei. Lokasi: `tools/map/sbymap/alleys.py, src/game/world/homes.ts`.
 - **Isi gang: motor, pot, jemuran, kursi, sangkar burung, warung, pos kamling, musala, selokan, polisi tidur, tiang, dan kabel rendah** (K13). Ditebar dengan acakan tetap menurut watak gang, dan lajur jalan kaki dijaga kosong. Lokasi: `tools/map/sbymap/alleys.py, src/game/world/alleyProps.ts`.
 - **Gapura dengan nama gang** (K13). Namanya dari nama jalan OSM, jadi gang tanpa nama tidak mendapat gapura baru. Lokasi: `gateways di tools/map/sbymap/alleys.py`.
+- **Pot, jeruji, kursi, dan benda kecil lain hanya digambar dari dekat, dan tiang tabrakan hanya dipasang di sekitar pemain** (K13). Berlaku untuk semua potongan peta. Perabot jenis baru yang kecil didaftarkan di SMALL_THINGS (furniture.ts) atau SMALL_STRIPS (yardProps.ts); tanpa itu ia ikut digambar dari jauh dan memberatkan. Lokasi: `src/game/world/cells.ts, ChunkStreamer.ts`.
 - **Dua puluh jenis kendaraan yang porsinya berbeda menurut tingkat jalan** (K14). Membaca kelas jalan OSM di graph.json wilayah baru. Bus dan truk hanya di jalan tertiary ke atas, becak dan sepeda di jalan kecil. Lokasi: `MIX dan minRank di src/game/traffic/fleet.ts`.
 - **Kendaraan parkir berganti jenis sekelas yang sama besarnya** (K14). Bekerja pada daftar parkir enam jenis yang dihasilkan pipeline peta. Lokasi: `parkedKind di src/game/traffic/fleet.ts`.
 - **Pelat L, debu, warna cat, dan muatan menurut golongan kendaraan** (K14). Dari benih tiap kendaraan. Kode wilayah pelat tertulis di FleetView.ts; ubah bila kota lain ditambah. Lokasi: `src/game/view/paints.ts, FleetView.ts`.
@@ -27,7 +28,7 @@ Wilayah yang diperiksa: **Surabaya Pusat: koridor Tunjungan**, versi `2026.12.25
 - **Juru parkir, satpam, dan pangkalan ojek** (K15). Dibaca dari jajaran motor parkir serta letak hotel, kantor, dan pasar. Kata kunci tempat ramai ada di CUSTOM. Lokasi: `src/game/people/workplaces.ts`.
 - **Penjual melayani, antrean di gerobak, dan orang makan di tenda** (K15). Peran dibaca dari letak orang terhadap gerobak. Bila ukuran gerobak di furniture.ts berubah, sesuaikan LINE dan roleAt. Lokasi: `src/game/people/stalls.ts, workers.ts, roleAt di workplaces.ts`.
 - **Warga berpayung atau berteduh di emperan saat hujan** (K15). Tembok dicari dari collider gedung di sekitar trotoar. Lokasi: `src/game/people/shelter.ts`.
-- **Warga memutari pohon, gerobak, tempat sampah, dan kendaraan parkir, dan turun ke tepi aspal bila trotoarnya tertutup** (K15). Membaca collider kota dan daftar kendaraan parkir. Perabot jenis baru ikut dihindari bila punya tiang tabrakan di furniture.ts. Lokasi: `src/game/people/strolling.ts, street.ts`.
+- **Warga memutari pohon, gerobak, tempat sampah, dan kendaraan parkir, turun ke tepi aspal bila trotoarnya tertutup, dan menyelinap di samping pemain yang berdiri di jalurnya** (K15). Membaca collider kota dan daftar kendaraan parkir. Perabot jenis baru ikut dihindari bila punya tiang tabrakan di furniture.ts. Lokasi: `src/game/people/strolling.ts, street.ts`.
 - **Bangku, halte, dan kursi plastik yang bisa diduduki, serta lapak yang bisa dibeli jajanannya** (K16). Dibaca dari perabot jalan tiap potongan peta. Perabot jenis baru perlu satu cabang di readSpots. Lokasi: `src/game/people/acts/spots.ts`.
 - **Bersandar di tembok, melangkahi pagar rendah, dan naik tangga** (K16). Memakai tembok fisika yang sudah ada. Lokasi: `src/game/people/acts/Lean.ts, vault.ts, Walker.ts`.
 - **Mencegat angkot di tepi jalan atau menunggunya di halte** (K16). Bekerja di semua jalan yang dilalui angkot. Trayek asli belum dipakai. Lokasi: `src/game/people/acts/Ride.ts, src/game/traffic/Traffic.ts`.
