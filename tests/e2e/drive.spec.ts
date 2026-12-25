@@ -5,7 +5,7 @@ test("halaman awal ke mobil berjalan tanpa error", async ({ page }) => {
   const errors = watchErrors(page);
   await steady(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Surabaya Drive" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "CAK!" })).toBeVisible();
   await expect(page.getByRole("link", { name: "© OpenStreetMap contributors" })).toHaveAttribute("href", /openstreetmap\.org\/copyright/);
   await page.getByText("Mulai Berkendara").click();
   await phase(page, "driving");

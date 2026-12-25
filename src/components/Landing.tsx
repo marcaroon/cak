@@ -21,7 +21,7 @@ export function Landing() {
     <div className="menu-body w-[300px]">
       {/* Disembunyikan selama Pengaturan terbuka, karena menunya tembus pandang. */}
       <div className={settings ? "invisible" : ""}>
-        <h1 className="text-[32px] leading-none font-bold tracking-tight">Surabaya Drive</h1>
+        <h1 className="text-[32px] leading-none font-bold tracking-tight">CAK!</h1>
         <p className="mt-1.5 text-[13px] text-white/70">Mulai dari Jalan Tunjungan</p>
         <fieldset className="mt-6">
           <legend className="sr-only">Pilih mode</legend>

@@ -1,4 +1,4 @@
-# Surabaya Drive
+# CAK!
 
 Proyek ini dikerjakan oleh Claude dan Codex, masing-masing di worktree dan cabang sendiri. Sebelum mengubah kode, baca `docs/HANDOFF.md` untuk keadaan terakhir dan `docs/PEMBAGIAN-TUGAS.md` untuk papan tugas, batas berkas, dan syarat selesai.
 

@@ -34,7 +34,7 @@ export function AlbumMenu({ onDone }: { onDone: () => void }) {
         <div className="rows mt-3">
           <button type="button" className="row" autoFocus onClick={onDone}><Icon name="play" />Lanjutkan</button>
           {count > 1 && <button type="button" className="row" onClick={() => setAt((n) => (Math.min(n, count - 1) + 1) % count)}><Icon name="restart" />Foto berikutnya</button>}
-          {url && <a className="row" href={url} download={`surabaya-${photo!.id}.jpg`}><Icon name="check" />Unduh</a>}
+          {url && <a className="row" href={url} download={`cak-${photo!.id}.jpg`}><Icon name="check" />Unduh</a>}
           {photo && <button type="button" className="row" onClick={() => void remove()}><Icon name="back" />Hapus foto ini</button>}
         </div>
       </div>

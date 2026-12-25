@@ -4,7 +4,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: { default: "Surabaya Drive", template: "%s | Surabaya Drive" },
+  title: { default: "CAK!", template: "%s | CAK!" },
   description: "Menyetir di jalan asli Surabaya, langsung dari browser. Mulai dari Jalan Tunjungan.",
 };
 

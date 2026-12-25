@@ -1,8 +1,8 @@
 {
-  "name": "surabaya-drive",
+  "name": "cak",
   "version": "0.1.0",
   "private": true,
-  "description": "Surabaya Drive: simulator berkendara 3D di jalan asli Surabaya, langsung dari browser.",
+  "description": "CAK!: simulator berkendara 3D di jalan asli Surabaya, langsung dari browser.",
   "engines": {
     "node": ">=20.9.0"
   },

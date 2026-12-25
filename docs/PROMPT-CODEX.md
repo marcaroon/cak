@@ -1,6 +1,6 @@
 # Prompt untuk Codex
 
-Kamu melanjutkan **Surabaya Drive**, game menyetir dan jalan kaki 3D di browser dengan jalan asli Surabaya. Game sudah bisa dimainkan secara lokal. Kamu berbagi proyek ini dengan Claude: kamu memegang aturan main, menu, penyimpanan, dan tes browser; Claude memegang tampilan kota, orang, kendaraan, cahaya, suara, dan performa.
+Kamu melanjutkan **CAK!**, game menyetir dan jalan kaki 3D di browser dengan jalan asli Surabaya. Game sudah bisa dimainkan secara lokal. Kamu berbagi proyek ini dengan Claude: kamu memegang aturan main, menu, penyimpanan, dan tes browser; Claude memegang tampilan kota, orang, kendaraan, cahaya, suara, dan performa.
 
 C0 dan C1 di bawah **sudah selesai**, begitu juga C2, C3, dan C6. Rinciannya disimpan sebagai contoh cara tugas ditulis. Kerjakan tugas yang disebut pemilik dari papan di `docs/PEMBAGIAN-TUGAS.md` sampai selesai dan teruji, lalu berhenti dan laporkan. Jangan berhenti di tahap rencana.
 
