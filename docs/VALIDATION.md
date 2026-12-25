@@ -38,6 +38,15 @@ Titik gedung bergeser paling jauh 0,5 mm dan titik kendaraan tidak bergeser. Fot
 
 **Pengujian online menemukan antrean yang tidak terlihat di laptop.** Versi pertama terbit pada 25 Desember 2026 dan siap dalam 18 sampai 52 detik, karena koneksi laptop saat itu tersendat. Rekamannya menunjukkan skrip kecil milik worker penyusun kota baru diminta sesudah semua model selesai, lalu tertahan 24 detik di belakang `khas.glb` dan kendaraan. Sekarang worker dinyalakan sejak halaman awal, dan yang tidak wajib menunggu sampai kota di sekitar pemain tersusun. Perbaikan ini terbit pada hari yang sama. Di versi online urutannya sudah benar: skrip worker diminta bersamaan dengan model, dan `khas.glb` baru sesudah kota tersusun. Waktunya belum bisa dinilai, 24 sampai 40 detik, karena internet laptop saat itu putus-putus: laju 28 sampai 324 KB per detik dan satu dari delapan ping hilang. Pada satu kali muat, sembilan permintaan pertama gagal dan permainan mengambilnya lagi sendiri.
 
+**Diukur lagi sesudah perbaikan naik kerb terbit**, 25 Desember 2026 sore, dengan laju 350 sampai 430 KB per detik dan tanpa ping yang hilang:
+
+| Cara membuka versi online | Siap dikendarai |
+| --- | --- |
+| Dari halaman awal, menekan mulai sesudah 5 detik | 8,8 detik (satu kali) |
+| Langsung ke `/play` di browser yang bersih | 16,3, 23,7, dan 31,7 detik |
+
+Pada yang 31,7 detik, skrip permainan sendiri baru selesai diunduh pada detik ke-14. Pada yang 16,3 detik, model dan pemain selesai diunduh pada detik ke-6, tetapi kota baru tersusun pada 11,5 dan permainan mulai pada 16,3. Jadi sisanya bukan unduhan; sebabnya belum dicari.
+
 **Satu tes browser gagal di putaran pertama**, yaitu duduk di bangku dengan layar sentuh. Rekamannya menunjukkan pemain tersangkut di tepi kerb. Gerak yang sama diulang di kedua build dari titik yang sedikit diacak: build lama gagal 14 dari 789 kali, build baru 25 dari 792. Jadi bug ini sudah ada sebelumnya. Perbaikannya di "Naik kerb".
 
 **Akibatnya:** pengunjung yang hanya membuka halaman awal ikut mengunduh sekitar 4 MB, kecuali bila mode hemat data browsernya menyala. **Belum diuji:** ponsel fisik.
