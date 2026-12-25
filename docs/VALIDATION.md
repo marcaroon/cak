@@ -36,7 +36,7 @@ Diukur di laptop pengembangan dengan Chrome 159. Build lama dan baru dijalankan 
 
 Titik gedung bergeser paling jauh 0,5 mm dan titik kendaraan tidak bergeser. Foto enam tempat dari sudut yang sama tidak menunjukkan perbedaan pada gedungnya.
 
-**Pengujian online menemukan antrean yang tidak terlihat di laptop.** Versi pertama terbit pada 25 Desember 2026 dan siap dalam 18 sampai 52 detik, karena koneksi laptop saat itu tersendat. Rekamannya menunjukkan skrip kecil milik worker penyusun kota baru diminta sesudah semua model selesai, lalu tertahan 24 detik di belakang `khas.glb` dan kendaraan. Sekarang worker dinyalakan sejak halaman awal, dan yang tidak wajib menunggu sampai kota di sekitar pemain tersusun. Perbaikan ini belum terbit.
+**Pengujian online menemukan antrean yang tidak terlihat di laptop.** Versi pertama terbit pada 25 Desember 2026 dan siap dalam 18 sampai 52 detik, karena koneksi laptop saat itu tersendat. Rekamannya menunjukkan skrip kecil milik worker penyusun kota baru diminta sesudah semua model selesai, lalu tertahan 24 detik di belakang `khas.glb` dan kendaraan. Sekarang worker dinyalakan sejak halaman awal, dan yang tidak wajib menunggu sampai kota di sekitar pemain tersusun. Perbaikan ini terbit pada hari yang sama. Di versi online urutannya sudah benar: skrip worker diminta bersamaan dengan model, dan `khas.glb` baru sesudah kota tersusun. Waktunya belum bisa dinilai, 24 sampai 40 detik, karena internet laptop saat itu putus-putus: laju 28 sampai 324 KB per detik dan satu dari delapan ping hilang. Pada satu kali muat, sembilan permintaan pertama gagal dan permainan mengambilnya lagi sendiri.
 
 **Satu tes browser gagal di putaran pertama**, yaitu duduk di bangku dengan layar sentuh. Rekamannya menunjukkan pemain tersangkut di tepi kerb. Gerak yang sama diulang di kedua build dari titik yang sedikit diacak: build lama gagal 14 dari 789 kali, build baru 25 dari 792. Jadi bug ini sudah ada sebelumnya dan belum diperbaiki.
 
@@ -82,7 +82,7 @@ Yang diubah supaya hasilnya setipis itu:
 
 Diuji 25 Desember 2026 di <https://cak-surabaya.vercel.app> dengan Chrome 159 dari laptop pengembangan. Permainan jalan tanpa error, dan cuaca BMKG terbaca dari server Vercel di Singapura.
 
-Siap dikendarai dalam 13,9 dan 15,8 detik pada dua pengukuran berurutan. Dua pengukuran sebelumnya 50,6 dan 78,1 detik, hampir seluruhnya menunggu unduhan saat koneksi sedang lambat. Berkas terbesar di unduhan awal adalah `khas.glb`, 2,3 MB.
+Angka berikut dari versi pertama, sebelum waktu muat dipercepat. Siap dikendarai dalam 13,9 dan 15,8 detik pada dua pengukuran berurutan. Dua pengukuran sebelumnya 50,6 dan 78,1 detik, hampir seluruhnya menunggu unduhan saat koneksi sedang lambat. Berkas terbesar di unduhan awal adalah `khas.glb`, 2,3 MB.
 
 Sesudah ganti nama, tes unit 440 dari 440 lulus dan 13 tes browser yang terkait lulus. Satu tes gerak ternyata bergantung pada keberuntungan: kaki meluncur sampai 37 cm bila pemain berputar lalu berjalan dari awal langkah tertentu. Kini 10 cm dari awal langkah mana pun, dan kasus terburuknya diuji tetap.
 
