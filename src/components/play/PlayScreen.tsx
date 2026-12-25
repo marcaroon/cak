@@ -7,6 +7,7 @@ import { ASSET_PARTS, hasWebGL2, loadAssets, type GameAssets } from "@/game/core
 import type { GameSession } from "@/game/core/GameSession";
 import { FIXED_DT } from "@/game/vehicle/config";
 import { GameWorld } from "@/game/view/GameWorld";
+import { warmChunkWorkers } from "@/game/world/chunkWorkers";
 import { dropPaint, facadePixels, paintAhead } from "@/game/world/paintJobs";
 import { QUALITY, resolution } from "@/game/world/quality";
 import { INITIAL_GAME, useGame, type GameMode } from "@/stores/gameStore";
@@ -45,6 +46,7 @@ function PlayAttempt({ mode, onRetry }: { mode: GameMode; onRetry: () => void })
   useEffect(() => {
     let cancelled = false;
     useGame.setState({ ...INITIAL_GAME, mode, loading: { done: 0, total: ASSET_PARTS, label: "Mengambil peta Surabaya" } });
+    warmChunkWorkers();
     void (async () => {
       await useSettings.persist.rehydrate();
       if (!cancelled) paintAhead(facadePixels(useSettings.getState().quality !== "low"));

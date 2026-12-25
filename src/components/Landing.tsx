@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchFirst } from "@/game/core/firstFiles";
+import { warmChunkWorkers } from "@/game/world/chunkWorkers";
 import { fillPhoneScreen, savesData } from "@/lib/device";
 import { Icon } from "./ui/Icon";
 import { Panel } from "./ui/Panel";
@@ -23,7 +24,10 @@ export function Landing() {
     if (savesData()) return;
     const timer = setTimeout(() => {
       // Kode permainan lebih dulu: pemain yang cepat menekan mulai tidak menunggu di layar kosong.
-      void import("./play/PlayScreen").catch(() => {}).then(fetchFirst);
+      void import("./play/PlayScreen").catch(() => {}).then(() => {
+        warmChunkWorkers();
+        fetchFirst();
+      });
     }, 300);
     return () => clearTimeout(timer);
   }, []);

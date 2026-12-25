@@ -7,6 +7,7 @@ import { createChunkSurfaces, createPole } from "./chunkColliders";
 import type { FixedLights } from "./CityLight";
 import type { ChunkGeometry } from "./chunkGeometry";
 import { chunkDistance, chunkRects, planChunks, type ChunkRect, type Focus } from "./chunkPlan";
+import { takeChunkWorkers } from "./chunkWorkers";
 import type { WorldMaterials } from "./materials";
 import { SPOT, SPOT_FIELDS, type Spot } from "../people/acts/spots";
 import type { Post } from "../people/Pedestrians";
@@ -143,11 +144,11 @@ export class ChunkStreamer {
     this.trees = props.trees.map(({ near, far }, i) => new Scatter(near, far, materials.trees[i], MAX_PROPS, TREE_LOD));
     this.lamps = props.lamps.map((g) => new Scatter(g, null, materials.lamp, MAX_PROPS, Infinity));
     this.group.add(...[...this.trees, ...this.lamps].map((s) => s.group));
-    this.workers = [0, 1].map(() => {
-      const worker = new Worker(new URL("./chunk.worker.ts", import.meta.url), { type: "module" });
+    this.workers = takeChunkWorkers();
+    for (const worker of this.workers) {
       worker.onmessage = (e: MessageEvent<ChunkResponse>) => this.receive(e.data);
-      return worker;
-    });
+      worker.onerror = () => (this.failed = "Penyusun kota gagal dimuat");
+    }
   }
 
   dispose(): void {

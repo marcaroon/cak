@@ -71,7 +71,7 @@ Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama di dokumen itu sudah digan
 | Tinggi gedung dari satelit (K12) | `tools/map/fetch_heights.py`, `tools/map/sbymap/heights.py` |
 | Bentuk masjid, pasar, sekolah, bank, dan gedung umum lain (K12) | `tools/map/sbymap/uses.py`, `src/game/world/publicForms.ts` |
 | Menara yang terlihat dari seberang kota (K12) | `src/game/world/distantSkyline.ts` |
-| Unduhan awal sejak halaman depan, dan kemasan model | `src/game/core/firstFiles.ts`, `early.ts`, `modelPack.ts`, `tools/models/squeeze-glb.mjs` |
+| Unduhan awal sejak halaman depan, dan kemasan model | `src/game/core/firstFiles.ts`, `early.ts`, `modelPack.ts`, `src/game/world/chunkWorkers.ts`, `tools/models/squeeze-glb.mjs` |
 | Pipeline peta | `tools/map/build_map.py`, `tools/map/sbymap` |
 | Model kendaraan dan orang | `tools/models` |
 
@@ -82,11 +82,11 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 466 dari 466 lulus |
+| `npm test` | 468 dari 468 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 43 dari 43 lulus |
 | `npm run map:validate` | 22 dari 22 lulus pada peta `2026.12.25-1` |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 46 dari 47 lulus (port 3118, 1 worker). Yang gagal, duduk dengan layar sentuh, lulus 5 dari 5 saat diulang; sebabnya bug kerb di bagian risiko |
+| `npm run test:e2e` | 47 dari 47 lulus (port 3118, 1 worker). Sebelumnya duduk dengan layar sentuh pernah gagal sekali karena bug kerb di bagian risiko |
 | `npm run perf` | Sesudah K12 sampai K17 digabung, sedang 1080p, Iris Xe: 59,88 FPS median siang dan malam hujan, sama dengan `master` sebelumnya. Jumlah frame 6 sampai 8% lebih sedikit dan resolusi otomatis satu tingkat lebih rendah. Komputernya sedang sibuk; patokan saat sepi tetap K10, P95 16,8 ms |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
@@ -153,6 +153,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Jenis yang jarang lewat diunduh sesudah permainan mulai** (`RARE` di `fleet.ts`, berkas `*-rare.glb`). Sebelum datang, `Traffic.has` membuat jalan memakai jenis yang sudah ada.
 - **Halaman awal sudah mengunduh permainan.** Kode permainan lebih dulu, lalu `fetchFirst` mengambil peta, model wajib, pemain, dan potongan kota di sekitar titik awal. Mode hemat data di browser mematikannya. Berkas baru yang wajib ada sebelum permainan mulai harus ditambahkan di `firstFiles.ts`; bila lupa, permainan tetap jalan tetapi unduhannya terlambat.
 - **Tempat khas di luar Tunjungan tidak ditunggu.** `khas.glb` menyusul lewat `Landmarks.add`. Sebelum datang, menaranya terlihat sebagai siluet dari `distantSkyline.ts`.
+- **Yang tidak wajib menunggu `nearCity`** (`GameWorld.tsx`), yaitu saat kota di sekitar titik awal sudah tersusun. Unduhan baru yang dimulai lebih awal akan memperlambat pemain di jaringan lemah.
 - **Kendaraan parkir berganti jenis di kode, bukan di peta** (`parkedKind`), jadi peta tidak perlu dibangun ulang.
 
 - **Kegiatan warga dipilih dari peta, bukan dari daftar koordinat (K15).** `routine.ts` membaca jam, cuaca, dan tempat di `graph.json`; pekerja dibaca dari motor parkir, gerobak, hotel, dan kantor. Wilayah baru ikut otomatis. Saat jam tidak diberikan (`moment === null`), perilaku lama berlaku supaya tes lama tetap berarti.
@@ -180,6 +181,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Server yatim di Windows.** Menghentikan `npx next start` atau `npx next dev` kadang hanya mematikan pembungkusnya, dan proses `node`-nya tetap memegang port. Server `dev` yang tertinggal juga menghabiskan prosesor dan memori, sehingga tes dan FPS ikut melambat. Periksa dengan `netstat -ano` setelah menghentikannya, atau jalankan `node node_modules/next/dist/bin/next start` langsung.
 - **GLB kendaraan harus dikecilkan setelah dibuat.** `npm run models:build` memanggil `tools/models/pack-glb.mjs` di akhir. Bila satu model dibangun sendiri, jalankan skrip itu, lalu `squeeze-glb.mjs`, pada berkasnya. Arah permukaannya menjadi atribut berselang (`InterleavedBufferAttribute`), jadi pakai `ownGeometry` sebelum mengubahnya.
 - **GLB yang dikemas tidak bisa dibuka langsung di Blender atau `GLTFLoader`.** Titiknya disimpan sebagai selisih. Di game dibuka oleh `unpackModel`, di tes juga, dan untuk Blender pakai `node tools/models/squeeze-glb.mjs --unpack berkas.glb` pada salinannya. Berkas `riders*.glb` dan orang tidak dikemas karena justru membesar atau belum didukung.
+- **Skrip worker datang berantai.** Tiap worker mengunduh tiga berkas kecil berurutan, dan di jaringan tersendat tiap langkahnya bisa beberapa detik. Karena itu worker kota dinyalakan sejak awal oleh `warmChunkWorkers`.
 - **Mengukur koneksi lambat.** Pembatas jaringan bawaan Chrome tidak berlaku untuk Web Worker, dan sertifikat buatan sendiri mematikan cache. Keduanya membuat hasil pengukuran salah.
 - **Nama bahan di model.** `paint` hanya untuk cat kendaraan, karena Garasi mengganti warnanya.
 - **Build lama di port tes.** Pilih `E2E_PORT` yang kosong (bawaan 3100), lalu sesuaikan `--url` untuk pengukuran. Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.

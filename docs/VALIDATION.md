@@ -8,11 +8,11 @@ Dijalankan pada 25 Desember 2026 pada peta versi `2026.12.25-1`, sesudah K12 sam
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 466 dari 466 lulus |
+| Tes unit (Vitest) | 468 dari 468 lulus |
 | Tes pipeline (pytest) | 43 dari 43 lulus |
 | Validasi peta | 22 dari 22 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 46 dari 47 lulus di port 3118 dengan 1 worker. Yang gagal lulus 5 dari 5 saat diulang; lihat "Waktu muat di koneksi lambat" |
+| Tes browser (Playwright, Chrome 159) | 47 dari 47 lulus di port 3118 dengan 1 worker. Pada putaran sebelumnya satu tes gagal; lihat "Waktu muat di koneksi lambat" |
 
 ## Waktu muat di koneksi lambat
 
@@ -23,6 +23,7 @@ Diukur di laptop pengembangan dengan Chrome 159. Build lama dan baru dijalankan 
 | 4 Mbps, dari halaman awal, sesudah 5 detik memilih mode | 21,3 detik | 10,6 detik |
 | 4 Mbps, langsung ke `/play` | 21,8 detik | 15,8 detik |
 | 25 Mbps, langsung ke `/play` | 10,7 detik | 9,4 detik |
+| 2 Mbps dengan jeda 250 ms, dari halaman awal, sesudah perbaikan worker di bawah | 40,3 detik | 22,3 detik |
 | Terunduh saat permainan mulai | 8,4 MB | 5,5 MB |
 
 | Yang diubah | Sebelum | Sesudah |
@@ -35,9 +36,11 @@ Diukur di laptop pengembangan dengan Chrome 159. Build lama dan baru dijalankan 
 
 Titik gedung bergeser paling jauh 0,5 mm dan titik kendaraan tidak bergeser. Foto enam tempat dari sudut yang sama tidak menunjukkan perbedaan pada gedungnya.
 
-**Satu tes browser gagal**, yaitu duduk di bangku dengan layar sentuh. Rekamannya menunjukkan pemain tersangkut di tepi kerb. Gerak yang sama diulang di kedua build dari titik yang sedikit diacak: build lama gagal 14 dari 789 kali, build baru 25 dari 792. Jadi bug ini sudah ada sebelumnya dan belum diperbaiki.
+**Pengujian online menemukan antrean yang tidak terlihat di laptop.** Versi pertama terbit pada 25 Desember 2026 dan siap dalam 18 sampai 52 detik, karena koneksi laptop saat itu tersendat. Rekamannya menunjukkan skrip kecil milik worker penyusun kota baru diminta sesudah semua model selesai, lalu tertahan 24 detik di belakang `khas.glb` dan kendaraan. Sekarang worker dinyalakan sejak halaman awal, dan yang tidak wajib menunggu sampai kota di sekitar pemain tersusun. Perbaikan ini belum terbit.
 
-**Akibatnya:** pengunjung yang hanya membuka halaman awal ikut mengunduh sekitar 4 MB, kecuali bila mode hemat data browsernya menyala. **Belum diuji:** versi online, karena belum diterbitkan ulang, dan ponsel fisik.
+**Satu tes browser gagal di putaran pertama**, yaitu duduk di bangku dengan layar sentuh. Rekamannya menunjukkan pemain tersangkut di tepi kerb. Gerak yang sama diulang di kedua build dari titik yang sedikit diacak: build lama gagal 14 dari 789 kali, build baru 25 dari 792. Jadi bug ini sudah ada sebelumnya dan belum diperbaiki.
+
+**Akibatnya:** pengunjung yang hanya membuka halaman awal ikut mengunduh sekitar 4 MB, kecuali bila mode hemat data browsernya menyala. **Belum diuji:** ponsel fisik.
 
 ## Penggabungan K12 sampai K17
 

@@ -240,8 +240,12 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     applyQuality();
     const applyShake = () => (session.camera.shake = useSettings.getState().shake ? 1 : 0);
     applyShake();
-    // Armada diunduh di latar sejak awal; bila terlambat, jalan terisi sesudah permainan mulai.
+    /** Selesai begitu kota di sekitar titik awal tersusun. Yang tidak wajib menunggunya, supaya tidak berebut jaringan. */
+    let cityReady = () => {};
+    const nearCity = new Promise<void>((done) => (cityReady = done));
+    // Bila armada terlambat, jalan terisi sesudah permainan mulai.
     const loadFleet = async () => {
+      await nearCity;
       const loaded = await Promise.all(["traffic", "bikes", "riders"].map((name) => loadModel(`vehicles/${name}`)));
       if (closed) return;
       fleet = new FleetView(fleetParts(...loaded), Math.min(8, gl.capabilities.getMaxAnisotropy()));
@@ -283,6 +287,7 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
     };
     /** Tempat khas jauh dari titik awal, dan menaranya sudah tampak sebagai siluet, jadi tidak ditunggu. */
     const loadIcons = async () => {
+      await nearCity;
       // Jaringan yang putus sebentar ditunggu, tetapi berkas yang rusak tidak diunduh terus-menerus.
       for (const wait of [0, 15e3, 60e3]) {
         await new Promise((r) => setTimeout(r, wait));
@@ -348,7 +353,9 @@ export function GameWorld({ assets, mode, onReady }: { assets: GameAssets; mode:
       }
       // Satu potongan kota sudah cukup untuk mengenali semua bahan.
       if (ready > 0) warmUp();
-      if (ready < total || !painted || compiling) return;
+      if (ready < total) return;
+      cityReady();
+      if (!painted || compiling) return;
       compiling = true;
       useGame.setState({ loading: { done: ASSET_PARTS + total, total: ASSET_PARTS + total, label: "Menghangatkan mesin" } });
       void rehearse(scene).catch(() => {}).then(() => {
