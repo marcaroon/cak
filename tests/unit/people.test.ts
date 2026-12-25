@@ -294,6 +294,40 @@ describe("warga di trotoar", () => {
     expect(Math.max(...[...ways.values()].map((w) => w.turns))).toBeLessThan(4);
   }, 60_000);
 
+  it.each([[336, 300], [33, 75], [-300, 330]])("tidak menunggu terus di depan pemain yang berdiri di jalurnya sekitar %i, %i", async (px, pz) => {
+    const city = await createCity();
+    for (const dx of [-90, 0, 90]) for (const dz of [-90, 0, 90]) city.ensure(px + dx, pz + dz);
+    city.car.place(px + 400, pz, 1, 0);
+    city.world.step();
+    const crowd = new Pedestrians(RAPIER, city.world, graph, (x, z) => city.loaded.has(`${Math.floor(x / manifest.chunkSize)}_${Math.floor(z / manifest.chunkSize)}`), seeded(23));
+    crowd.looks = 7;
+    crowd.target = 14;
+    const focus: CrowdFocus = { x: px, z: pz, viewX: 0, viewZ: 1, player: null, car: { x: px + 400, z: pz, yaw: 0, vx: 0, vz: 0 } };
+    for (let i = 0; i < 60 * 8; i++) crowd.update(1 / 60, focus);
+    let [met, longest] = [0, 0];
+    for (let round = 0; round < 14; round++) {
+      const walkers = crowd.list.filter((c) => c.state === "walk" && c.speed > 0.5);
+      const c = walkers[round % Math.max(1, walkers.length)];
+      if (!c) {
+        for (let i = 0; i < 60 * 4; i++) crowd.update(1 / 60, focus);
+        continue;
+      }
+      // Pemain berdiri diam tepat di depannya.
+      focus.player = { x: c.x + Math.sin(c.yaw) * 2.6, z: c.z + Math.cos(c.yaw) * 2.6 };
+      let held = 0;
+      for (let i = 0; i < 60 * 14; i++) {
+        crowd.update(1 / 60, focus);
+        const waiting = c.state === "walk" && c.speed < 0.12 && Math.hypot(c.x - focus.player.x, c.z - focus.player.z) < 1.3;
+        held = waiting ? held + 1 / 60 : 0;
+        if (held > 0.05 && held < 0.07) met++;
+        longest = Math.max(longest, held);
+      }
+      focus.player = null;
+    }
+    expect(met).toBeGreaterThan(0);
+    expect(longest).toBeLessThan(4);
+  }, 60_000);
+
   it("setiap jalan inti yang bertrotoar bisa memunculkan warga", () => {
     const net = new SidewalkNet(graph);
     const random = seeded(5);

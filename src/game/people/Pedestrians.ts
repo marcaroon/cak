@@ -413,7 +413,7 @@ export class Pedestrians {
     const target = this.strolling.follow(c, dt);
     const face = Math.atan2(target.x - c.x, target.z - c.z);
     const pace = c.rush > 0 ? Math.max(2.3, c.pace * 1.5) : c.pace;
-    const want = this.bands.keep(c, pace) * this.strolling.courtesy(c, focus);
+    const want = this.bands.keep(c, pace) * this.strolling.courtesy(c, focus, dt);
     if ((c.state as Mind["state"]) !== "walk" || !leads) return [face, want];
     if (c.check <= dt) this.wander(c);
     if (c.timer <= 0) this.pause(c);

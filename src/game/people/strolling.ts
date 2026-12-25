@@ -10,6 +10,10 @@ const DETOURS = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.1, 1.3, 1.5];
 const KERB = 0.3;
 /** Bila trotoarnya tertutup, orang turun selangkah ke tepi aspal. */
 const GUTTER = -0.5;
+/** Menunggu pemain menyingkir selama ini, lalu menyelinap di sampingnya atau berbalik. */
+const PATIENCE = 2;
+/** Jarak ke samping yang cukup untuk melewati orang yang berdiri. */
+const BESIDE = 0.6;
 
 /** Berjalan di trotoar: mengikuti jalur, memberi jalan, berhenti sejenak, dan menyapa kenalan. */
 export class Strolling {
@@ -98,7 +102,7 @@ export class Strolling {
    * Memberi jalan pada pemain dan warga lain. Yang berpapasan bergeser ke sisi
    * yang lebih lapang, dan salah satunya melambat bila jalannya sempit.
    */
-  courtesy(c: Mind, focus: CrowdFocus): number {
+  courtesy(c: Mind, focus: CrowdFocus, dt: number): number {
     const dx = Math.sin(c.yaw);
     const dz = Math.cos(c.yaw);
     const reach = 1.3 + c.speed * 0.7;
@@ -107,7 +111,17 @@ export class Strolling {
       const [ox, oz] = [focus.player.x - c.x, focus.player.z - c.z];
       const d = Math.hypot(ox, oz);
       const ahead = ox * dx + oz * dz;
-      if (d < 1.1 && ahead > d * 0.6) return 0;
+      c.slip = Math.max(0, c.slip - dt);
+      if (d < 1.1 && ahead > d * 0.6) {
+        if (c.slip > 0) return 0.45;
+        c.held += dt;
+        if (c.held > PATIENCE) {
+          c.held = 0;
+          this.slipPast(c, ox, oz);
+        }
+        return 0;
+      }
+      c.held = Math.max(0, c.held - dt);
       // Pemain yang mendekat dari depan diberi jalan sebelum badannya bersentuhan.
       if (d < reach + 1.4 && ahead > d * 0.8) {
         this.aside(c, ox * dz - oz * dx);
@@ -136,6 +150,30 @@ export class Strolling {
       else slow = Math.min(slow, facing > 0.5 && o.speed > 0.2 ? Math.max(0.5, Math.min(1, o.speed / Math.max(0.3, c.pace) + 0.05)) : 0.8);
     }
     return slow;
+  }
+
+  /** Pemain tidak juga menyingkir: lewat di sampingnya bila ada celah, kalau tidak berbalik. (ox, oz) arah ke pemain. */
+  private slipPast(c: Mind, ox: number, oz: number): void {
+    const { net } = this.street;
+    const p = net.at(c.spot, c.spot.s, c.lateral, this.p);
+    // Letak pemain di lebar trotoar, diukur dari jalur orang ini.
+    const across = ((c.x + ox - p.x) * p.dz - (c.z + oz - p.z) * p.dx) * c.spot.side;
+    const [near, far] = net.lateral(c.spot.edge);
+    let best: number | null = null;
+    // Turun ke tepi aspal hanya bila sisi gedungnya tertutup.
+    let least = Infinity;
+    for (const size of [0, ...DETOURS]) {
+      for (const shift of size ? [size, -size] : [0]) {
+        const lateral = c.lateral + shift;
+        if (lateral > far + 0.45 || lateral < Math.min(near, GUTTER) || Math.abs(shift - across) < BESIDE || !this.open(c, shift)) continue;
+        const cost = Math.abs(shift - c.shift) + (lateral < KERB ? 1 : 0);
+        if (cost < least) [least, best] = [cost, shift];
+      }
+    }
+    if (best === null) return this.turnAround(c);
+    c.shift = best;
+    c.detour = Math.abs(best) >= 0.1;
+    c.slip = 3.5;
   }
 
   /** Geser jalurnya menjauhi yang datang; `side` positif bila ia berada di kiri. */
