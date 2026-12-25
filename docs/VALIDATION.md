@@ -8,11 +8,11 @@ Dijalankan pada 25 Desember 2026 pada peta versi `2026.12.25-1`, sesudah K12 sam
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 468 dari 468 lulus |
+| Tes unit (Vitest) | 472 dari 472 lulus |
 | Tes pipeline (pytest) | 43 dari 43 lulus |
 | Validasi peta | 22 dari 22 lulus |
 | Production build | Berhasil |
-| Tes browser (Playwright, Chrome 159) | 47 dari 47 lulus di port 3118 dengan 1 worker. Pada putaran sebelumnya satu tes gagal; lihat "Waktu muat di koneksi lambat" |
+| Tes browser (Playwright, Chrome 159) | 47 dari 47 lulus di port 3118 dengan 1 worker, sesudah naik kerb diperbaiki dan digabung dengan percepatan waktu muat. Tes mencegat becak tidak stabil: gagal 3 dari 10 kali sebelum naik kerb diperbaiki dan 2 dari 8 kali sesudahnya |
 
 ## Waktu muat di koneksi lambat
 
@@ -38,9 +38,29 @@ Titik gedung bergeser paling jauh 0,5 mm dan titik kendaraan tidak bergeser. Fot
 
 **Pengujian online menemukan antrean yang tidak terlihat di laptop.** Versi pertama terbit pada 25 Desember 2026 dan siap dalam 18 sampai 52 detik, karena koneksi laptop saat itu tersendat. Rekamannya menunjukkan skrip kecil milik worker penyusun kota baru diminta sesudah semua model selesai, lalu tertahan 24 detik di belakang `khas.glb` dan kendaraan. Sekarang worker dinyalakan sejak halaman awal, dan yang tidak wajib menunggu sampai kota di sekitar pemain tersusun. Perbaikan ini terbit pada hari yang sama. Di versi online urutannya sudah benar: skrip worker diminta bersamaan dengan model, dan `khas.glb` baru sesudah kota tersusun. Waktunya belum bisa dinilai, 24 sampai 40 detik, karena internet laptop saat itu putus-putus: laju 28 sampai 324 KB per detik dan satu dari delapan ping hilang. Pada satu kali muat, sembilan permintaan pertama gagal dan permainan mengambilnya lagi sendiri.
 
-**Satu tes browser gagal di putaran pertama**, yaitu duduk di bangku dengan layar sentuh. Rekamannya menunjukkan pemain tersangkut di tepi kerb. Gerak yang sama diulang di kedua build dari titik yang sedikit diacak: build lama gagal 14 dari 789 kali, build baru 25 dari 792. Jadi bug ini sudah ada sebelumnya dan belum diperbaiki.
+**Satu tes browser gagal di putaran pertama**, yaitu duduk di bangku dengan layar sentuh. Rekamannya menunjukkan pemain tersangkut di tepi kerb. Gerak yang sama diulang di kedua build dari titik yang sedikit diacak: build lama gagal 14 dari 789 kali, build baru 25 dari 792. Jadi bug ini sudah ada sebelumnya. Perbaikannya di "Naik kerb".
 
 **Akibatnya:** pengunjung yang hanya membuka halaman awal ikut mengunduh sekitar 4 MB, kecuali bila mode hemat data browsernya menyala. **Belum diuji:** ponsel fisik.
+
+## Naik kerb
+
+Pemain yang berdiri di tepi kerb bisa tersangkut, lalu muncul "Tempatnya terhalang". Jejak gerak per langkah menunjukkan tiga sebab:
+
+- **Badan yang bertumpu di bibir trotoar dianggap melayang.** Rapier menjawab tidak menapak, sehingga laju jatuhnya menumpuk sampai 20 m/detik di tempat dan menghapus gerak maju. Posenya pun ikut tampak jatuh.
+- **Langkah serong meluncur di sepanjang kerb.** Titik yang diperiksa berada searah badan, dan pada arah serong titik itu masih jatuh di aspal.
+- **Sisa naik di bawah 2 cm tidak dikenali.**
+
+Diukur di peta asli dengan fisika yang sama seperti game, tanpa grafis, titik dan arah acak yang sama untuk kedua versi:
+
+| Percobaan | Sebelum | Sesudah |
+| --- | --- | --- |
+| Menuju bangku yang di depannya ada kerb: tersangkut | 154 dari 1.416 | 0 dari 1.416 |
+| Naik kerb dari jarak sampai 0,8 m, serong sampai 69°: tidak sampai di trotoar | 1.071 dari 1.819 | 1 dari 1.819 |
+| Turun kerb: tidak sampai di aspal | 3 dari 1.428 | 0 dari 1.428 |
+
+- Satu yang tersisa tidak tersangkut: ia sampai di ujung lintasan dalam 1,5 detik, dengan kaki 1,6 cm di bawah trotoar.
+- Sentakan maju di atas 5 m/detik saat berjalan atau jongkok naik kerb: sebelumnya pada 26 lintasan, sekarang tidak ada.
+- Di Chrome, 792 percobaan pada 44 kursi dalam 200 m dari titik awal: tidak ada yang tersangkut di kerb. 76 berakhir jauh dari tujuan karena titik mulainya di dalam gerobak; di simulasi, kursi yang sama gagal sama banyak sebelum dan sesudah.
 
 ## Penggabungan K12 sampai K17
 

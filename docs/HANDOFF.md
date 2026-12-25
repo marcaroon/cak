@@ -5,7 +5,7 @@
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
 **Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan. Sesudah itu pemilik menyetujui paket 1 "Kota Bereaksi" (K11), termasuk orang yang bisa tertabrak dan jatuh. **Tanpa darah dan tanpa kematian.** Paket 2 sampai 4 di `docs/ROADMAP.md` masih usulan.
 **Peningkatan K12 sampai K17** disetujui pemilik dan digabung pada 25 Desember 2026. Rencananya di `docs/RENCANA-PENINGKATAN.md`, hasilnya di `docs/VALIDATION.md`. Belum ada permintaan berikutnya.
-**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, K7, K11, dan K12 sampai K17 sudah digabung ke `master`. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Claude dan Codex memakai worktree dan cabang sendiri.
+**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, K7, K11, K12 sampai K17, percepatan waktu muat, dan perbaikan naik kerb sudah digabung ke `master`. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Claude dan Codex memakai worktree dan cabang sendiri.
 **Online:** sejak 25 Desember 2026 `master` ada di GitHub `marcaroon/cak` (publik) dan game tayang di <https://cak-surabaya.vercel.app> (proyek Vercel `cak-surabaya`, tim `marcaroons-projects`). Vercel tidak tersambung ke GitHub, jadi push tidak otomatis menayangkan. Menayangkan ulang: `vercel deploy --prod` dari folder utama di `master` yang bersih. Push dan deploy berikutnya tetap menunggu izin pemilik.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
@@ -82,11 +82,11 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 468 dari 468 lulus |
+| `npm test` | 472 dari 472 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 43 dari 43 lulus |
 | `npm run map:validate` | 22 dari 22 lulus pada peta `2026.12.25-1` |
 | `npm run build` | Berhasil |
-| `npm run test:e2e` | 47 dari 47 lulus (port 3118, 1 worker). Sebelumnya duduk dengan layar sentuh pernah gagal sekali karena bug kerb di bagian risiko |
+| `npm run test:e2e` | 47 dari 47 lulus (port 3118, 1 worker). Tes mencegat becak tidak stabil, lihat bagian risiko |
 | `npm run perf` | Sesudah K12 sampai K17 digabung, sedang 1080p, Iris Xe: 59,88 FPS median siang dan malam hujan, sama dengan `master` sebelumnya. Jumlah frame 6 sampai 8% lebih sedikit dan resolusi otomatis satu tingkat lebih rendah. Komputernya sedang sibuk; patokan saat sepi tetap K10, P95 16,8 ms |
 
 Rincian dan batasnya di `docs/VALIDATION.md`.
@@ -169,7 +169,8 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - Blender di komputer ini hanya bisa dijalankan lewat `tools/models/run-blender.mjs`; dipanggil langsung, ia menggantung karena WMI.
 - Dua blok bertanda `BEGIN:nextjs` di `AGENTS.md` ditulis ulang oleh `next dev`. Aturan proyek ditulis di luar blok itu.
 - `npm run map:test` memakai Python sistem, yang di komputer ini tidak punya pytest. Pakai perintah venv di atas.
-- **Pemain kadang tersangkut di tepi kerb.** Kakinya 1 sampai 5 cm di bawah trotoar dan tidak bisa naik, sehingga muncul "Tempatnya terhalang" saat hendak duduk. Terjadi pada 2 sampai 3% percobaan dari titik 1,2 m di depan bangku, juga di versi sebelum muat cepat. Belum diperbaiki; tempatnya di `Walker.ts`, dekat `riser`.
+- **Tes "mencegat becak" kadang gagal.** Becaknya tidak menepi, jadi "Naik becak" tidak muncul. Gagal 3 dari 10 kali sebelum perbaikan kerb dan 2 dari 8 kali sesudahnya. Perbaikannya dibatalkan pemilik pada 25 Desember 2026, jadi jangan dikerjakan tanpa perintah baru. Yang sempat ditemukan: cegatan batal bila becak tertahan kendaraan lain lebih dari 16 m dari pemain atau total berhentinya melewati 24 detik (`stepTransport` di `Acts.ts`), dan becak tidak bisa memutari mobil pemain yang ditinggal di jalan (`keepLeft` di `Traffic.ts`).
+- **Naik kerb sudah diperbaiki, tetapi undakannya masih satu ketinggian.** Dulu pemain tersangkut di tepi kerb dan muncul "Tempatnya terhalang"; sekarang 0 dari 1.416 percobaan di depan bangku. Yang diuji hanya trotoar 14 cm di peta dan tangga di tes unit. Bila tinggi trotoar diubah, jalankan lagi tes "tepi trotoar" di `tests/unit/moves.test.ts`.
 - Waktu siap di laptop ini paling banyak dipakai kartu grafis dan prosesor, sekitar 4 sampai 5 detik sesudah unduhan selesai. Kode permainan 1,2 MB kini bagian terbesar dari unduhan wajib. Tes browser di laptop ini hanya bisa dipercaya dengan `--workers=1`; dengan dua browser sekaligus beberapa tes melewati batas waktu. Rinciannya di `docs/VALIDATION.md`.
 - **K13:** rumah pengisi, isi gang, dan watak kampung adalah taksiran, bukan survei. Watak bisa dikoreksi per nama jalan lewat `alleys.characters` di `tools/map/config.json`.
 - `public/maps` berlisensi ODbL dan harus tetap tersedia bila game dipublikasikan.
@@ -186,6 +187,7 @@ Rincian dan batasnya di `docs/VALIDATION.md`.
 - **Nama bahan di model.** `paint` hanya untuk cat kendaraan, karena Garasi mengganti warnanya.
 - **Build lama di port tes.** Pilih `E2E_PORT` yang kosong (bawaan 3100), lalu sesuaikan `--url` untuk pengukuran. Playwright dan `npm run perf` memakai server yang sudah berjalan. Sesudah `npm run build`, hentikan server lama dan jalankan lagi, atau hasilnya milik build sebelumnya.
 - **Mixer tidak menulis ulang pose yang sama.** `AnimationMixer` melewati tulang yang nilainya tidak berubah, misalnya selama jeda. Tulang yang diputar sesudah klip harus terdaftar di `ADJUSTED` pada `PersonRig.ts`, kalau tidak putarannya menumpuk tiap frame.
+- **Jawaban Rapier di tepi trotoar.** `computedGrounded()` bernilai salah saat kapsul bertumpu di bibir trotoar, padahal badannya tertahan. `Walker` karena itu juga menganggap menapak bila turunnya tertahan. Normal kontak dengan lantai pun sering keliru arah, jadi arah kerb diambil dari letak titik kontak (`against` di `Walker.ts`), bukan dari `normal1`.
 - **Kunci kursor dijawab belakangan.** `requestPointerLock` bisa berhasil setelah menu terbuka. `InputManager` melepasnya lagi bila sudah tidak diminta.
 - **Tes dan jam komputer.** Lalu lintas dan warga berkurang pukul 22.30 sampai 04.30. Tes yang menghitung jumlahnya harus mengunci waktunya lebih dahulu.
 - **Tombol sentuh.** Browser tidak mengirim `click` untuk jari kedua selama jari lain menahan gas atau tongkat. Pakai `tapping` di `src/components/play/Hud.tsx`, bukan `onClick` saja.
