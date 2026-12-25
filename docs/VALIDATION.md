@@ -56,7 +56,7 @@ Diuji 25 Desember 2026 di <https://cak-surabaya.vercel.app> dengan Chrome 159 da
 
 Siap dikendarai dalam 13,9 dan 15,8 detik pada dua pengukuran berurutan. Dua pengukuran sebelumnya 50,6 dan 78,1 detik, hampir seluruhnya menunggu unduhan saat koneksi sedang lambat. Berkas terbesar di unduhan awal adalah `khas.glb`, 2,3 MB.
 
-Sesudah ganti nama, tes unit 440 dari 440 lulus dan 14 tes browser yang terkait lulus. Satu tes gerak ternyata bergantung pada keberuntungan: kaki meluncur sampai 37 cm bila pemain berputar lalu berjalan dari awal langkah tertentu. Kini 10 cm dari awal langkah mana pun, dan kasus terburuknya diuji tetap.
+Sesudah ganti nama, tes unit 440 dari 440 lulus dan 13 tes browser yang terkait lulus. Satu tes gerak ternyata bergantung pada keberuntungan: kaki meluncur sampai 37 cm bila pemain berputar lalu berjalan dari awal langkah tertentu. Kini 10 cm dari awal langkah mana pun, dan kasus terburuknya diuji tetap.
 
 ## Ukuran jalan, taman, dan detail kecil (K17)
 
