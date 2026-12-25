@@ -9,7 +9,7 @@ Game menyetir dan jalan kaki 3D di browser. Kotanya dibentuk dari data OpenStree
 - **Jam dan cuaca sungguhan**: siang, malam, dan hujan mengikuti Surabaya saat ini lewat data BMKG. Bisa juga dipilih sendiri di Pengaturan.
 - **Kejar Waktu, "Hafal Surabaya?"**: 3,3 km dan 13 checkpoint lewat Majapahit dan Grahadi. Waktu terbaik dan bayangan mobilmu tersimpan di browser.
 
-Game berjalan di komputer lokal dan belum ada versi online. Internet hanya dipakai untuk mengambil cuaca; tanpa itu permainan memakai cuaca cerah.
+Mainkan di <https://cak-surabaya.vercel.app>. Saat dijalankan di komputer sendiri, internet hanya dipakai untuk mengambil cuaca; tanpa itu permainan memakai cuaca cerah.
 
 ## Menjalankan
 

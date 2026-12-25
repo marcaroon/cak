@@ -5,7 +5,8 @@
 **Arahan pemilik:** arah permainan mendekati GTA V dan VI. Semua yang tampil di layar, termasuk menu, mengikuti `docs/PANDUAN-TAMPILAN.md`: kecil, tanpa kotak, dan di pinggir. Hanya yang terlihat kamera yang digambar. Peta belum boleh diperluas sebelum pemilik membahas `docs/ROADMAP.md`.
 **Arahan terbaru, 24 Desember 2026:** jangan menambah aturan atau fitur baru dulu; fokus pada tampilan dan UI/UX. K3, K5, K6, dan K7 boleh dilanjutkan, sedangkan K4 dan fitur lain ditahan. Sesudah itu pemilik menyetujui paket 1 "Kota Bereaksi" (K11), termasuk orang yang bisa tertabrak dan jatuh. **Tanpa darah dan tanpa kematian.** Paket 2 sampai 4 di `docs/ROADMAP.md` masih usulan.
 **Peningkatan K12 sampai K17** disetujui pemilik dan digabung pada 25 Desember 2026. Rencananya di `docs/RENCANA-PENINGKATAN.md`, hasilnya di `docs/VALIDATION.md`. Belum ada permintaan berikutnya.
-**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, K7, K11, dan K12 sampai K17 sudah digabung ke `master`. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Repo lokal tanpa remote. Claude dan Codex memakai worktree dan cabang sendiri. Jangan push.
+**Git:** K1, C0, C1, K2, K8, C2, C3, C6, K9, K3, K5, K6, K10, K7, K11, dan K12 sampai K17 sudah digabung ke `master`. Data halte K4 disimpan di `claude/k4-halte`. Cabang berikutnya dibuat dari `master`. Claude dan Codex memakai worktree dan cabang sendiri.
+**Online:** sejak 25 Desember 2026 `master` ada di GitHub `marcaroon/cak` (publik) dan game tayang di <https://cak-surabaya.vercel.app> (proyek Vercel `cak-surabaya`, tim `marcaroons-projects`). Vercel tidak tersambung ke GitHub, jadi push tidak otomatis menayangkan. Menayangkan ulang: `vercel deploy --prod` dari folder utama di `master` yang bersih. Push dan deploy berikutnya tetap menunggu izin pemilik.
 **Pembagian kerja:** papan tugas, batas berkas, dan syarat selesai ada di `docs/PEMBAGIAN-TUGAS.md`. Prompt untuk Codex ada di `docs/PROMPT-CODEX.md`.
 
 Pedoman utama tetap `docs/PROMPT-PUTAR-KOTA.md`. Nama di dokumen itu sudah diganti pemilik, terakhir pada 25 Desember 2026 menjadi **CAK!**. Nama lamanya masih dipakai di kunci penyimpanan browser (`surabaya-drive:`) supaya kemajuan pemain tidak hilang, dan di nama folder proyek.
@@ -80,7 +81,7 @@ Perintah lengkap ada di README. Hasil terakhir:
 | Perintah | Hasil |
 | --- | --- |
 | `npm run lint`, `npm run typecheck` | Bersih |
-| `npm test` | 439 dari 439 lulus |
+| `npm test` | 440 dari 440 lulus |
 | `tools/map/.venv/Scripts/python -m pytest tools/map/tests -q` | 43 dari 43 lulus |
 | `npm run map:validate` | 22 dari 22 lulus pada peta `2026.12.25-1` |
 | `npm run build` | Berhasil |

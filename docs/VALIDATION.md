@@ -8,7 +8,7 @@ Dijalankan pada 25 Desember 2026 pada peta versi `2026.12.25-1`, sesudah K12 sam
 | --- | --- |
 | `npm ci` dari lockfile di folder kosong | Berhasil pada tahap MVP; lockfile belum berubah sejak itu |
 | ESLint, TypeScript | Tanpa error |
-| Tes unit (Vitest) | 439 dari 439 lulus |
+| Tes unit (Vitest) | 440 dari 440 lulus |
 | Tes pipeline (pytest) | 43 dari 43 lulus |
 | Validasi peta | 22 dari 22 lulus |
 | Production build | Berhasil |
@@ -49,6 +49,14 @@ Yang diubah supaya hasilnya setipis itu:
 | Tiang tabrakan hanya dipasang dalam 100 m dari pemain | 2.826 tiang di satu uji | hanya yang dekat |
 
 **Belum diuji:** ponsel fisik, dan pengukuran di komputer yang tidak terbebani.
+
+## Versi online
+
+Diuji 25 Desember 2026 di <https://cak-surabaya.vercel.app> dengan Chrome 159 dari laptop pengembangan. Permainan jalan tanpa error, dan cuaca BMKG terbaca dari server Vercel di Singapura.
+
+Siap dikendarai dalam 13,9 dan 15,8 detik pada dua pengukuran berurutan. Dua pengukuran sebelumnya 50,6 dan 78,1 detik, hampir seluruhnya menunggu unduhan saat koneksi sedang lambat. Berkas terbesar di unduhan awal adalah `khas.glb`, 2,3 MB.
+
+Sesudah ganti nama, tes unit 440 dari 440 lulus dan 14 tes browser yang terkait lulus. Satu tes gerak ternyata bergantung pada keberuntungan: kaki meluncur sampai 37 cm bila pemain berputar lalu berjalan dari awal langkah tertentu. Kini 10 cm dari awal langkah mana pun, dan kasus terburuknya diuji tetap.
 
 ## Ukuran jalan, taman, dan detail kecil (K17)
 

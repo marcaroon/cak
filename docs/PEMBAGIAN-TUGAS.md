@@ -64,7 +64,7 @@ Yang bisa berjalan bersamaan: C0 dan C1 dengan K1, lalu C2 dan C3 dengan K2. Mem
 
 ## Cara bekerja di komputer yang sama
 
-Proyek ini memakai repo Git lokal tanpa remote. Tiap pihak bekerja di worktree dan cabang sendiri, jadi Claude dan Codex boleh berjalan bersamaan. Claude memakai folder utama, dan cabangnya berpindah sesuai tugas yang sedang dikerjakan.
+Cabang `master` disalin ke GitHub `marcaroon/cak`; cabang lain hanya ada di komputer pemilik. Tiap pihak bekerja di worktree dan cabang sendiri, jadi Claude dan Codex boleh berjalan bersamaan. Claude memakai folder utama, dan cabangnya berpindah sesuai tugas yang sedang dikerjakan.
 
 Membuat tempat kerja Codex, dijalankan dari folder utama:
 
@@ -77,7 +77,7 @@ npm --prefix ../surabaya-drive-codex ci
 ```
 
 - Nama cabang diawali nama agen dan ID tugas, misalnya `codex/c1-garasi` atau `claude/k1-fasad`.
-- Commit hanya di cabang sendiri. Penggabungan ke cabang utama dilakukan setelah pemilik setuju. Jangan push.
+- Commit hanya di cabang sendiri. Penggabungan ke cabang utama dilakukan setelah pemilik setuju. Jangan push tanpa izin pemilik.
 - Jangan memakai `git reset --hard`, `git clean`, `git stash`, atau memindahkan cabang di tempat kerja pihak lain.
 - Bila keduanya terpaksa memakai folder yang sama, bekerjalah bergantian.
 - Worktree baru tidak memuat `tools/map/.venv` dan `tools/models/source`, karena keduanya tidak disimpan di Git. Pekerjaan peta dan model orang dilakukan di folder utama.
